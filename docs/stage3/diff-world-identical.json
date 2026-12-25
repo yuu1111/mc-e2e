@@ -1,0 +1,22 @@
+{
+  "tool": "dev.mce2e.protocol.golden.GoldenDiffMain",
+  "golden": "world-1.png",
+  "actual": "world-2.png",
+  "goldenSha256": "d163b600da8dac9fdbadd3e0b707d1891771a889298d3e3823baa14fa9d87c5a",
+  "actualSha256": "f94fcf15fee55d09aa6c24d7862b2831e64293354849129b23d9b4735fe1221b",
+  "exitCode": 0,
+  "result": {
+    "match": true,
+    "sameDimensions": true,
+    "goldenWidth": 1280,
+    "goldenHeight": 720,
+    "actualWidth": 1280,
+    "actualHeight": 720,
+    "totalPixels": 921600,
+    "diffPixels": 0,
+    "diffPixelRatio": 0.0,
+    "maxChannelDelta": 1,
+    "channelThreshold": 8,
+    "maxDiffPixelRatio": 0.001
+  }
+}

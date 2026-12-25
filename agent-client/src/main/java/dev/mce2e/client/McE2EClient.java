@@ -34,7 +34,9 @@ public final class McE2EClient {
             Path discoveryFile = event.getClient().gameDirectory.toPath().resolve(Protocol.CLIENT_DISCOVERY_FILE);
             BridgeSettings settings = BridgeSettings.fromEnvironment("client", Protocol.ENV_CLIENT_PREFIX, discoveryFile);
             server = new BridgeHttpServer(settings, MOD_ID, modVersion());
-            ClientBridge.registerRoutes(server);
+            ScreenshotService screenshotService = new ScreenshotService(event.getClient());
+            NeoForge.EVENT_BUS.addListener(screenshotService::onRenderFramePost);
+            ClientBridge.registerRoutes(server, screenshotService);
             int port = server.start();
             bridge = server;
             LOGGER.info("mc-e2e client bridge listening on {}:{} (discovery file: {})", Protocol.HOST, port, discoveryFile);

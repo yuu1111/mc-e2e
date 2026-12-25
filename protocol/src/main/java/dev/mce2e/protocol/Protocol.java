@@ -13,7 +13,10 @@ public final class Protocol {
     public static final String SERVER_DISCOVERY_FILE = "mce2e-server.json";
     public static final long CLIENT_TIMEOUT_MS = 5_000L;
     public static final long SERVER_TIMEOUT_MS = 10_000L;
+    public static final long SCREENSHOT_TIMEOUT_MS = 15_000L;
     public static final int MAX_BODY_BYTES = 1 << 20;
+    public static final int MAX_SCREENSHOT_BYTES = 16 * 1024 * 1024;
+    public static final int MAX_SETTLE_FRAMES = 120;
 
     public static final String INVALID_REQUEST = "INVALID_REQUEST";
     public static final String UNAUTHORIZED = "UNAUTHORIZED";
@@ -30,5 +33,8 @@ public final class Protocol {
     public static final String NOT_TEXT_INPUT = "NOT_TEXT_INPUT";
     public static final String UNKNOWN_KEY = "UNKNOWN_KEY";
     public static final String NO_SERVER = "NO_SERVER";
+    public static final String SCREENSHOT_TOO_LARGE = "SCREENSHOT_TOO_LARGE";
+    public static final String SCREENSHOT_FAILED = "SCREENSHOT_FAILED";
+    public static final String SCREENSHOT_IN_PROGRESS = "SCREENSHOT_IN_PROGRESS";
     public static final String INTERNAL_ERROR = "INTERNAL_ERROR";
 }

@@ -3,12 +3,17 @@ package dev.mce2e.protocol;
 import java.nio.file.Path;
 import java.security.SecureRandom;
 import java.util.Base64;
+import java.util.function.Function;
 
 public record BridgeSettings(String side, int port, String token, Path discoveryFile) {
     private static final SecureRandom RANDOM = new SecureRandom();
 
     public static BridgeSettings fromEnvironment(String side, String envPrefix, Path discoveryFile) {
-        String portValue = System.getenv(envPrefix + "_PORT");
+        return fromEnvironment(side, envPrefix, discoveryFile, System::getenv);
+    }
+
+    static BridgeSettings fromEnvironment(String side, String envPrefix, Path discoveryFile, Function<String, String> env) {
+        String portValue = env.apply(envPrefix + "_PORT");
         int port = 0;
         if (portValue != null && !portValue.isBlank()) {
             try {
@@ -20,7 +25,7 @@ public record BridgeSettings(String side, int port, String token, Path discovery
                 throw new IllegalArgumentException(envPrefix + "_PORT must be between 0 and 65535");
             }
         }
-        String tokenValue = System.getenv(envPrefix + "_TOKEN");
+        String tokenValue = env.apply(envPrefix + "_TOKEN");
         String token = tokenValue == null || tokenValue.isBlank() ? generateToken() : tokenValue;
         return new BridgeSettings(side, port, token, discoveryFile);
     }

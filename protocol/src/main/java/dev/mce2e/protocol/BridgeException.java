@@ -66,6 +66,10 @@ public final class BridgeException extends RuntimeException {
         return new BridgeException(503, code, message, null);
     }
 
+    public static BridgeException screenshotFailed(String message) {
+        return new BridgeException(500, Protocol.SCREENSHOT_FAILED, message, null);
+    }
+
     public static BridgeException internal(String message) {
         return new BridgeException(500, Protocol.INTERNAL_ERROR, message, null);
     }

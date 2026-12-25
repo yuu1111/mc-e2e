@@ -17,6 +17,10 @@ import net.minecraft.client.gui.components.events.ContainerEventHandler;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.ComponentContents;
+import net.minecraft.network.chat.contents.PlainTextContents;
+import net.minecraft.network.chat.contents.TranslatableContents;
 
 final class ClientUiTree {
     private ClientUiTree() {}
@@ -29,9 +33,11 @@ final class ClientUiTree {
     }
 
     private static Api.UiNode node(GuiEventListener element, String path, boolean root, Set<GuiEventListener> visiting) {
-        String type = element.getClass().getSimpleName();
+        String type = typeName(element.getClass());
         String kind = kind(element);
         String label = label(element);
+        String labelKey = labelKey(element);
+        String labelType = labelType(element);
         int x;
         int y;
         int width;
@@ -65,7 +71,7 @@ final class ClientUiTree {
                 visiting.remove(element);
             }
         }
-        return new Api.UiNode(path, type, kind, label, x, y, width, height, enabled, visible, focused, value, children);
+        return new Api.UiNode(path, type, kind, label, labelKey, labelType, x, y, width, height, enabled, visible, focused, value, children);
     }
 
     private static String kind(GuiEventListener element) {
@@ -91,13 +97,71 @@ final class ClientUiTree {
     }
 
     private static String label(GuiEventListener element) {
+        Component component = component(element);
+        return component == null ? null : component.getString();
+    }
+
+    private static Component component(GuiEventListener element) {
         if (element instanceof AbstractWidget widget) {
-            return widget.getMessage().getString();
+            return widget.getMessage();
         }
         if (element instanceof Screen screen) {
-            return screen.getTitle().getString();
+            return screen.getTitle();
         }
         return null;
+    }
+
+    private static String labelKey(GuiEventListener element) {
+        return labelKey(component(element));
+    }
+
+    private static String labelKey(Component component) {
+        if (component == null) {
+            return null;
+        }
+        if (component.getContents() instanceof TranslatableContents translatable) {
+            return translatable.getKey();
+        }
+        for (Component sibling : component.getSiblings()) {
+            String key = labelKey(sibling);
+            if (key != null) {
+                return key;
+            }
+        }
+        return null;
+    }
+
+    private static String labelType(GuiEventListener element) {
+        Component component = component(element);
+        if (component == null) {
+            return null;
+        }
+        ComponentContents contents = component.getContents();
+        if (contents instanceof TranslatableContents) {
+            return "translatable";
+        }
+        if (contents instanceof PlainTextContents) {
+            return "literal";
+        }
+        return "other";
+    }
+
+    static String typeName(Class<?> type) {
+        Class<?> named = type;
+        boolean anonymous = false;
+        while (named.getSimpleName().isEmpty() && named.getSuperclass() != null) {
+            named = named.getSuperclass();
+            anonymous = true;
+        }
+        List<String> parts = new ArrayList<>();
+        for (Class<?> current = named; current != null && current != Object.class; current = current.getEnclosingClass()) {
+            String simpleName = current.getSimpleName();
+            if (!simpleName.isEmpty()) {
+                parts.add(0, simpleName);
+            }
+        }
+        String name = String.join("$", parts);
+        return anonymous ? name + "$Anonymous" : name;
     }
 
     static ElementRef resolve(Screen screen, String path, String label) {
@@ -185,6 +249,6 @@ final class ClientUiTree {
     }
 
     private static ElementRef ref(GuiEventListener element, String path) {
-        return new ElementRef(path, element, element.getClass().getSimpleName(), label(element));
+        return new ElementRef(path, element, typeName(element.getClass()), label(element));
     }
 }

@@ -20,6 +20,10 @@ neoForge {
     runs {
         client {
             client()
+            programArgument '--width'
+            programArgument providers.gradleProperty('mce2eWindowWidth').getOrElse('1280')
+            programArgument '--height'
+            programArgument providers.gradleProperty('mce2eWindowHeight').getOrElse('720')
         }
     }
 

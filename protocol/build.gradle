@@ -10,6 +10,19 @@ repositories {
 
 dependencies {
     api 'com.google.code.gson:gson:2.15.0'
+    testImplementation 'org.junit.jupiter:junit-jupiter:6.1.3'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher:6.1.3'
+}
+
+test {
+    useJUnitPlatform()
+}
+
+tasks.register('goldenDiff', JavaExec) {
+    group = 'verification'
+    description = 'Compare golden and actual PNG images with GoldenDiff'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'dev.mce2e.protocol.golden.GoldenDiffMain'
 }
 
 tasks.withType(JavaCompile).configureEach {

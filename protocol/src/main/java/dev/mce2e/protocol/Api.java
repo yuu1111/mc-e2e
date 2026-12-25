@@ -30,6 +30,8 @@ public final class Api {
             String type,
             String kind,
             String label,
+            String labelKey,
+            String labelType,
             int x,
             int y,
             int width,

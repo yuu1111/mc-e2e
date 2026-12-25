@@ -125,7 +125,11 @@ public final class BridgeHttpServer {
             }
             JsonObject request = readJsonBody(exchange, method);
             Object result = handler.handle(request);
-            sendJson(exchange, 200, new Api.Success(true, result));
+            if (result instanceof BinaryResponse binary) {
+                sendBinary(exchange, 200, binary);
+            } else {
+                sendJson(exchange, 200, new Api.Success(true, result));
+            }
         } catch (BridgeException e) {
             sendError(exchange, e);
         } catch (JsonParseException e) {
@@ -203,6 +207,19 @@ public final class BridgeHttpServer {
         byte[] bytes = GSON.toJson(payload).getBytes(StandardCharsets.UTF_8);
         exchange.getResponseHeaders().set("Content-Type", "application/json; charset=utf-8");
         exchange.getResponseHeaders().set("Cache-Control", "no-store");
+        exchange.sendResponseHeaders(status, bytes.length);
+        try (OutputStream output = exchange.getResponseBody()) {
+            output.write(bytes);
+        }
+    }
+
+    private void sendBinary(HttpExchange exchange, int status, BinaryResponse response) throws IOException {
+        exchange.getResponseHeaders().set("Content-Type", response.contentType());
+        exchange.getResponseHeaders().set("Cache-Control", "no-store");
+        for (Map.Entry<String, String> header : response.headers().entrySet()) {
+            exchange.getResponseHeaders().set(header.getKey(), header.getValue());
+        }
+        byte[] bytes = response.data();
         exchange.sendResponseHeaders(status, bytes.length);
         try (OutputStream output = exchange.getResponseBody()) {
             output.write(bytes);

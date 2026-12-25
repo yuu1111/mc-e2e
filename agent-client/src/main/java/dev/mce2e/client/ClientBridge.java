@@ -5,6 +5,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonPrimitive;
 import dev.mce2e.protocol.Api;
+import dev.mce2e.protocol.BinaryResponse;
 import dev.mce2e.protocol.BridgeException;
 import dev.mce2e.protocol.BridgeHttpServer;
 import dev.mce2e.protocol.MainThreadExecutor;
@@ -25,7 +26,7 @@ import net.minecraft.client.input.MouseButtonInfo;
 final class ClientBridge {
     private ClientBridge() {}
 
-    static void registerRoutes(BridgeHttpServer server) {
+    static void registerRoutes(BridgeHttpServer server, ScreenshotService screenshotService) {
         Minecraft minecraft = Minecraft.getInstance();
         MainThreadExecutor mainThread = new MainThreadExecutor(minecraft::execute, Protocol.CLIENT_TIMEOUT_MS);
         server.register("GET", "/state", request -> state(mainThread));
@@ -33,6 +34,13 @@ final class ClientBridge {
         server.register("POST", "/click", request -> click(mainThread, request));
         server.register("POST", "/text", request -> text(mainThread, request));
         server.register("POST", "/key", request -> key(mainThread, request));
+        server.register("POST", "/screenshot", request -> screenshot(screenshotService, request));
+    }
+
+    private static BinaryResponse screenshot(ScreenshotService screenshotService, JsonObject request) {
+        int settleFrames = optionalInt(request, "settleFrames", 1, 0, Protocol.MAX_SETTLE_FRAMES);
+        boolean freezePanorama = optionalBoolean(request, "freezePanorama", false);
+        return screenshotService.capture(settleFrames, freezePanorama);
     }
 
     private static Api.ClientState state(MainThreadExecutor mainThread) {
@@ -191,12 +199,38 @@ final class ClientBridge {
         return element.getAsBoolean();
     }
 
+    private static int optionalInt(JsonObject request, String name, int defaultValue, int min, int max) {
+        JsonElement element = request.get(name);
+        if (element == null || element.isJsonNull()) {
+            return defaultValue;
+        }
+        if (!element.isJsonPrimitive() || !element.getAsJsonPrimitive().isNumber()) {
+            throw BridgeException.badRequest(Protocol.INVALID_REQUEST, "Field '" + name + "' must be an integer");
+        }
+        int value;
+        try {
+            value = element.getAsInt();
+        } catch (NumberFormatException e) {
+            throw BridgeException.badRequest(Protocol.INVALID_REQUEST, "Field '" + name + "' must be an integer");
+        }
+        if (value < min || value > max) {
+            throw BridgeException.badRequest(Protocol.INVALID_REQUEST, "Field '" + name + "' must be between " + min + " and " + max);
+        }
+        return value;
+    }
+
     private record TargetSelector(String path, String label) {
         static TargetSelector parse(JsonObject request) {
             String path = optionalString(request, "path");
             String label = optionalString(request, "label");
             if ((path == null) == (label == null)) {
                 throw BridgeException.badRequest(Protocol.INVALID_REQUEST, "Specify exactly one of 'path' or 'label'");
+            }
+            if (path != null && path.isBlank()) {
+                throw BridgeException.badRequest(Protocol.INVALID_REQUEST, "'path' must not be empty");
+            }
+            if (label != null && label.isBlank()) {
+                throw BridgeException.badRequest(Protocol.INVALID_REQUEST, "'label' must not be empty");
             }
             return new TargetSelector(path, label);
         }

@@ -1,0 +1,28 @@
+{
+  "endpoint": "POST /screenshot",
+  "request": {
+    "settleFrames": 2,
+    "freezePanorama": false
+  },
+  "httpStatus": 200,
+  "contentType": "image/png",
+  "protocolVersion": "1",
+  "bytes": 409163,
+  "width": 1280,
+  "height": 720,
+  "sha256": "d163b600da8dac9fdbadd3e0b707d1891771a889298d3e3823baa14fa9d87c5a",
+  "window": {
+    "width": 1280,
+    "height": 720
+  },
+  "gui": {
+    "scale": 2,
+    "scaledWidth": 640,
+    "scaledHeight": 360
+  },
+  "language": "en_us",
+  "screen": "none",
+  "capturedAt": "2026-12-25T13:09:53.310761400Z",
+  "imageName": "world-1.png",
+  "imageStoredOutsideRepository": true
+}
