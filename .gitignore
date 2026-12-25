@@ -37,3 +37,8 @@ repo/
 ### mc-e2e bridge discovery (contains bearer tokens) ###
 mce2e-client.json
 mce2e-server.json
+
+### mc-e2e runner outputs and images ###
+/artifacts/
+/profile/
+*-snapshots/

@@ -1,0 +1,76 @@
+package dev.mce2e.runner;
+
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import com.google.gson.JsonObject;
+import dev.mce2e.protocol.BinaryResponse;
+import dev.mce2e.protocol.BridgeHttpServer;
+import dev.mce2e.protocol.BridgeSettings;
+import java.nio.file.Path;
+import java.util.Map;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+class BridgeClientTest {
+    private static final String TOKEN = "runner-test-token";
+
+    @TempDir
+    Path tempDir;
+
+    private BridgeHttpServer server;
+    private Path discoveryFile;
+    private int port;
+
+    @BeforeEach
+    void setUp() throws Exception {
+        discoveryFile = tempDir.resolve("mce2e-client.json");
+        BridgeSettings settings = new BridgeSettings("client", 0, TOKEN, discoveryFile);
+        server = new BridgeHttpServer(settings, "fake_mod", "0.0.1");
+        server.register("GET", "/state", request -> Map.of("screen", "TitleScreen", "inWorld", false));
+        server.register("GET", "/screen", request -> Map.of("screen", "TitleScreen", "root", Map.of("path", "screen")));
+        server.register("POST", "/echo", request -> request);
+        server.register("POST", "/screenshot", request -> new BinaryResponse(
+                new byte[] {1, 2, 3}, "image/png", Map.of("X-Mce2e-Width", "2", "X-Mce2e-Height", "3", "X-Mce2e-Sha256", "abc")));
+        port = server.start();
+    }
+
+    @AfterEach
+    void tearDown() {
+        if (server != null) {
+            server.stop();
+        }
+    }
+
+    @Test
+    void waitsForHealthAndCallsEndpoints() {
+        BridgeClient client = new BridgeClient(discoveryFile, "client", port, TOKEN);
+        client.waitReady(2000, null, null, null);
+        assertTrue(client.discoveryMatchesExpected());
+        JsonObject state = client.getState();
+        assertEquals("TitleScreen", state.get("screen").getAsString());
+        assertEquals("TitleScreen", client.getScreen().get("screen").getAsString());
+
+        JsonObject request = new JsonObject();
+        request.addProperty("hello", "world");
+        JsonObject echoed = client.postData("/echo", request, 2000);
+        assertEquals("world", echoed.get("hello").getAsString());
+
+        BridgeClient.Screenshot screenshot = client.postScreenshot(new JsonObject(), 2000);
+        assertArrayEquals(new byte[] {1, 2, 3}, screenshot.png());
+        assertEquals("2", screenshot.header("X-Mce2e-Width"));
+    }
+
+    @Test
+    void waitReadyTimesOutOnWrongToken() {
+        BridgeClient client = new BridgeClient(discoveryFile, "client", port, "wrong-token");
+        BridgeClient.BridgeStartupException error = assertThrows(BridgeClient.BridgeStartupException.class,
+                () -> client.waitReady(50, null, null, null));
+        assertTrue(error.getMessage().contains("Timed out"));
+        assertTrue(!error.getMessage().contains("wrong-token"));
+    }
+}

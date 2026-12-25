@@ -20,7 +20,20 @@ public final class Api {
             String screenTitle,
             String player,
             String dimension,
-            boolean integratedServer
+            boolean integratedServer,
+            String overlay,
+            Double playerX,
+            Double playerY,
+            Double playerZ,
+            Float yaw,
+            Float pitch,
+            Integer loadedChunks,
+            Integer maxChunks,
+            Integer renderDistance,
+            Integer expectedChunks,
+            Boolean chunksLoaded,
+            Boolean sectionQueueEmpty,
+            Boolean playerSectionCompiled
     ) {}
 
     public record ScreenSnapshot(String screen, String title, int width, int height, UiNode root) {}
@@ -55,7 +68,8 @@ public final class Api {
             List<String> dimensions,
             List<PlayerInfo> players,
             TimeInfo time,
-            WeatherInfo weather
+            WeatherInfo weather,
+            long seed
     ) {}
 
     public record PlayerInfo(String name, String uuid, String dimension, double x, double y, double z) {}

@@ -10,4 +10,4 @@ plugins {
 
 rootProject.name = 'mc-e2e'
 
-include 'protocol', 'agent-client', 'agent-server'
+include 'protocol', 'agent-client', 'agent-server', 'scenario', 'runner-cli'

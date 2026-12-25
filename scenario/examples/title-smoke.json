@@ -1,0 +1,45 @@
+{
+  "name": "title-smoke",
+  "description": "Title screen -> singleplayer (fixed seed) -> fixed platform view -> HUD screenshot",
+  "steps": [
+    { "action": "waitForScreen", "screen": "TitleScreen", "timeoutMs": 60000 },
+    { "action": "waitForState", "client": { "screen": "TitleScreen", "overlay": null }, "timeoutMs": 60000 },
+    {
+      "action": "expectScreenshot",
+      "name": "title",
+      "settleFrames": 120,
+      "freezePanorama": true,
+      "channelThreshold": 8,
+      "maxDiffPixelRatio": 0.001
+    },
+    { "action": "click", "labelKey": "menu.singleplayer", "timeoutMs": 10000 },
+    { "action": "waitForScreen", "screen": "CreateWorldScreen", "timeoutMs": 15000 },
+    { "action": "click", "labelKey": "createWorld.tab.world.title", "timeoutMs": 10000 },
+    { "action": "type", "path": "screen/6", "text": "1234567890", "timeoutMs": 10000 },
+    { "action": "click", "labelKey": "selectWorld.create", "timeoutMs": 10000 },
+    {
+      "action": "waitForState",
+      "client": { "inWorld": true, "integratedServer": true, "screen": null, "overlay": null },
+      "timeoutMs": 60000
+    },
+    { "action": "command", "command": "time set 6000", "timeoutMs": 15000 },
+    { "action": "command", "command": "weather clear", "timeoutMs": 15000 },
+    { "action": "command", "command": "fill 3 99 -10 11 99 -1 minecraft:stone", "timeoutMs": 15000 },
+    { "action": "command", "command": "tp @a 7.5 100 -5.5 0 90", "timeoutMs": 15000 },
+    { "action": "command", "command": "tick freeze", "timeoutMs": 15000 },
+    {
+      "action": "waitForState",
+      "client": { "playerX": 7.5, "playerY": 100.0, "playerZ": -5.5, "yaw": 0.0, "pitch": 90.0, "chunksLoaded": true, "sectionQueueEmpty": true, "playerSectionCompiled": true },
+      "server": { "seed": 1234567890, "players": [ { "x": 7.5, "y": 100.0, "z": -5.5 } ] },
+      "timeoutMs": 15000
+    },
+    {
+      "action": "expectScreenshot",
+      "name": "world",
+      "settleFrames": 120,
+      "freezePanorama": false,
+      "channelThreshold": 8,
+      "maxDiffPixelRatio": 0.001
+    }
+  ]
+}

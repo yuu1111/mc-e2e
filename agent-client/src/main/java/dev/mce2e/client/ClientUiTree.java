@@ -164,13 +164,26 @@ final class ClientUiTree {
         return anonymous ? name + "$Anonymous" : name;
     }
 
-    static ElementRef resolve(Screen screen, String path, String label) {
+    static ElementRef resolve(Screen screen, String path, String label, String labelKey) {
         if (path != null) {
             ElementRef ref = findByPath(screen, path);
             if (ref == null) {
                 throw BridgeException.notFound(Protocol.ELEMENT_NOT_FOUND, "No element at path '" + path + "'");
             }
             return ref;
+        }
+        if (labelKey != null) {
+            List<ElementRef> matches = findByLabelKey(screen, labelKey);
+            if (matches.isEmpty()) {
+                throw BridgeException.notFound(Protocol.ELEMENT_NOT_FOUND, "No element with labelKey '" + labelKey + "'");
+            }
+            if (matches.size() > 1) {
+                List<String> paths = matches.stream().map(ElementRef::path).toList();
+                throw BridgeException.unprocessable(Protocol.AMBIGUOUS_TARGET,
+                        "labelKey '" + labelKey + "' matches " + matches.size() + " elements; use a path",
+                        Map.of("matches", paths));
+            }
+            return matches.get(0);
         }
         List<ElementRef> matches = findByLabel(screen, label);
         if (matches.isEmpty()) {
@@ -185,7 +198,7 @@ final class ClientUiTree {
         return matches.get(0);
     }
 
-    private static ElementRef findByPath(Screen screen, String path) {
+    static ElementRef findByPath(Screen screen, String path) {
         if (!path.startsWith("screen")) {
             return null;
         }
@@ -225,6 +238,12 @@ final class ClientUiTree {
         return matches;
     }
 
+    private static List<ElementRef> findByLabelKey(Screen screen, String expectedLabelKey) {
+        List<ElementRef> matches = new ArrayList<>();
+        collectByLabelKey(screen, "screen", expectedLabelKey, matches, Collections.newSetFromMap(new IdentityHashMap<>()), true);
+        return matches;
+    }
+
     private static void collectByLabel(
             GuiEventListener element,
             String path,
@@ -241,6 +260,29 @@ final class ClientUiTree {
                 List<? extends GuiEventListener> children = container.children();
                 for (int i = 0; i < children.size(); i++) {
                     collectByLabel(children.get(i), path + "/" + i, expectedLabel, matches, visiting, false);
+                }
+            } finally {
+                visiting.remove(element);
+            }
+        }
+    }
+
+    private static void collectByLabelKey(
+            GuiEventListener element,
+            String path,
+            String expectedLabelKey,
+            List<ElementRef> matches,
+            Set<GuiEventListener> visiting,
+            boolean root
+    ) {
+        if (!root && expectedLabelKey.equals(labelKey(element))) {
+            matches.add(ref(element, path));
+        }
+        if (element instanceof ContainerEventHandler container && visiting.add(element)) {
+            try {
+                List<? extends GuiEventListener> children = container.children();
+                for (int i = 0; i < children.size(); i++) {
+                    collectByLabelKey(children.get(i), path + "/" + i, expectedLabelKey, matches, visiting, false);
                 }
             } finally {
                 visiting.remove(element);

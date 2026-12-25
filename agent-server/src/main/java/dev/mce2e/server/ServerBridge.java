@@ -51,7 +51,8 @@ final class ServerBridge {
                             weather.isThundering(),
                             overworld.getRainLevel(1.0F),
                             overworld.getThunderLevel(1.0F)
-                    )
+                    ),
+                    overworld.getSeed()
             );
         });
     }

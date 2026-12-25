@@ -18,11 +18,11 @@ test {
     useJUnitPlatform()
 }
 
-tasks.register('goldenDiff', JavaExec) {
+tasks.register('snapshotDiff', JavaExec) {
     group = 'verification'
-    description = 'Compare golden and actual PNG images with GoldenDiff'
+    description = 'Compare snapshot and actual PNG images with SnapshotDiff'
     classpath = sourceSets.main.runtimeClasspath
-    mainClass = 'dev.mce2e.protocol.golden.GoldenDiffMain'
+    mainClass = 'dev.mce2e.protocol.snapshot.SnapshotDiffMain'
 }
 
 tasks.withType(JavaCompile).configureEach {

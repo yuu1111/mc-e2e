@@ -1,4 +1,4 @@
-package dev.mce2e.protocol.golden;
+package dev.mce2e.protocol.snapshot;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -12,8 +12,8 @@ import javax.imageio.ImageIO;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-class GoldenDiffTest {
-    private static final GoldenDiff.Options DEFAULTS = GoldenDiff.Options.defaults();
+class SnapshotDiffTest {
+    private static final SnapshotDiff.Options DEFAULTS = SnapshotDiff.Options.defaults();
 
     @TempDir
     Path tempDir;
@@ -21,7 +21,7 @@ class GoldenDiffTest {
     @Test
     void identicalImagesMatch() {
         BufferedImage image = gradient(16, 12);
-        GoldenDiff.Result result = GoldenDiff.compare(image, gradient(16, 12), DEFAULTS);
+        SnapshotDiff.Result result = SnapshotDiff.compare(image, gradient(16, 12), DEFAULTS);
         assertTrue(result.match());
         assertTrue(result.sameDimensions());
         assertEquals(192, result.totalPixels());
@@ -32,25 +32,25 @@ class GoldenDiffTest {
 
     @Test
     void differenceAboveChannelThresholdIsCounted() {
-        BufferedImage golden = solid(10, 10, 0xFF000000);
+        BufferedImage snapshot = solid(10, 10, 0xFF000000);
         BufferedImage actual = solid(10, 10, 0xFF000000);
         actual.setRGB(3, 4, 0xFF0A0000);
-        GoldenDiff.Result result = GoldenDiff.compare(golden, actual, new GoldenDiff.Options(8, 0.01));
+        SnapshotDiff.Result result = SnapshotDiff.compare(snapshot, actual, new SnapshotDiff.Options(8, 0.01));
         assertEquals(1, result.diffPixels());
         assertEquals(0.01, result.diffPixelRatio());
         assertEquals(10, result.maxChannelDelta());
         assertTrue(result.match());
 
-        GoldenDiff.Result strict = GoldenDiff.compare(golden, actual, new GoldenDiff.Options(8, 0.0099));
+        SnapshotDiff.Result strict = SnapshotDiff.compare(snapshot, actual, new SnapshotDiff.Options(8, 0.0099));
         assertFalse(strict.match());
     }
 
     @Test
     void differenceAtChannelThresholdIsIgnored() {
-        BufferedImage golden = solid(4, 4, 0xFF000000);
+        BufferedImage snapshot = solid(4, 4, 0xFF000000);
         BufferedImage actual = solid(4, 4, 0xFF000000);
         actual.setRGB(1, 1, 0xFF080000);
-        GoldenDiff.Result result = GoldenDiff.compare(golden, actual, DEFAULTS);
+        SnapshotDiff.Result result = SnapshotDiff.compare(snapshot, actual, DEFAULTS);
         assertTrue(result.match());
         assertEquals(0, result.diffPixels());
         assertEquals(8, result.maxChannelDelta());
@@ -58,10 +58,10 @@ class GoldenDiffTest {
 
     @Test
     void customThresholdControlsCount() {
-        BufferedImage golden = solid(2, 2, 0xFF000000);
+        BufferedImage snapshot = solid(2, 2, 0xFF000000);
         BufferedImage actual = solid(2, 2, 0xFF000000);
         actual.setRGB(0, 0, 0xFF000003);
-        GoldenDiff.Result result = GoldenDiff.compare(golden, actual, new GoldenDiff.Options(2, 0.0));
+        SnapshotDiff.Result result = SnapshotDiff.compare(snapshot, actual, new SnapshotDiff.Options(2, 0.0));
         assertFalse(result.match());
         assertEquals(1, result.diffPixels());
         assertEquals(3, result.maxChannelDelta());
@@ -69,7 +69,7 @@ class GoldenDiffTest {
 
     @Test
     void dimensionMismatchIsMismatch() {
-        GoldenDiff.Result result = GoldenDiff.compare(solid(4, 4, 0xFF000000), solid(5, 4, 0xFF000000), DEFAULTS);
+        SnapshotDiff.Result result = SnapshotDiff.compare(solid(4, 4, 0xFF000000), solid(5, 4, 0xFF000000), DEFAULTS);
         assertFalse(result.match());
         assertFalse(result.sameDimensions());
         assertEquals(16, result.totalPixels());
@@ -79,28 +79,28 @@ class GoldenDiffTest {
 
     @Test
     void invalidOptionsAreRejected() {
-        assertThrows(IllegalArgumentException.class, () -> new GoldenDiff.Options(-1, 0.0));
-        assertThrows(IllegalArgumentException.class, () -> new GoldenDiff.Options(256, 0.0));
-        assertThrows(IllegalArgumentException.class, () -> new GoldenDiff.Options(8, -0.1));
-        assertThrows(IllegalArgumentException.class, () -> new GoldenDiff.Options(8, 1.1));
-        assertThrows(IllegalArgumentException.class, () -> new GoldenDiff.Options(8, Double.NaN));
+        assertThrows(IllegalArgumentException.class, () -> new SnapshotDiff.Options(-1, 0.0));
+        assertThrows(IllegalArgumentException.class, () -> new SnapshotDiff.Options(256, 0.0));
+        assertThrows(IllegalArgumentException.class, () -> new SnapshotDiff.Options(8, -0.1));
+        assertThrows(IllegalArgumentException.class, () -> new SnapshotDiff.Options(8, 1.1));
+        assertThrows(IllegalArgumentException.class, () -> new SnapshotDiff.Options(8, Double.NaN));
     }
 
     @Test
     void pngFilesCanBeComparedAndDiffImageWritten() throws Exception {
-        Path golden = tempDir.resolve("golden.png");
+        Path snapshot = tempDir.resolve("snapshot.png");
         Path actual = tempDir.resolve("actual.png");
         Path diff = tempDir.resolve("diff.png");
-        ImageIO.write(solid(8, 8, 0xFF112233), "png", golden.toFile());
+        ImageIO.write(solid(8, 8, 0xFF112233), "png", snapshot.toFile());
         BufferedImage changed = solid(8, 8, 0xFF112233);
         changed.setRGB(2, 2, 0xFFFF0000);
         ImageIO.write(changed, "png", actual.toFile());
 
-        GoldenDiff.Result result = GoldenDiff.compare(golden, actual, new GoldenDiff.Options(8, 0.0));
+        SnapshotDiff.Result result = SnapshotDiff.compare(snapshot, actual, new SnapshotDiff.Options(8, 0.0));
         assertFalse(result.match());
         assertEquals(1, result.diffPixels());
 
-        GoldenDiff.writeDiffImage(golden, actual, new GoldenDiff.Options(8, 0.0), diff);
+        SnapshotDiff.writeDiffImage(snapshot, actual, new SnapshotDiff.Options(8, 0.0), diff);
         assertTrue(Files.exists(diff));
         BufferedImage diffImage = ImageIO.read(diff.toFile());
         assertEquals(0xFFFF0000, diffImage.getRGB(2, 2));

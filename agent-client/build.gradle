@@ -20,6 +20,7 @@ neoForge {
     runs {
         client {
             client()
+            gameDirectory = file(providers.gradleProperty('mce2eClientGameDir').getOrElse('run'))
             programArgument '--width'
             programArgument providers.gradleProperty('mce2eWindowWidth').getOrElse('1280')
             programArgument '--height'

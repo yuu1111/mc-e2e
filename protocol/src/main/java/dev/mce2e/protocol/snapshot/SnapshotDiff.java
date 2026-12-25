@@ -1,15 +1,15 @@
-package dev.mce2e.protocol.golden;
+package dev.mce2e.protocol.snapshot;
 
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.nio.file.Path;
 import javax.imageio.ImageIO;
 
-public final class GoldenDiff {
+public final class SnapshotDiff {
     public static final int DEFAULT_CHANNEL_THRESHOLD = 8;
     public static final double DEFAULT_MAX_DIFF_PIXEL_RATIO = 0.001;
 
-    private GoldenDiff() {}
+    private SnapshotDiff() {}
 
     public record Options(int channelThreshold, double maxDiffPixelRatio) {
         public Options {
@@ -29,8 +29,8 @@ public final class GoldenDiff {
     public record Result(
             boolean match,
             boolean sameDimensions,
-            int goldenWidth,
-            int goldenHeight,
+            int snapshotWidth,
+            int snapshotHeight,
             int actualWidth,
             int actualHeight,
             long totalPixels,
@@ -41,34 +41,34 @@ public final class GoldenDiff {
             double maxDiffPixelRatio
     ) {}
 
-    public static Result compare(Path goldenPath, Path actualPath, Options options) throws IOException {
-        BufferedImage golden = readImage(goldenPath);
+    public static Result compare(Path snapshotPath, Path actualPath, Options options) throws IOException {
+        BufferedImage snapshot = readImage(snapshotPath);
         BufferedImage actual = readImage(actualPath);
-        return compare(golden, actual, options);
+        return compare(snapshot, actual, options);
     }
 
-    public static Result compare(BufferedImage golden, BufferedImage actual, Options options) {
-        if (golden == null || actual == null || options == null) {
-            throw new NullPointerException("golden, actual, and options are required");
+    public static Result compare(BufferedImage snapshot, BufferedImage actual, Options options) {
+        if (snapshot == null || actual == null || options == null) {
+            throw new NullPointerException("snapshot, actual, and options are required");
         }
-        int goldenWidth = golden.getWidth();
-        int goldenHeight = golden.getHeight();
+        int snapshotWidth = snapshot.getWidth();
+        int snapshotHeight = snapshot.getHeight();
         int actualWidth = actual.getWidth();
         int actualHeight = actual.getHeight();
-        if (goldenWidth != actualWidth || goldenHeight != actualHeight) {
-            long totalPixels = (long) goldenWidth * goldenHeight;
-            return new Result(false, false, goldenWidth, goldenHeight, actualWidth, actualHeight,
+        if (snapshotWidth != actualWidth || snapshotHeight != actualHeight) {
+            long totalPixels = (long) snapshotWidth * snapshotHeight;
+            return new Result(false, false, snapshotWidth, snapshotHeight, actualWidth, actualHeight,
                     totalPixels, totalPixels, totalPixels == 0 ? 0.0 : 1.0, 255,
                     options.channelThreshold(), options.maxDiffPixelRatio());
         }
-        long totalPixels = (long) goldenWidth * goldenHeight;
+        long totalPixels = (long) snapshotWidth * snapshotHeight;
         long diffPixels = 0;
         int maxChannelDelta = 0;
-        for (int y = 0; y < goldenHeight; y++) {
-            for (int x = 0; x < goldenWidth; x++) {
-                int goldenPixel = golden.getRGB(x, y);
+        for (int y = 0; y < snapshotHeight; y++) {
+            for (int x = 0; x < snapshotWidth; x++) {
+                int snapshotPixel = snapshot.getRGB(x, y);
                 int actualPixel = actual.getRGB(x, y);
-                int delta = maxChannelDelta(goldenPixel, actualPixel);
+                int delta = maxChannelDelta(snapshotPixel, actualPixel);
                 if (delta > maxChannelDelta) {
                     maxChannelDelta = delta;
                 }
@@ -79,26 +79,26 @@ public final class GoldenDiff {
         }
         double diffPixelRatio = totalPixels == 0 ? 0.0 : (double) diffPixels / totalPixels;
         boolean match = diffPixelRatio <= options.maxDiffPixelRatio();
-        return new Result(match, true, goldenWidth, goldenHeight, actualWidth, actualHeight,
+        return new Result(match, true, snapshotWidth, snapshotHeight, actualWidth, actualHeight,
                 totalPixels, diffPixels, diffPixelRatio, maxChannelDelta,
                 options.channelThreshold(), options.maxDiffPixelRatio());
     }
 
-    public static void writeDiffImage(Path goldenPath, Path actualPath, Options options, Path outputPath) throws IOException {
-        BufferedImage golden = readImage(goldenPath);
+    public static void writeDiffImage(Path snapshotPath, Path actualPath, Options options, Path outputPath) throws IOException {
+        BufferedImage snapshot = readImage(snapshotPath);
         BufferedImage actual = readImage(actualPath);
-        writeDiffImage(golden, actual, options, outputPath);
+        writeDiffImage(snapshot, actual, options, outputPath);
     }
 
-    public static void writeDiffImage(BufferedImage golden, BufferedImage actual, Options options, Path outputPath) throws IOException {
-        if (golden.getWidth() != actual.getWidth() || golden.getHeight() != actual.getHeight()) {
+    public static void writeDiffImage(BufferedImage snapshot, BufferedImage actual, Options options, Path outputPath) throws IOException {
+        if (snapshot.getWidth() != actual.getWidth() || snapshot.getHeight() != actual.getHeight()) {
             throw new IllegalArgumentException("Cannot create a diff image for different dimensions");
         }
-        BufferedImage diff = new BufferedImage(golden.getWidth(), golden.getHeight(), BufferedImage.TYPE_INT_ARGB);
-        for (int y = 0; y < golden.getHeight(); y++) {
-            for (int x = 0; x < golden.getWidth(); x++) {
+        BufferedImage diff = new BufferedImage(snapshot.getWidth(), snapshot.getHeight(), BufferedImage.TYPE_INT_ARGB);
+        for (int y = 0; y < snapshot.getHeight(); y++) {
+            for (int x = 0; x < snapshot.getWidth(); x++) {
                 int actualPixel = actual.getRGB(x, y);
-                int delta = maxChannelDelta(golden.getRGB(x, y), actualPixel);
+                int delta = maxChannelDelta(snapshot.getRGB(x, y), actualPixel);
                 if (delta > options.channelThreshold()) {
                     diff.setRGB(x, y, 0xFFFF0000);
                 } else {

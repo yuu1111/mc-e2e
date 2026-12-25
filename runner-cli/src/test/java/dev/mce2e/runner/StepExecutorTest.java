@@ -1,0 +1,188 @@
+package dev.mce2e.runner;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import dev.mce2e.protocol.BinaryResponse;
+import dev.mce2e.protocol.BridgeHttpServer;
+import dev.mce2e.protocol.BridgeSettings;
+import dev.mce2e.protocol.snapshot.SnapshotDiff;
+import dev.mce2e.scenario.ElementSelector;
+import dev.mce2e.scenario.ScenarioStep;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayOutputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.atomic.AtomicReference;
+import javax.imageio.ImageIO;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+class StepExecutorTest {
+    private static final String TOKEN = "step-test-token";
+
+    @TempDir
+    Path tempDir;
+
+    private BridgeHttpServer server;
+    private BridgeClient client;
+    private ProfileManager.PreparedProfile profile;
+    private final AtomicReference<JsonObject> state = new AtomicReference<>();
+    private final AtomicReference<byte[]> screenshotBytes = new AtomicReference<>();
+    private final AtomicReference<String> screenshotLanguage = new AtomicReference<>();
+
+    @BeforeEach
+    void setUp() throws Exception {
+        Path discoveryFile = tempDir.resolve("mce2e-client.json");
+        profile = ProfileManager.prepare(tempDir.resolve("profile"));
+        state.set(json("{\"inWorld\":false,\"screen\":\"TitleScreen\"}"));
+        screenshotBytes.set(png(0xFF112233));
+        screenshotLanguage.set("en_us");
+        server = new BridgeHttpServer(new BridgeSettings("client", 0, TOKEN, discoveryFile), "fake_mod", "0.0.0");
+        server.register("GET", "/state", request -> state.get());
+        server.register("GET", "/screen", request -> screenTree());
+        server.register("POST", "/click", request -> {
+            state.set(json("{\"inWorld\":false,\"screen\":\"SelectWorldScreen\"}"));
+            return Map.of("clicked", true, "path", request.get("path").getAsString());
+        });
+        server.register("POST", "/text", request -> Map.of("value", request.get("text").getAsString()));
+        server.register("POST", "/key", request -> Map.of("handled", true, "screenAfter", "TitleScreen"));
+        server.register("POST", "/screenshot", request -> new BinaryResponse(screenshotBytes.get(), "image/png", Map.of(
+                "X-Mce2e-Protocol-Version", "1",
+                "X-Mce2e-Width", "4",
+                "X-Mce2e-Height", "4",
+                "X-Mce2e-Window-Width", "1280",
+                "X-Mce2e-Window-Height", "720",
+                "X-Mce2e-Gui-Scale", "2",
+                "X-Mce2e-Language", screenshotLanguage.get(),
+                "X-Mce2e-Sha256", "test-sha",
+                "X-Mce2e-Screen", "TitleScreen")));
+        int port = server.start();
+        client = new BridgeClient(discoveryFile, "client", port, TOKEN);
+        client.waitReady(2000, null, null, null);
+    }
+
+    @AfterEach
+    void tearDown() {
+        if (server != null) {
+            server.stop();
+        }
+    }
+
+    @Test
+    void executesClientSteps() {
+        StepExecutor executor = new StepExecutor(client, null, tempDir.resolve("scenario.json"), profile, false);
+        assertTrue(executor.execute(new ScenarioStep.WaitForScreen("TitleScreen", 1000), 0).success());
+        assertTrue(executor.execute(new ScenarioStep.WaitForElement(new ElementSelector(null, null, "menu.singleplayer"), 1000), 1).success());
+        assertTrue(executor.execute(new ScenarioStep.Click(new ElementSelector(null, null, "menu.singleplayer"), 1000), 2).success());
+        assertEquals("SelectWorldScreen", state.get().get("screen").getAsString());
+        assertTrue(executor.execute(new ScenarioStep.AssertState(json("{\"screen\":\"SelectWorldScreen\"}"), null), 3).success());
+        assertTrue(executor.execute(new ScenarioStep.TypeText(new ElementSelector("screen/0", null, null), "abc", 1000), 4).success());
+        assertTrue(executor.execute(new ScenarioStep.Key("escape", List.of(), false, 1000), 5).success());
+    }
+
+    @Test
+    void missingElementTimesOutWithContext() {
+        StepExecutor executor = new StepExecutor(client, null, tempDir.resolve("scenario.json"), profile, false);
+        StepFailure failure = assertThrows(StepFailure.class, () -> executor.execute(
+                new ScenarioStep.Click(new ElementSelector(null, null, "no.such.key"), 30), 7));
+        assertTrue(failure.getMessage().contains("Timed out"));
+        assertEquals(7, failure.stepIndex());
+        assertEquals("click", failure.action());
+    }
+
+    @Test
+    void updatesComparesAndDetectsSnapshotMismatch() throws Exception {
+        Path scenarioPath = tempDir.resolve("scenario.json");
+        ScenarioStep.ExpectScreenshot step = new ScenarioStep.ExpectScreenshot("title", 0, false, 8, 0.001);
+        StepExecutor updater = new StepExecutor(client, null, scenarioPath, profile, true);
+        assertTrue(updater.execute(step, 0).success());
+        Path snapshot = tempDir.resolve("scenario-snapshots/title.png");
+        assertTrue(Files.isRegularFile(snapshot));
+
+        StepExecutor comparer = new StepExecutor(client, null, scenarioPath, profile, false);
+        StepResult matched = comparer.execute(step, 1);
+        assertTrue(matched.success());
+        SnapshotDiff.Result result = (SnapshotDiff.Result) matched.details().get("result");
+        assertTrue(result.match());
+        assertEquals(0, result.diffPixels());
+
+        screenshotBytes.set(png(0xFFFF0000));
+        StepFailure failure = assertThrows(StepFailure.class, () -> comparer.execute(step, 2));
+        assertTrue(failure.getMessage().contains("Snapshot mismatch"));
+        assertNotNull(failure.screenshotPath());
+        assertNotNull(failure.diffPath());
+        SnapshotDiff.Result mismatch = (SnapshotDiff.Result) failure.details().get("result");
+        assertEquals(16, mismatch.diffPixels());
+    }
+
+    @Test
+    void rejectsScreenshotMetadataMismatch() {
+        screenshotLanguage.set("ja_jp");
+        StepExecutor executor = new StepExecutor(client, null, tempDir.resolve("scenario.json"), profile, false);
+        StepFailure failure = assertThrows(StepFailure.class,
+                () -> executor.execute(new ScenarioStep.ExpectScreenshot("title", 0, false, 8, 0.001), 0));
+        assertTrue(failure.getMessage().contains("Screenshot metadata mismatch"));
+        assertTrue(failure.getMessage().contains("x-mce2e-language"));
+    }
+
+    private static JsonObject screenTree() {
+        return json("""
+                {
+                  "screen": "TitleScreen",
+                  "title": "Title Screen",
+                  "width": 640,
+                  "height": 360,
+                  "root": {
+                    "path": "screen",
+                    "type": "TitleScreen",
+                    "kind": "screen",
+                    "label": "Title Screen",
+                    "labelKey": "narrator.screen.title",
+                    "labelType": "translatable",
+                    "enabled": true,
+                    "visible": true,
+                    "focused": false,
+                    "children": [
+                      {
+                        "path": "screen/0",
+                        "type": "Button$Plain",
+                        "kind": "button",
+                        "label": "Singleplayer",
+                        "labelKey": "menu.singleplayer",
+                        "labelType": "translatable",
+                        "enabled": true,
+                        "visible": true,
+                        "focused": false,
+                        "children": []
+                      }
+                    ]
+                  }
+                }
+                """);
+    }
+
+    private static JsonObject json(String text) {
+        return JsonParser.parseString(text).getAsJsonObject();
+    }
+
+    private static byte[] png(int argb) throws Exception {
+        BufferedImage image = new BufferedImage(4, 4, BufferedImage.TYPE_INT_ARGB);
+        for (int y = 0; y < 4; y++) {
+            for (int x = 0; x < 4; x++) {
+                image.setRGB(x, y, argb);
+            }
+        }
+        ByteArrayOutputStream output = new ByteArrayOutputStream();
+        ImageIO.write(image, "png", output);
+        return output.toByteArray();
+    }
+}

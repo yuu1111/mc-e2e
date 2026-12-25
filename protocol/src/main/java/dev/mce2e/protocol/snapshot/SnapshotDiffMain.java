@@ -1,25 +1,25 @@
-package dev.mce2e.protocol.golden;
+package dev.mce2e.protocol.snapshot;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import java.nio.file.Path;
 
-public final class GoldenDiffMain {
+public final class SnapshotDiffMain {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 
-    private GoldenDiffMain() {}
+    private SnapshotDiffMain() {}
 
     public static void main(String[] args) {
-        Path golden = null;
+        Path snapshot = null;
         Path actual = null;
         Path diffOutput = null;
-        int channelThreshold = GoldenDiff.DEFAULT_CHANNEL_THRESHOLD;
-        double maxDiffPixelRatio = GoldenDiff.DEFAULT_MAX_DIFF_PIXEL_RATIO;
+        int channelThreshold = SnapshotDiff.DEFAULT_CHANNEL_THRESHOLD;
+        double maxDiffPixelRatio = SnapshotDiff.DEFAULT_MAX_DIFF_PIXEL_RATIO;
         try {
             for (int i = 0; i < args.length; i++) {
                 String arg = args[i];
                 switch (arg) {
-                    case "--golden" -> golden = Path.of(requireValue(args, ++i, arg));
+                    case "--snapshot" -> snapshot = Path.of(requireValue(args, ++i, arg));
                     case "--actual" -> actual = Path.of(requireValue(args, ++i, arg));
                     case "--diff-out" -> diffOutput = Path.of(requireValue(args, ++i, arg));
                     case "--channel-threshold" -> channelThreshold = Integer.parseInt(requireValue(args, ++i, arg));
@@ -31,18 +31,18 @@ public final class GoldenDiffMain {
                     default -> throw new IllegalArgumentException("Unknown argument: " + arg);
                 }
             }
-            if (golden == null || actual == null) {
-                throw new IllegalArgumentException("--golden and --actual are required");
+            if (snapshot == null || actual == null) {
+                throw new IllegalArgumentException("--snapshot and --actual are required");
             }
-            GoldenDiff.Options options = new GoldenDiff.Options(channelThreshold, maxDiffPixelRatio);
-            GoldenDiff.Result result = GoldenDiff.compare(golden, actual, options);
+            SnapshotDiff.Options options = new SnapshotDiff.Options(channelThreshold, maxDiffPixelRatio);
+            SnapshotDiff.Result result = SnapshotDiff.compare(snapshot, actual, options);
             if (diffOutput != null) {
-                GoldenDiff.writeDiffImage(golden, actual, options, diffOutput);
+                SnapshotDiff.writeDiffImage(snapshot, actual, options, diffOutput);
             }
             System.out.println(GSON.toJson(result));
             System.exit(result.match() ? 0 : 1);
         } catch (Exception e) {
-            System.err.println("golden-diff: " + e.getMessage());
+            System.err.println("snapshot-diff: " + e.getMessage());
             printUsage();
             System.exit(2);
         }
@@ -56,7 +56,7 @@ public final class GoldenDiffMain {
     }
 
     private static void printUsage() {
-        System.err.println("Usage: GoldenDiffMain --golden <png> --actual <png> "
+        System.err.println("Usage: SnapshotDiffMain --snapshot <png> --actual <png> "
                 + "[--channel-threshold 8] [--max-diff-ratio 0.001] [--diff-out <png>]");
     }
 }

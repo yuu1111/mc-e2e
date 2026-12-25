@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="failure-snapshot-mismatch" tests="1" failures="1" errors="0" skipped="0" time="28.355">
+  <testcase classname="mc-e2e.runner" name="failure-snapshot-mismatch" time="28.355">
+    <failure message="Snapshot mismatch for &apos;title&apos;: diffPixels=910421/921600, diffPixelRatio=0.9878700086805555, maxChannelDelta=237" type="ScenarioFailure">Current screen: TitleScreen
+Client state: {&quot;inWorld&quot;:false,&quot;screen&quot;:&quot;TitleScreen&quot;,&quot;screenTitle&quot;:&quot;Title Screen&quot;,&quot;integratedServer&quot;:false,&quot;loadedChunks&quot;:0,&quot;maxChunks&quot;:0,&quot;renderDistance&quot;:2,&quot;expectedChunks&quot;:25,&quot;chunksLoaded&quot;:false,&quot;sectionQueueEmpty&quot;:true,&quot;playerSectionCompiled&quot;:false}
+Recent client log:
+[2512月2026 23:34:21.960] [Render thread/INFO] [net.minecraft.client.Minecraft/]: Backend library: LWJGL version 3.4.3+4
+[2512月2026 23:34:22.276] [Render thread/ERROR] [com.mojang.renderpearl.backend.vulkan.VulkanDebug$Enabled/]: loader_get_json: Failed to open JSON file C:\Program Files (x86)\Epic Games\Epic Online Services\managedArtifacts\98bc04bc842e4906993fd6d6644ffb8d\EOSOverlayVkLayer-Win64.json
+	TRANSFORMER/minecraft@26.4.1/com.mojang.renderpearl.backend.vulkan.VulkanInstance.&lt;init&gt;(VulkanInstance.java:95)
+	TRANSFORMER/minecraft@26.4.1/com.mojang.renderpearl.backend.vulkan.VulkanBackend.createDevice(VulkanBackend.java:159)
+	TRANSFORMER/minecraft@26.4.1/net.minecraft.client.Minecraft.&lt;init&gt;(Minecraft.java:490)
+	TRANSFORMER/minecraft@26.4.1/net.minecraft.client.main.Main.main(Main.java:282)
+	net.neoforged.fml.startup.Client.main(Client.java:19)
+[2512月2026 23:34:22.621] [Render thread/WARN] [com.mojang.renderpearl.backend.vulkan.VulkanBackend/]: Dozen device [Microsoft Direct3D12 (NVIDIA GeForce RTX 3060)] is known to be problematic, skipping
+[2512月2026 23:34:22.621] [Render thread/INFO] [com.mojang.renderpearl.backend.vulkan.VulkanBackend/]: Skipping CPU device: Microsoft Direct3D12 (Microsoft Basic Render Driver)
+[2512月2026 23:34:22.622] [Render thread/INFO] [com.mojang.renderpearl.backend.vulkan.VulkanBackend/]: Enabling optional FeatureSet [AMD Buffer Marker]
+[2512月2026 23:34:22.622] [Render thread/INFO] [com.mojang.renderpearl.backend.vulkan.VulkanBackend/]: Enabling optional FeatureSet [Wireframe]
+[2512月2026 23:34:22.622] [Render thread/INFO] [com.mojang.renderpearl.backend.vulkan.VulkanBackend/]: Enabling optional FeatureSet [Calibrated Timestamps]
+[2512月2026 23:34:22.623] [Render thread/INFO] [com.mojang.renderpearl.backend.vulkan.VulkanBackend/]: Enabling optional FeatureSet [DXGI Surface]
+[2512月2026 23:34:22.623] [Render thread/INFO] [com.mojang.renderpearl.backend.vulkan.VulkanBackend/]: Enabling optional FeatureSet [EXT MultiDraw]
+[2512月2026 23:34:22.624] [Render thread/INFO] [com.mojang.renderpearl.backend.vulkan.VulkanBackend/]: Optional FeatureSet [NV Diagnostic Checkpoint] supported but device condition failed and will not be enabled
+[2512月2026 23:34:22.830] [Render thread/INFO] [net.minecraft.client.Minecraft/]: Using graphics backend Vulkan, using drivers: 1.4.351 NVIDIA 617.42
+[2512月2026 23:34:22.830] [Render thread/INFO] [net.minecraft.client.Minecraft/]: Using graphics device: NVIDIA GeForce RTX 3060 (NVIDIA)
+[2512月2026 23:34:22.831] [Render thread/INFO] [net.minecraft.client.Minecraft/]: Using graphics device extensions: VK_EXT_calibrated_timestamps (D), VK_KHR_synchronization2 (D), VK_KHR_external_memory_win32 (D), VK_EXT_multi_draw (D), VK_AMD_buffer_marker (D), VK_EXT_vertex_attribute_divisor (D), VK_KHR_win32_surface (I), VK_KHR_swapchain (D), VK_KHR_surface (I), VK_KHR_external_semaphore_win32 (D), VK_EXT_debug_utils (I)
+[2512月2026 23:34:22.852] [Render thread/INFO] [com.mojang.blaze3d.platform.Window/]: Created window using SDL video driver: windows
+[2512月2026 23:34:23.713] [modloading-worker-2/INFO] [net.neoforged.neoforge.common.VersionChecker/]: No mods enabled for version check
+[2512月2026 23:34:23.791] [Render thread/INFO] [net.minecraft.server.packs.resources.ReloadableResourceManager/]: Reloading ResourceManager: vanilla, vanilla, mod_resources, mod/mce2e_server, mod/mce2e_client, mod/neoforge
+[2512月2026 23:34:23.858] [resourceLoad/INFO] [net.minecraft.client.gui.font.providers.UnihexProvider/]: Found unifont_pua-17.0.01.hex, loading
+[2512月2026 23:34:23.861] [resourceLoad/INFO] [net.minecraft.client.gui.font.providers.UnihexProvider/]: Found unifont_all_no_pua-17.0.01.hex, loading
+[2512月2026 23:34:23.874] [resourceLoad/INFO] [net.minecraft.client.gui.font.providers.UnihexProvider/]: Found unifont_jp_patch-17.0.01.hex, loading
+[2512月2026 23:34:24.035] [Render thread/INFO] [dev.mce2e.client.McE2EClient/]: mc-e2e client bridge listening on 127.0.0.1:60225 (discovery file: .\mce2e-client.json)
+[2512月2026 23:34:25.148] [Render thread/INFO] [com.mojang.blaze3d.audio.Library/]: OpenAL initialized on device OpenAL Soft on スピーカー (Realtek(R) Audio)
+[2512月2026 23:34:25.152] [Render thread/INFO] [net.minecraft.client.sounds.SoundEngine/SOUNDS]: Sound engine started
+[2512月2026 23:34:25.154] [Render thread/INFO] [net.minecraft.client.renderer.texture.TextureAtlas/]: Created: 512x256x0 minecraft:textures/atlas/particles.png-atlas
+[2512月2026 23:34:25.192] [Render thread/INFO] [net.minecraft.client.renderer.texture.TextureAtlas/]: Created: 256x128x0 minecraft:textures/atlas/celestials.png-atlas
+[2512月2026 23:34:25.193] [Render thread/INFO] [net.minecraft.client.renderer.texture.TextureAtlas/]: Created: 128x128x0 minecraft:textures/atlas/decorated_pot.png-atlas
+[2512月2026 23:34:25.194] [Render thread/INFO] [net.minecraft.client.renderer.texture.TextureAtlas/]: Created: 512x256x0 minecraft:textures/atlas/paintings.png-atlas
+[2512月2026 23:34:25.199] [Render thread/INFO] [net.minecraft.client.renderer.texture.TextureAtlas/]: Created: 1024x512x0 minecraft:textures/atlas/shield_patterns.png-atlas
+[2512月2026 23:34:25.203] [Render thread/INFO] [net.minecraft.client.renderer.texture.TextureAtlas/]: Created: 1024x512x0 minecraft:textures/atlas/banner_patterns.png-atlas
+[2512月2026 23:34:25.205] [Render thread/INFO] [net.minecraft.client.renderer.texture.TextureAtlas/]: Created: 2048x2048x4 minecraft:textures/atlas/blocks.png-atlas
+[2512月2026 23:34:25.411] [Render thread/INFO] [net.minecraft.client.renderer.texture.TextureAtlas/]: Created: 1024x512x0 minecraft:textures/atlas/items.png-atlas
+[2512月2026 23:34:25.440] [Render thread/INFO] [net.minecraft.client.renderer.texture.TextureAtlas/]: Created: 1024x1024x0 minecraft:textures/atlas/gui.png-atlas
+[2512月2026 23:34:25.456] [Render thread/INFO] [net.minecraft.client.renderer.texture.TextureAtlas/]: Created: 128x64x0 minecraft:textures/atlas/map_decorations.png-atlas
+[2512月2026 23:34:25.458] [Render thread/INFO] [net.minecraft.client.renderer.texture.TextureAtlas/]: Created: 512x512x0 minecraft:textures/atlas/chest.png-atlas
+[2512月2026 23:34:25.460] [Render thread/INFO] [net.minecraft.client.renderer.texture.TextureAtlas/]: Created: 512x512x0 minecraft:textures/atlas/shulker_boxes.png-atlas
+[2512月2026 23:34:25.590] [Render thread/INFO] [net.neoforged.neoforge.client.entity.animation.json.AnimationLoader/]: Loaded 0 entity animations
+</failure>
+    <system-out>0. waitForScreen [PASS] 1042 ms
+   screen=TitleScreen
+1. waitForState [PASS] 1961 ms
+   state matched
+2. expectScreenshot [FAIL] 2628 ms
+   Snapshot mismatch for &apos;title&apos;: diffPixels=910421/921600, diffPixelRatio=0.9878700086805555, maxChannelDelta=237
+</system-out>
+  </testcase>
+</testsuite>

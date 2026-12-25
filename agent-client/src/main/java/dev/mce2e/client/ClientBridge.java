@@ -14,8 +14,10 @@ import com.mojang.blaze3d.platform.InputConstants;
 import java.util.Locale;
 import net.minecraft.client.InputType;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientChunkCache;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.components.events.ContainerEventHandler;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.screens.Screen;
@@ -47,13 +49,39 @@ final class ClientBridge {
         return mainThread.call(() -> {
             Minecraft minecraft = Minecraft.getInstance();
             Screen screen = minecraft.gui.screen();
+            int loadedChunks = 0;
+            int maxChunks = 0;
+            if (minecraft.level != null && minecraft.level.getChunkSource() instanceof ClientChunkCache chunkCache) {
+                loadedChunks = chunkCache.getLoadedChunksCount();
+                maxChunks = chunkCache.getMaxChunksCount();
+            }
+            int renderDistance = minecraft.options.getEffectiveRenderDistance();
+            int expectedChunks = (2 * renderDistance + 1) * (2 * renderDistance + 1);
+            boolean chunksLoaded = loadedChunks >= expectedChunks;
+            boolean sectionQueueEmpty = minecraft.levelRenderer.sectionRenderDispatcher() == null
+                    || minecraft.levelRenderer.sectionRenderDispatcher().isQueueEmpty();
+            boolean playerSectionCompiled = minecraft.player != null
+                    && minecraft.levelRenderer.isSectionCompiledAndVisible(minecraft.player.blockPosition(), 0L);
             return new Api.ClientState(
                     minecraft.level != null,
                     screen == null ? null : screen.getClass().getSimpleName(),
                     screen == null ? null : screen.getTitle().getString(),
                     minecraft.player == null ? null : minecraft.player.getName().getString(),
                     minecraft.level == null ? null : minecraft.level.dimension().identifier().toString(),
-                    minecraft.getSingleplayerServer() != null
+                    minecraft.getSingleplayerServer() != null,
+                    minecraft.gui.overlay() == null ? null : minecraft.gui.overlay().getClass().getSimpleName(),
+                    minecraft.player == null ? null : minecraft.player.getX(),
+                    minecraft.player == null ? null : minecraft.player.getY(),
+                    minecraft.player == null ? null : minecraft.player.getZ(),
+                    minecraft.player == null ? null : minecraft.player.getYRot(),
+                    minecraft.player == null ? null : minecraft.player.getXRot(),
+                    loadedChunks,
+                    maxChunks,
+                    renderDistance,
+                    expectedChunks,
+                    chunksLoaded,
+                    sectionQueueEmpty,
+                    playerSectionCompiled
             );
         });
     }
@@ -70,7 +98,7 @@ final class ClientBridge {
         return mainThread.call(() -> {
             Minecraft minecraft = Minecraft.getInstance();
             Screen screen = currentScreen();
-            ClientUiTree.ElementRef target = ClientUiTree.resolve(screen, selector.path(), selector.label());
+            ClientUiTree.ElementRef target = ClientUiTree.resolve(screen, selector.path(), selector.label(), selector.labelKey());
             GuiEventListener element = target.element();
             if (element == screen) {
                 throw BridgeException.unprocessable(Protocol.NOT_CLICKABLE, "Target is not a clickable element");
@@ -92,7 +120,7 @@ final class ClientBridge {
             }
             if (minecraft.gui.screen() == screen) {
                 if (element.shouldTakeFocusAfterInteraction()) {
-                    screen.setFocused(element);
+                    focusWithAncestors(screen, target.path(), element);
                 }
                 element.mouseReleased(event);
             }
@@ -105,7 +133,7 @@ final class ClientBridge {
         String text = requiredString(request, "text");
         return mainThread.call(() -> {
             Screen screen = currentScreen();
-            ClientUiTree.ElementRef target = ClientUiTree.resolve(screen, selector.path(), selector.label());
+            ClientUiTree.ElementRef target = ClientUiTree.resolve(screen, selector.path(), selector.label(), selector.labelKey());
             if (!(target.element() instanceof EditBox editBox)) {
                 throw BridgeException.unprocessable(Protocol.NOT_TEXT_INPUT, "Target element is not a text input");
             }
@@ -129,6 +157,24 @@ final class ClientBridge {
             boolean handled = screen.keyPressed(event);
             return new Api.KeyResult(keyName, handled, currentScreenName());
         });
+    }
+
+    private static void focusWithAncestors(Screen screen, String path, GuiEventListener element) {
+        String parentPath = path;
+        GuiEventListener child = element;
+        while (true) {
+            int slash = parentPath.lastIndexOf('/');
+            if (slash < 0) {
+                return;
+            }
+            parentPath = parentPath.substring(0, slash);
+            ClientUiTree.ElementRef parentRef = ClientUiTree.findByPath(screen, parentPath);
+            if (parentRef == null || !(parentRef.element() instanceof ContainerEventHandler container)) {
+                return;
+            }
+            container.setFocused(child);
+            child = container;
+        }
     }
 
     private static Screen currentScreen() {
@@ -219,12 +265,14 @@ final class ClientBridge {
         return value;
     }
 
-    private record TargetSelector(String path, String label) {
+    private record TargetSelector(String path, String label, String labelKey) {
         static TargetSelector parse(JsonObject request) {
             String path = optionalString(request, "path");
             String label = optionalString(request, "label");
-            if ((path == null) == (label == null)) {
-                throw BridgeException.badRequest(Protocol.INVALID_REQUEST, "Specify exactly one of 'path' or 'label'");
+            String labelKey = optionalString(request, "labelKey");
+            int specified = (path == null ? 0 : 1) + (label == null ? 0 : 1) + (labelKey == null ? 0 : 1);
+            if (specified != 1) {
+                throw BridgeException.badRequest(Protocol.INVALID_REQUEST, "Specify exactly one of 'path', 'label', or 'labelKey'");
             }
             if (path != null && path.isBlank()) {
                 throw BridgeException.badRequest(Protocol.INVALID_REQUEST, "'path' must not be empty");
@@ -232,7 +280,10 @@ final class ClientBridge {
             if (label != null && label.isBlank()) {
                 throw BridgeException.badRequest(Protocol.INVALID_REQUEST, "'label' must not be empty");
             }
-            return new TargetSelector(path, label);
+            if (labelKey != null && labelKey.isBlank()) {
+                throw BridgeException.badRequest(Protocol.INVALID_REQUEST, "'labelKey' must not be empty");
+            }
+            return new TargetSelector(path, label, labelKey);
         }
     }
 }
