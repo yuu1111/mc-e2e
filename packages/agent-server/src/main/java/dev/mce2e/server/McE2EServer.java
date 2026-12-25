@@ -4,6 +4,7 @@ import com.mojang.logging.LogUtils;
 import dev.mce2e.protocol.BridgeHttpServer;
 import dev.mce2e.protocol.BridgeSettings;
 import dev.mce2e.protocol.Protocol;
+import java.lang.management.ManagementFactory;
 import java.nio.file.Path;
 import net.minecraft.server.MinecraftServer;
 import net.neoforged.bus.api.IEventBus;
@@ -22,6 +23,8 @@ public final class McE2EServer {
     private MinecraftServer bridgedServer;
 
     public McE2EServer(IEventBus modEventBus) {
+        logJvmStart("server-jvm-start");
+        logStartup("server-mod-init");
         NeoForge.EVENT_BUS.addListener(this::onServerStarted);
         NeoForge.EVENT_BUS.addListener(this::onServerStopping);
     }
@@ -41,6 +44,7 @@ public final class McE2EServer {
             bridge = httpServer;
             bridgedServer = server;
             LOGGER.info("mc-e2e server bridge listening on {}:{} (discovery file: {})", Protocol.HOST, port, discoveryFile);
+            logStartup("server-ready");
         } catch (Exception e) {
             LOGGER.error("Failed to start mc-e2e server bridge", e);
             if (httpServer != null) {
@@ -55,6 +59,30 @@ public final class McE2EServer {
             bridge = null;
             bridgedServer = null;
             LOGGER.info("mc-e2e server bridge stopped");
+        }
+    }
+
+    private static void logJvmStart(String marker) {
+        String epoch = System.getenv("MCE2E_LAUNCH_EPOCH_MS");
+        if (epoch == null) {
+            return;
+        }
+        try {
+            long elapsed = ManagementFactory.getRuntimeMXBean().getStartTime() - Long.parseLong(epoch);
+            LOGGER.info("mc-e2e startup: {} {} ms after launch", marker, elapsed);
+        } catch (NumberFormatException ignored) {
+        }
+    }
+
+    private static void logStartup(String marker) {
+        String epoch = System.getenv("MCE2E_LAUNCH_EPOCH_MS");
+        if (epoch == null) {
+            return;
+        }
+        try {
+            long elapsed = System.currentTimeMillis() - Long.parseLong(epoch);
+            LOGGER.info("mc-e2e startup: {} {} ms after launch", marker, elapsed);
+        } catch (NumberFormatException ignored) {
         }
     }
 

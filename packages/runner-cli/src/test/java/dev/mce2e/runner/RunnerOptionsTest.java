@@ -2,6 +2,7 @@ package dev.mce2e.runner;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -78,6 +79,46 @@ class RunnerOptionsTest {
         assertThrows(IllegalArgumentException.class, () -> RunnerOptions.parse(new String[] {
                 "run", "--scenario", scenario.toString(), "--repo-root", repo.toString(),
                 "--template-output", "../bad"
+        }));
+    }
+
+    @Test
+    void parsesSuiteOptions() throws Exception {
+        Path repo = createRepo();
+        Path suite = repo.resolve("suite.json");
+        Files.writeString(suite, "{\"scenarios\":[]}");
+        RunnerOptions options = RunnerOptions.parse(new String[] {
+                "run-suite", "--suite", suite.toString(), "--repo-root", repo.toString(),
+                "--headless", "--continue-on-failure", "--run-id", "suite-run"
+        });
+        assertEquals(suite.toAbsolutePath(), options.suitePath());
+        assertNull(options.scenarioPath());
+        assertTrue(options.headless());
+        assertTrue(options.continueOnFailure());
+        assertNull(options.templateOutput());
+    }
+
+    @Test
+    void rejectsConflictingOrMissingSuiteOptions() throws Exception {
+        Path repo = createRepo();
+        Path scenario = repo.resolve("scenario.json");
+        Files.writeString(scenario, "{\"steps\":[]}");
+        Path suite = repo.resolve("suite.json");
+        Files.writeString(suite, "{\"scenarios\":[]}");
+        assertThrows(IllegalArgumentException.class, () -> RunnerOptions.parse(new String[] {
+                "run-suite", "--repo-root", repo.toString()
+        }));
+        assertThrows(IllegalArgumentException.class, () -> RunnerOptions.parse(new String[] {
+                "run", "--scenario", scenario.toString(), "--suite", suite.toString(),
+                "--repo-root", repo.toString()
+        }));
+        assertThrows(IllegalArgumentException.class, () -> RunnerOptions.parse(new String[] {
+                "run-suite", "--suite", suite.toString(), "--repo-root", repo.toString(),
+                "--template-output", "void"
+        }));
+        assertThrows(IllegalArgumentException.class, () -> RunnerOptions.parse(new String[] {
+                "run-suite", "--suite", repo.resolve("missing.json").toString(),
+                "--repo-root", repo.toString()
         }));
     }
 

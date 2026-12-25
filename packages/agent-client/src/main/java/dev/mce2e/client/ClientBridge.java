@@ -21,7 +21,10 @@ import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.events.ContainerEventHandler;
 import net.minecraft.client.gui.components.events.GuiEventListener;
+import net.minecraft.client.gui.Hud;
 import net.minecraft.client.gui.components.toasts.ToastManager;
+import net.minecraft.client.renderer.Lightmap;
+import net.minecraft.core.BlockPos;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.TitleScreen;
@@ -43,6 +46,35 @@ final class ClientBridge {
         server.register("POST", "/key", request -> key(mainThread, request));
         server.register("POST", "/screenshot", request -> screenshot(screenshotService, request));
         server.register("POST", "/quit", request -> quit(mainThread));
+        server.register("POST", "/toasts/clear", request -> clearToasts(mainThread));
+        server.register("POST", "/hud/vignette/settle", request -> settleVignette(mainThread));
+    }
+
+    private static JsonObject clearToasts(MainThreadExecutor mainThread) {
+        return mainThread.call(() -> {
+            Minecraft.getInstance().gui.toastManager().clear();
+            JsonObject result = new JsonObject();
+            result.addProperty("cleared", true);
+            return result;
+        });
+    }
+
+    private static JsonObject settleVignette(MainThreadExecutor mainThread) {
+        return mainThread.call(() -> {
+            Minecraft minecraft = Minecraft.getInstance();
+            JsonObject result = new JsonObject();
+            if (minecraft.player == null || minecraft.level == null) {
+                result.addProperty("settled", false);
+                return result;
+            }
+            BlockPos pos = BlockPos.containing(minecraft.player.getX(), minecraft.player.getEyeY(), minecraft.player.getZ());
+            float levelBrightness = Lightmap.getBrightness(minecraft.level.dimensionType(), minecraft.level.getMaxLocalRawBrightness(pos));
+            float target = Math.clamp(1.0F - levelBrightness, 0.0F, 1.0F);
+            minecraft.gui.hud.vignetteBrightness = target;
+            result.addProperty("settled", true);
+            result.addProperty("vignetteBrightness", target);
+            return result;
+        });
     }
 
     private static JsonObject quit(MainThreadExecutor mainThread) {
@@ -100,7 +132,12 @@ final class ClientBridge {
                     playerSectionCompiled,
                     titleFadeComplete(screen),
                     firstPersonSettled(minecraft),
-                    notificationsClear(minecraft)
+                    notificationsClear(minecraft),
+                    HeadlessMode.requested(),
+                    HeadlessMode.windowHidden(minecraft),
+                    HeadlessMode.windowFocused(minecraft),
+                    HeadlessMode.windowMouseGrabbed(minecraft),
+                    HeadlessMode.windowMouseRelativeMode(minecraft)
             );
         });
     }
@@ -115,17 +152,20 @@ final class ClientBridge {
             Field oldMainHandHeight = FirstPersonHandsAndItems.class.getDeclaredField("oMainHandHeight");
             Field offHandHeight = FirstPersonHandsAndItems.class.getDeclaredField("offHandHeight");
             Field oldOffHandHeight = FirstPersonHandsAndItems.class.getDeclaredField("oOffHandHeight");
+            Field toolHighlightTimer = Hud.class.getDeclaredField("toolHighlightTimer");
             mainHandHeight.setAccessible(true);
             oldMainHandHeight.setAccessible(true);
             offHandHeight.setAccessible(true);
             oldOffHandHeight.setAccessible(true);
+            toolHighlightTimer.setAccessible(true);
             boolean heightsSettled = mainHandHeight.getFloat(hands) >= 0.999F
                     && oldMainHandHeight.getFloat(hands) >= 0.999F
                     && offHandHeight.getFloat(hands) >= 0.999F
                     && oldOffHandHeight.getFloat(hands) >= 0.999F;
             boolean notSwinging = minecraft.player.getCurrentSwing() == null;
             boolean attackReady = minecraft.player.getAttackStrengthScale(1.0F) >= 0.999F;
-            return heightsSettled && notSwinging && attackReady;
+            boolean tooltipSettled = toolHighlightTimer.getInt(minecraft.gui.hud) <= 0;
+            return heightsSettled && notSwinging && attackReady && tooltipSettled;
         } catch (ReflectiveOperationException e) {
             return false;
         }

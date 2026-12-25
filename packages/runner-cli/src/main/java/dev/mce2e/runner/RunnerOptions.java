@@ -18,37 +18,74 @@ public record RunnerOptions(
         String runId,
         String templateOutput,
         boolean updateSnapshots,
-        long startupTimeoutMs
+        long startupTimeoutMs,
+        boolean headless,
+        Path suitePath,
+        boolean continueOnFailure
 ) {
+    public RunnerOptions(
+            Path repoRoot,
+            Path scenarioPath,
+            Path profileDir,
+            Path artifactsDir,
+            String runId,
+            String templateOutput,
+            boolean updateSnapshots,
+            long startupTimeoutMs
+    ) {
+        this(repoRoot, scenarioPath, profileDir, artifactsDir, runId, templateOutput, updateSnapshots, startupTimeoutMs, false, null, false);
+    }
+
+    public RunnerOptions(
+            Path repoRoot,
+            Path scenarioPath,
+            Path profileDir,
+            Path artifactsDir,
+            String runId,
+            String templateOutput,
+            boolean updateSnapshots,
+            long startupTimeoutMs,
+            boolean headless
+    ) {
+        this(repoRoot, scenarioPath, profileDir, artifactsDir, runId, templateOutput, updateSnapshots, startupTimeoutMs, headless, null, false);
+    }
+
     public static final long DEFAULT_STARTUP_TIMEOUT_MS = 180_000L;
     private static final Pattern SAFE_NAME = Pattern.compile("[A-Za-z0-9._-]+");
 
     public static RunnerOptions parse(String[] rawArgs) {
         List<String> args = new ArrayList<>(Arrays.asList(rawArgs));
-        if (!args.isEmpty() && args.get(0).equals("run")) {
-            args.remove(0);
+        String command = null;
+        if (!args.isEmpty() && (args.get(0).equals("run") || args.get(0).equals("run-suite"))) {
+            command = args.remove(0);
         }
         if (args.isEmpty()) {
-            throw new IllegalArgumentException("Missing arguments; use 'run --scenario <file>'");
+            throw new IllegalArgumentException("Missing arguments; use 'run --scenario <file>' or 'run-suite --suite <file>'");
         }
         Path repoRoot = null;
         Path scenarioPath = null;
+        Path suitePath = null;
         Path profileDir = null;
         Path artifactsDir = null;
         String runId = null;
         String templateOutput = null;
         boolean updateSnapshots = false;
+        boolean headless = false;
+        boolean continueOnFailure = false;
         long startupTimeoutMs = DEFAULT_STARTUP_TIMEOUT_MS;
         for (int i = 0; i < args.size(); i++) {
             String arg = args.get(i);
             switch (arg) {
                 case "--scenario" -> scenarioPath = Path.of(requireValue(args, ++i, arg));
+                case "--suite" -> suitePath = Path.of(requireValue(args, ++i, arg));
+                case "--continue-on-failure" -> continueOnFailure = true;
                 case "--repo-root" -> repoRoot = Path.of(requireValue(args, ++i, arg));
                 case "--profile-dir" -> profileDir = Path.of(requireValue(args, ++i, arg));
                 case "--artifacts-dir" -> artifactsDir = Path.of(requireValue(args, ++i, arg));
                 case "--run-id" -> runId = requireValue(args, ++i, arg);
                 case "--template-output" -> templateOutput = requireValue(args, ++i, arg);
                 case "--update-snapshots" -> updateSnapshots = true;
+                case "--headless" -> headless = true;
                 case "--startup-timeout-ms" -> {
                     String value = requireValue(args, ++i, arg);
                     try {
@@ -63,14 +100,31 @@ public record RunnerOptions(
                 default -> throw new IllegalArgumentException("Unknown argument: " + arg);
             }
         }
-        if (scenarioPath == null) {
-            throw new IllegalArgumentException("--scenario is required");
+        if ("run-suite".equals(command) && suitePath == null) {
+            throw new IllegalArgumentException("--suite is required for run-suite");
+        }
+        if (scenarioPath == null && suitePath == null) {
+            throw new IllegalArgumentException("--scenario or --suite is required");
+        }
+        if (scenarioPath != null && suitePath != null) {
+            throw new IllegalArgumentException("Use either --scenario or --suite, not both");
+        }
+        if (suitePath != null && templateOutput != null) {
+            throw new IllegalArgumentException("--template-output is not supported with --suite");
         }
         Path cwd = Path.of("").toAbsolutePath().normalize();
         repoRoot = (repoRoot == null ? cwd : repoRoot).toAbsolutePath().normalize();
-        scenarioPath = scenarioPath.toAbsolutePath().normalize();
-        if (!Files.isRegularFile(scenarioPath)) {
-            throw new IllegalArgumentException("Scenario file not found: " + scenarioPath);
+        if (scenarioPath != null) {
+            scenarioPath = scenarioPath.toAbsolutePath().normalize();
+            if (!Files.isRegularFile(scenarioPath)) {
+                throw new IllegalArgumentException("Scenario file not found: " + scenarioPath);
+            }
+        }
+        if (suitePath != null) {
+            suitePath = suitePath.toAbsolutePath().normalize();
+            if (!Files.isRegularFile(suitePath)) {
+                throw new IllegalArgumentException("Suite file not found: " + suitePath);
+            }
         }
         if (!Files.isRegularFile(repoRoot.resolve("settings.gradle")) || !Files.isDirectory(repoRoot.resolve("packages/agent-client"))) {
             throw new IllegalArgumentException("--repo-root must point to the mc-e2e repository root: " + repoRoot);
@@ -93,14 +147,18 @@ public record RunnerOptions(
         if (artifactsDir.equals(repoRoot) || repoRoot.startsWith(artifactsDir)) {
             throw new IllegalArgumentException("--artifacts-dir must not be the repository root or one of its ancestors");
         }
-        return new RunnerOptions(repoRoot, scenarioPath, profileDir, artifactsDir, runId, templateOutput, updateSnapshots, startupTimeoutMs);
+        return new RunnerOptions(repoRoot, scenarioPath, profileDir, artifactsDir, runId, templateOutput, updateSnapshots, startupTimeoutMs, headless, suitePath, continueOnFailure);
     }
 
     public static String usage() {
         return String.join(System.lineSeparator(),
                 "Usage: runner-cli run --scenario <file> [options]",
+                "       runner-cli run-suite --suite <file> [options]",
                 "Options:",
+                "  --suite <file>              Run multiple scenarios with one client/server (same fixture required)",
+                "  --continue-on-failure       Continue remaining suite scenarios after a failure",
                 "  --update-snapshots        Create or overwrite missing/mismatched snapshots",
+                "  --headless                Hide the client window and disable focus, mouse warp, and audio",
                 "  --repo-root <dir>         Repository root (default: current directory)",
                 "  --profile-dir <dir>       Generated profile directory (default: <repo>/profile/runs/<run-id>)",
                 "  --artifacts-dir <dir>     JUnit XML and failure artifacts directory (default: <repo>/artifacts/runs/<run-id>)",

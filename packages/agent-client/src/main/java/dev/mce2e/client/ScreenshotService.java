@@ -43,7 +43,7 @@ final class ScreenshotService {
                             Protocol.SCREENSHOT_IN_PROGRESS, "Another screenshot is already pending"));
                     return;
                 }
-                if (minecraft.gui.screen() != null) {
+                if (minecraft.gui.screen() != null && !HeadlessMode.active()) {
                     SDLMouse.SDL_WarpMouseInWindow(minecraft.getWindow().handle(), 1.0f, 1.0f);
                 }
                 if (freezePanorama && minecraft.gui.screen() instanceof TitleScreen) {

@@ -27,10 +27,18 @@ public final class ProcessLauncher {
         builder.redirectErrorStream(true);
         builder.redirectOutput(profile.clientGradleLog().toFile());
         Map<String, String> environment = builder.environment();
+        environment.put("MCE2E_LAUNCH_EPOCH_MS", Long.toString(System.currentTimeMillis()));
         environment.put("MCE2E_CLIENT_PORT", Integer.toString(clientPort));
         environment.put("MCE2E_CLIENT_TOKEN", clientToken);
         environment.put("MCE2E_SERVER_PORT", Integer.toString(serverPort));
         environment.put("MCE2E_SERVER_TOKEN", serverToken);
+        if (options.headless()) {
+            environment.put("MCE2E_HEADLESS", "true");
+            environment.put("ALSOFT_DRIVERS", "null");
+            environment.put("SDL_AUDIODRIVER", "dummy");
+        } else {
+            environment.remove("MCE2E_HEADLESS");
+        }
         return builder.start();
     }
 
@@ -48,6 +56,7 @@ public final class ProcessLauncher {
         builder.redirectErrorStream(true);
         builder.redirectOutput(profile.serverGradleLog().toFile());
         Map<String, String> environment = builder.environment();
+        environment.put("MCE2E_LAUNCH_EPOCH_MS", Long.toString(System.currentTimeMillis()));
         environment.put("MCE2E_SERVER_PORT", Integer.toString(serverPort));
         environment.put("MCE2E_SERVER_TOKEN", serverToken);
         return builder.start();
@@ -72,6 +81,9 @@ public final class ProcessLauncher {
         command.add("-Pmce2eClientGameDir=" + profile.clientGameDir().toAbsolutePath());
         command.add("-Pmce2eWindowWidth=" + profile.profile().windowWidth());
         command.add("-Pmce2eWindowHeight=" + profile.profile().windowHeight());
+        if (options.headless()) {
+            command.add("-Pmce2eHeadless=true");
+        }
         if (quickPlayWorld != null && !quickPlayWorld.isBlank()) {
             command.add("-Pmce2eQuickPlayWorld=" + quickPlayWorld);
         }

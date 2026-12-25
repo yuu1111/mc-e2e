@@ -50,27 +50,48 @@ final class FixtureSetup {
         this.serverMode = serverMode;
     }
 
-    void setup(Path artifactsDir) {
+    void setup(Path artifactsDir, Map<String, Long> timings) {
         if (fixture.source() == WorldFixture.Source.NEW && serverMode != Scenario.ServerMode.DEDICATED) {
-            createWorldViaUi();
+            createWorldViaUi(timings);
         } else {
+            long worldStart = System.nanoTime();
             waitForWorldState(120_000L);
+            timings.put("fixtureWorldReadyMs", elapsedMs(worldStart));
         }
-        waitForServerReady();
+        long serverStart = System.nanoTime();
+        waitForServerReady(timings);
+        timings.put("fixtureServerReadyMs", elapsedMs(serverStart));
         JsonObject request = buildApplyRequest();
         if (!request.isEmpty()) {
+            long applyStart = System.nanoTime();
             try {
                 server.postData("/fixture/apply", request, 30_000L);
             } catch (RuntimeException e) {
                 throw new StepFailure("Fixture apply failed: " + e.getMessage(), null, null, null);
             }
+            timings.put("fixtureApplyMs", elapsedMs(applyStart));
+            long serverVerifyStart = System.nanoTime();
             verifyServerState(request);
+            timings.put("fixtureServerVerifyMs", elapsedMs(serverVerifyStart));
+            long toastStart = System.nanoTime();
+            try {
+                client.postData("/toasts/clear", new JsonObject(), 10_000L);
+                client.postData("/hud/vignette/settle", new JsonObject(), 10_000L);
+            } catch (RuntimeException e) {
+                throw new StepFailure("Fixture HUD settle failed: " + e.getMessage(), null, null, null);
+            }
+            timings.put("fixtureToastClearMs", elapsedMs(toastStart));
+            long clientVerifyStart = System.nanoTime();
             verifyClientState(request);
+            timings.put("fixtureClientVerifyMs", elapsedMs(clientVerifyStart));
         }
+        long reportStart = System.nanoTime();
         writeFixtureReport(artifactsDir, request);
+        timings.put("fixtureReportMs", elapsedMs(reportStart));
     }
 
-    private void createWorldViaUi() {
+    private void createWorldViaUi(Map<String, Long> timings) {
+        long uiStart = System.nanoTime();
         WorldFixture.Generation generation = fixture.generation();
         if (generation == null) {
             throw new StepFailure("Fixture source=new requires generation", null, null, null);
@@ -107,7 +128,10 @@ final class FixtureSetup {
         setCycleByPath("screen/8", generation.structures() ? "ON" : "OFF", 10_000L);
         setCycleByPath("screen/10", generation.bonusChest() ? "ON" : "OFF", 10_000L);
         clickLabelKey("selectWorld.create", 15_000L);
+        timings.put("fixtureUiAutomationMs", elapsedMs(uiStart));
+        long worldStart = System.nanoTime();
         waitForWorldState(120_000L);
+        timings.put("fixtureWorldReadyMs", elapsedMs(worldStart));
     }
 
     private void waitForWorldState(long timeoutMs) {
@@ -119,18 +143,21 @@ final class FixtureSetup {
         waitForClientState(expected, timeoutMs, "world");
     }
 
-    private void waitForServerReady() {
+    private void waitForServerReady(Map<String, Long> timings) {
         boolean dedicated = serverMode == Scenario.ServerMode.DEDICATED;
         Path latestLog = dedicated
                 ? profile.serverGameDir().resolve("logs/latest.log")
                 : profile.clientGameDir().resolve("logs/latest.log");
         Path gradleLog = dedicated ? profile.serverGradleLog() : profile.clientGradleLog();
         Process process = dedicated ? serverProcess : clientProcess;
+        long bridgeStart = System.nanoTime();
         try {
             server.waitReady(options.startupTimeoutMs(), process, latestLog, gradleLog);
         } catch (RuntimeException e) {
             throw new StepFailure("Server bridge startup failed: " + e.getMessage(), null, null, null);
         }
+        timings.put("fixtureServerBridgeWaitMs", elapsedMs(bridgeStart));
+        long playerStart = System.nanoTime();
         ConditionPoller.await("server player", 30_000L, () -> {
             try {
                 JsonObject state = server.getState();
@@ -140,6 +167,7 @@ final class FixtureSetup {
                 return false;
             }
         });
+        timings.put("fixturePlayerWaitMs", elapsedMs(playerStart));
     }
 
     private JsonObject buildApplyRequest() {
@@ -542,6 +570,10 @@ final class FixtureSetup {
         } catch (IOException e) {
             throw new StepFailure("Could not write fixture report: " + e.getMessage(), null, null, null);
         }
+    }
+
+    private static long elapsedMs(long startNanos) {
+        return (System.nanoTime() - startNanos) / 1_000_000L;
     }
 
     private static String canonicalItem(String item) {

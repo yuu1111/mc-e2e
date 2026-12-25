@@ -36,7 +36,12 @@ public final class Api {
             Boolean playerSectionCompiled,
             Boolean titleFadeComplete,
             Boolean firstPersonSettled,
-            Boolean notificationsClear
+            Boolean notificationsClear,
+            Boolean headless,
+            Boolean windowHidden,
+            Boolean windowFocused,
+            Boolean windowMouseGrabbed,
+            Boolean windowMouseRelativeMode
     ) {}
 
     public record ScreenSnapshot(String screen, String title, int width, int height, UiNode root) {}

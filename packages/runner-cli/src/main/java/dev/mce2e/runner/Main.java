@@ -33,6 +33,18 @@ public final class Main {
             System.exit(2);
             return;
         }
+        if (options.suitePath() != null) {
+            SuiteDefinition suite;
+            try {
+                suite = SuiteDefinition.load(options.suitePath(), options.repoRoot());
+            } catch (java.io.IOException | RuntimeException e) {
+                System.err.println("Failed to load suite: " + e.getMessage());
+                System.exit(2);
+                return;
+            }
+            System.exit(new SuiteRunner(options).run(suite));
+            return;
+        }
         Scenario scenario;
         try {
             scenario = ScenarioParser.parse(options.scenarioPath());

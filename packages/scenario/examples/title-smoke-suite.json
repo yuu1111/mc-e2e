@@ -1,0 +1,7 @@
+{
+  "name": "title-smoke-suite",
+  "scenarios": [
+    "packages/scenario/examples/title-smoke.json",
+    "packages/scenario/examples/title-smoke-state.json"
+  ]
+}

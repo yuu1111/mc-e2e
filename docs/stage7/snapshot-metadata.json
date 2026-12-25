@@ -1,0 +1,26 @@
+[
+  {
+    "scenario": "title-smoke",
+    "snapshot": "packages/scenario/examples/title-smoke-snapshots/world.png",
+    "bytes": 68471,
+    "sha256": "5351a7ab996d1eed4ed2f81e87c878d1ab751ae9d542c7ecd69ada495d480f5b"
+  },
+  {
+    "scenario": "fixture-template-void",
+    "snapshot": "packages/scenario/examples/fixture-template-void-snapshots/world.png",
+    "bytes": 68390,
+    "sha256": "78347af2d039f8213056753c6cbf73307e4f23704d73540249520e50235e5331"
+  },
+  {
+    "scenario": "title-screen",
+    "snapshot": "packages/scenario/examples/title-screen-snapshots/title.png",
+    "bytes": 1033835,
+    "sha256": "864a24ea1e52009a20fcd0918a4acf458beb5744c792f3ef9544fef5b12d00bf"
+  },
+  {
+    "scenario": "dedicated-title-smoke",
+    "snapshot": "packages/scenario/examples/dedicated-title-smoke-snapshots/world.png",
+    "bytes": 68471,
+    "sha256": "5351a7ab996d1eed4ed2f81e87c878d1ab751ae9d542c7ecd69ada495d480f5b"
+  }
+]

@@ -107,7 +107,7 @@ public final class ScenarioRunner {
                 stageStart = System.nanoTime();
                 try {
                     new FixtureSetup(client, server, profile, options, fixture, clientProcess, serverProcess, scenario.serverMode())
-                            .setup(artifactsDir);
+                            .setup(artifactsDir, timings);
                 } catch (StepFailure stepFailure) {
                     throw stepFailure.stepIndex() >= 0 || stepFailure.action() != null
                             ? stepFailure
@@ -206,6 +206,12 @@ public final class ScenarioRunner {
             deleteIfExists(failure.diffPath());
         }
 
+        if (profile != null) {
+            StartupMarkers.read(profile.clientGameDir().resolve("logs/latest.log"), timings);
+            if (dedicated) {
+                StartupMarkers.read(profile.serverGameDir().resolve("logs/latest.log"), timings);
+            }
+        }
         long durationMs = (System.nanoTime() - started) / 1_000_000L;
         timings.put("totalMs", durationMs);
         writeTimings(artifactsDir, timings, dedicated);
@@ -239,7 +245,7 @@ public final class ScenarioRunner {
         return 1;
     }
 
-    private static void writeTimings(Path artifactsDir, Map<String, Long> timings, boolean dedicated) {
+    static void writeTimings(Path artifactsDir, Map<String, Long> timings, boolean dedicated) {
         Map<String, Object> report = new LinkedHashMap<>();
         report.put("serverMode", dedicated ? "dedicated" : "integrated");
         report.putAll(timings);
@@ -252,11 +258,11 @@ public final class ScenarioRunner {
         }
     }
 
-    private static long elapsedMs(long startNanos) {
+    static long elapsedMs(long startNanos) {
         return (System.nanoTime() - startNanos) / 1_000_000L;
     }
 
-    private static void stopClient(BridgeClient client, Process process) {
+    static void stopClient(BridgeClient client, Process process) {
         boolean requested = false;
         if (client != null) {
             try {
@@ -275,7 +281,7 @@ public final class ScenarioRunner {
         ProcessLauncher.terminate(process);
     }
 
-    private static void writeBridgeMetadata(
+    static void writeBridgeMetadata(
             Path artifactsDir,
             BridgeClient client,
             BridgeClient server,
@@ -302,7 +308,7 @@ public final class ScenarioRunner {
         }
     }
 
-    private static void deleteIfExists(Path path) {
+    static void deleteIfExists(Path path) {
         if (path == null) {
             return;
         }
