@@ -12,28 +12,32 @@ import org.junit.jupiter.api.Test;
 
 class ScenarioParserTest {
     @Test
-    void parsesSampleScenario() throws Exception {
+    void parsesFixtureSampleScenario() throws Exception {
         Scenario scenario = ScenarioParser.parse(Path.of("examples/title-smoke.json"));
         assertEquals("title-smoke", scenario.name());
-        assertEquals(16, scenario.steps().size());
+        assertEquals("scenario/fixtures/new-normal.json", scenario.fixture());
+        assertEquals(2, scenario.steps().size());
+        ScenarioStep.WaitForState fixtureReady = assertInstanceOf(ScenarioStep.WaitForState.class, scenario.steps().get(0));
+        assertEquals(7.5, fixtureReady.client().get("playerX").getAsDouble(), 0.0001);
+        assertEquals(1234567890L, fixtureReady.server().get("seed").getAsLong());
+        ScenarioStep.ExpectScreenshot world = assertInstanceOf(ScenarioStep.ExpectScreenshot.class, scenario.steps().get(1));
+        assertEquals("world", world.name());
+        assertEquals(2, world.settleFrames());
+        assertFalse(world.freezePanorama());
+    }
+
+    @Test
+    void parsesTitleScreenScenario() throws Exception {
+        Scenario scenario = ScenarioParser.parse(Path.of("examples/title-screen.json"));
+        assertNull(scenario.fixture());
+        assertEquals(3, scenario.steps().size());
         assertInstanceOf(ScenarioStep.WaitForScreen.class, scenario.steps().get(0));
         ScenarioStep.WaitForState titleReady = assertInstanceOf(ScenarioStep.WaitForState.class, scenario.steps().get(1));
-        assertTrue(titleReady.client().get("overlay").isJsonNull());
+        assertTrue(titleReady.client().get("titleFadeComplete").getAsBoolean());
         ScenarioStep.ExpectScreenshot title = assertInstanceOf(ScenarioStep.ExpectScreenshot.class, scenario.steps().get(2));
         assertEquals("title", title.name());
-        assertEquals(120, title.settleFrames());
+        assertEquals(2, title.settleFrames());
         assertTrue(title.freezePanorama());
-        ScenarioStep.Click click = assertInstanceOf(ScenarioStep.Click.class, scenario.steps().get(3));
-        assertEquals("menu.singleplayer", click.selector().labelKey());
-        assertInstanceOf(ScenarioStep.WaitForState.class, scenario.steps().get(8));
-        assertInstanceOf(ScenarioStep.Command.class, scenario.steps().get(9));
-        ScenarioStep.Command platform = assertInstanceOf(ScenarioStep.Command.class, scenario.steps().get(11));
-        assertTrue(platform.command().startsWith("fill "));
-        ScenarioStep.Command teleport = assertInstanceOf(ScenarioStep.Command.class, scenario.steps().get(12));
-        assertTrue(teleport.command().startsWith("tp @a "));
-        ScenarioStep.ExpectScreenshot world = assertInstanceOf(ScenarioStep.ExpectScreenshot.class, scenario.steps().get(15));
-        assertEquals("world", world.name());
-        assertFalse(world.freezePanorama());
     }
 
     @Test

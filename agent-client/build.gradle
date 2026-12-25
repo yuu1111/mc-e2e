@@ -25,6 +25,11 @@ neoForge {
             programArgument providers.gradleProperty('mce2eWindowWidth').getOrElse('1280')
             programArgument '--height'
             programArgument providers.gradleProperty('mce2eWindowHeight').getOrElse('720')
+            def quickPlayWorld = providers.gradleProperty('mce2eQuickPlayWorld').getOrElse('')
+            if (!quickPlayWorld.isEmpty()) {
+                programArgument '--quickPlaySingleplayer'
+                programArgument quickPlayWorld
+            }
         }
     }
 

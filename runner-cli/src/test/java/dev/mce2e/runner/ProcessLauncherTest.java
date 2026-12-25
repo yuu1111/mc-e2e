@@ -24,17 +24,21 @@ class ProcessLauncherTest {
                 "run", "--scenario", scenario.toString(), "--repo-root", tempDir.toString()
         });
         ProfileManager.PreparedProfile profile = ProfileManager.prepare(tempDir.resolve("profile"));
-        List<String> unix = ProcessLauncher.clientCommand(options, profile, false);
+        List<String> unix = ProcessLauncher.clientCommand(options, profile, false, null);
         assertTrue(unix.get(0).endsWith("gradlew"));
         assertTrue(unix.contains("--no-daemon"));
+        assertTrue(unix.contains("--no-configuration-cache"));
         assertTrue(unix.contains("-Pmce2eClientGameDir=" + profile.clientGameDir().toAbsolutePath()));
         assertTrue(unix.contains("-Pmce2eWindowWidth=1280"));
         assertTrue(unix.contains("-Pmce2eWindowHeight=720"));
         assertEquals(":agent-client:runClient", unix.get(unix.size() - 1));
 
-        List<String> windows = ProcessLauncher.clientCommand(options, profile, true);
+        List<String> windows = ProcessLauncher.clientCommand(options, profile, true, null);
         assertEquals("cmd.exe", windows.get(0));
         assertEquals("/c", windows.get(1));
         assertTrue(windows.get(2).endsWith("gradlew.bat"));
+
+        List<String> quickPlay = ProcessLauncher.clientCommand(options, profile, false, "mce2e-world");
+        assertTrue(quickPlay.contains("-Pmce2eQuickPlayWorld=mce2e-world"));
     }
 }

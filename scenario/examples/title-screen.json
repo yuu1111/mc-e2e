@@ -1,0 +1,28 @@
+{
+  "name": "title-screen",
+  "description": "Title screen snapshot without a fixture",
+  "steps": [
+    {
+      "action": "waitForScreen",
+      "screen": "TitleScreen",
+      "timeoutMs": 60000
+    },
+    {
+      "action": "waitForState",
+      "client": {
+        "screen": "TitleScreen",
+        "overlay": null,
+        "titleFadeComplete": true
+      },
+      "timeoutMs": 60000
+    },
+    {
+      "action": "expectScreenshot",
+      "name": "title",
+      "settleFrames": 2,
+      "freezePanorama": true,
+      "channelThreshold": 8,
+      "maxDiffPixelRatio": 0.001
+    }
+  ]
+}

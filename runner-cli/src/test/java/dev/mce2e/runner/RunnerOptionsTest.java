@@ -23,21 +23,32 @@ class RunnerOptionsTest {
                 "run", "--scenario", scenario.toString(), "--repo-root", repo.toString()
         });
         assertEquals(scenario.toAbsolutePath(), defaults.scenarioPath());
-        assertEquals(repo.resolve("profile").toAbsolutePath(), defaults.profileDir());
-        assertEquals(repo.resolve("artifacts").toAbsolutePath(), defaults.artifactsDir());
+        assertTrue(defaults.runId() != null && !defaults.runId().isBlank());
+        assertEquals(repo.resolve("profile/runs").resolve(defaults.runId()).toAbsolutePath(), defaults.profileDir());
+        assertEquals(repo.resolve("artifacts/runs").resolve(defaults.runId()).toAbsolutePath(), defaults.artifactsDir());
         assertFalse(defaults.updateSnapshots());
         assertEquals(RunnerOptions.DEFAULT_STARTUP_TIMEOUT_MS, defaults.startupTimeoutMs());
+
+        RunnerOptions other = RunnerOptions.parse(new String[] {
+                "run", "--scenario", scenario.toString(), "--repo-root", repo.toString()
+        });
+        assertTrue(!defaults.runId().equals(other.runId()));
+        assertTrue(!defaults.profileDir().equals(other.profileDir()));
 
         RunnerOptions custom = RunnerOptions.parse(new String[] {
                 "--scenario", scenario.toString(),
                 "--repo-root", repo.toString(),
                 "--profile-dir", "custom-profile",
                 "--artifacts-dir", "custom-artifacts",
+                "--run-id", "test-run",
+                "--template-output", "void",
                 "--update-snapshots",
                 "--startup-timeout-ms", "5000"
         });
         assertTrue(custom.updateSnapshots());
         assertEquals(5000L, custom.startupTimeoutMs());
+        assertEquals("test-run", custom.runId());
+        assertEquals("void", custom.templateOutput());
         assertEquals(repo.resolve("custom-profile").toAbsolutePath(), custom.profileDir());
         assertEquals(repo.resolve("custom-artifacts").toAbsolutePath(), custom.artifactsDir());
     }
@@ -59,6 +70,14 @@ class RunnerOptionsTest {
         assertThrows(IllegalArgumentException.class, () -> RunnerOptions.parse(new String[] {
                 "run", "--scenario", scenario.toString(), "--repo-root", repo.toString(),
                 "--startup-timeout-ms", "0"
+        }));
+        assertThrows(IllegalArgumentException.class, () -> RunnerOptions.parse(new String[] {
+                "run", "--scenario", scenario.toString(), "--repo-root", repo.toString(),
+                "--run-id", "../bad"
+        }));
+        assertThrows(IllegalArgumentException.class, () -> RunnerOptions.parse(new String[] {
+                "run", "--scenario", scenario.toString(), "--repo-root", repo.toString(),
+                "--template-output", "../bad"
         }));
     }
 

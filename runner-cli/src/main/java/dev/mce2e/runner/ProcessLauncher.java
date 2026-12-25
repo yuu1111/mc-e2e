@@ -16,10 +16,11 @@ public final class ProcessLauncher {
             int clientPort,
             String clientToken,
             int serverPort,
-            String serverToken
+            String serverToken,
+            String quickPlayWorld
     ) throws IOException {
         boolean windows = isWindows();
-        List<String> command = clientCommand(options, profile, windows);
+        List<String> command = clientCommand(options, profile, windows, quickPlayWorld);
         ProcessBuilder builder = new ProcessBuilder(command);
         builder.directory(options.repoRoot().toFile());
         builder.redirectErrorStream(true);
@@ -32,7 +33,7 @@ public final class ProcessLauncher {
         return builder.start();
     }
 
-    static List<String> clientCommand(RunnerOptions options, ProfileManager.PreparedProfile profile, boolean windows) {
+    static List<String> clientCommand(RunnerOptions options, ProfileManager.PreparedProfile profile, boolean windows, String quickPlayWorld) {
         List<String> command = new ArrayList<>();
         if (windows) {
             command.add("cmd.exe");
@@ -40,10 +41,14 @@ public final class ProcessLauncher {
         }
         command.add(options.repoRoot().resolve(windows ? "gradlew.bat" : "gradlew").toString());
         command.add("--no-daemon");
+        command.add("--no-configuration-cache");
         command.add("--console=plain");
         command.add("-Pmce2eClientGameDir=" + profile.clientGameDir().toAbsolutePath());
         command.add("-Pmce2eWindowWidth=" + profile.profile().windowWidth());
         command.add("-Pmce2eWindowHeight=" + profile.profile().windowHeight());
+        if (quickPlayWorld != null && !quickPlayWorld.isBlank()) {
+            command.add("-Pmce2eQuickPlayWorld=" + quickPlayWorld);
+        }
         command.add(":agent-client:runClient");
         return command;
     }

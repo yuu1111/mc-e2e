@@ -33,6 +33,7 @@ public final class Protocol {
     public static final String NOT_TEXT_INPUT = "NOT_TEXT_INPUT";
     public static final String UNKNOWN_KEY = "UNKNOWN_KEY";
     public static final String NO_SERVER = "NO_SERVER";
+    public static final String NO_PLAYER = "NO_PLAYER";
     public static final String SCREENSHOT_TOO_LARGE = "SCREENSHOT_TOO_LARGE";
     public static final String SCREENSHOT_FAILED = "SCREENSHOT_FAILED";
     public static final String SCREENSHOT_IN_PROGRESS = "SCREENSHOT_IN_PROGRESS";

@@ -44,6 +44,10 @@ public final class ScenarioParser {
             name = defaultName;
         }
         String description = optionalString(root, "description", "scenario");
+        String fixture = optionalString(root, "fixture", "scenario");
+        if (fixture != null && fixture.isBlank()) {
+            throw new ScenarioFormatException("scenario: 'fixture' must not be blank");
+        }
         JsonElement stepsElement = root.get("steps");
         if (stepsElement == null || !stepsElement.isJsonArray()) {
             throw new ScenarioFormatException("'steps' must be a non-empty array");
@@ -61,7 +65,7 @@ public final class ScenarioParser {
             }
             steps.add(parseStep(stepElement.getAsJsonObject(), context));
         }
-        return new Scenario(name, description, steps);
+        return new Scenario(name, description, fixture, steps);
     }
 
     public static Path snapshotDirectory(Path scenarioFile) {

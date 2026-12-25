@@ -9,9 +9,11 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.Mod;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.lifecycle.ClientStartedEvent;
 import net.neoforged.neoforge.client.event.lifecycle.ClientStoppingEvent;
 import net.neoforged.neoforge.common.NeoForge;
+import net.minecraft.client.Minecraft;
 import org.slf4j.Logger;
 
 @Mod(value = McE2EClient.MOD_ID, dist = Dist.CLIENT)
@@ -23,9 +25,11 @@ public final class McE2EClient {
     public McE2EClient(IEventBus modEventBus) {
         NeoForge.EVENT_BUS.addListener(this::onClientStarted);
         NeoForge.EVENT_BUS.addListener(this::onClientStopping);
+        NeoForge.EVENT_BUS.addListener(this::onClientTick);
     }
 
     private void onClientStarted(ClientStartedEvent event) {
+        event.getClient().options.pauseOnLostFocus = false;
         if (bridge != null) {
             return;
         }
@@ -45,6 +49,13 @@ public final class McE2EClient {
             if (server != null) {
                 server.stop();
             }
+        }
+    }
+
+    private void onClientTick(ClientTickEvent.Post event) {
+        Minecraft minecraft = Minecraft.getInstance();
+        if (minecraft.mouseHandler.isMouseGrabbed()) {
+            minecraft.mouseHandler.releaseMouse();
         }
     }
 

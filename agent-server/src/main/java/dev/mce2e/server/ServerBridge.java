@@ -1,5 +1,6 @@
 package dev.mce2e.server;
 
+import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import dev.mce2e.protocol.Api;
@@ -9,16 +10,29 @@ import dev.mce2e.protocol.MainThreadExecutor;
 import dev.mce2e.protocol.Protocol;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import net.minecraft.commands.CommandSource;
 import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ClientboundSetHealthPacket;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.saveddata.WeatherData;
+import net.minecraft.world.level.storage.LevelData;
 
 final class ServerBridge {
     private ServerBridge() {}
@@ -27,6 +41,8 @@ final class ServerBridge {
         MainThreadExecutor mainThread = new MainThreadExecutor(server::execute, Protocol.SERVER_TIMEOUT_MS);
         bridge.register("GET", "/state", request -> state(mainThread, server));
         bridge.register("POST", "/command", request -> command(mainThread, server, request));
+        bridge.register("POST", "/fixture/apply", request -> fixture(mainThread, server, request));
+        bridge.register("POST", "/save", request -> save(mainThread, server));
     }
 
     private static Api.ServerState state(MainThreadExecutor mainThread, MinecraftServer server) {
@@ -40,6 +56,10 @@ final class ServerBridge {
             List<Api.PlayerInfo> players = server.getPlayerList().getPlayers().stream()
                     .map(ServerBridge::playerInfo)
                     .toList();
+            Map<String, String> gameRules = new LinkedHashMap<>();
+            server.getGameRules().availableRules().forEach(rule -> gameRules.put(rule.id(), server.getGameRules().getAsString(rule)));
+            LevelData.RespawnData respawn = server.getRespawnData();
+            BlockPos spawnPos = respawn.pos();
             return new Api.ServerState(
                     server.getTickCount(),
                     overworld.dimension().identifier().toString(),
@@ -52,20 +72,48 @@ final class ServerBridge {
                             overworld.getRainLevel(1.0F),
                             overworld.getThunderLevel(1.0F)
                     ),
-                    overworld.getSeed()
+                    overworld.getSeed(),
+                    server.getWorldGenSettings().options().generateStructures(),
+                    server.getWorldGenSettings().options().generateBonusChest(),
+                    server.getWorldData().getDifficulty().getSerializedName(),
+                    server.getWorldData().isAllowCommands(),
+                    server.getWorldData().isHardcore(),
+                    server.getDefaultGameType().getSerializedName(),
+                    server.tickRateManager().isFrozen(),
+                    Map.copyOf(gameRules),
+                    new Api.SpawnPoint(spawnPos.getX(), spawnPos.getY(), spawnPos.getZ(), respawn.yaw(), respawn.pitch())
             );
         });
     }
 
     private static Api.PlayerInfo playerInfo(ServerPlayer player) {
         ServerLevel level = player.level();
+        Inventory inventory = player.getInventory();
+        Map<String, String> items = new LinkedHashMap<>();
+        for (int i = 0; i < inventory.getContainerSize(); i++) {
+            ItemStack stack = inventory.getItem(i);
+            if (stack.isEmpty()) {
+                continue;
+            }
+            Identifier id = BuiltInRegistries.ITEM.getKey(stack.getItem());
+            String item = id == null ? "unknown" : id.toString();
+            items.put(slotName(i), stack.getCount() == 1 ? item : item + " " + stack.getCount());
+        }
         return new Api.PlayerInfo(
                 player.getName().getString(),
                 player.getUUID().toString(),
                 level.dimension().identifier().toString(),
                 player.getX(),
                 player.getY(),
-                player.getZ()
+                player.getZ(),
+                player.getYRot(),
+                player.getXRot(),
+                player.gameMode.getGameModeForPlayer().getSerializedName(),
+                player.getHealth(),
+                player.getFoodData().getFoodLevel(),
+                player.getFoodData().getSaturationLevel(),
+                inventory.getSelectedSlot(),
+                Map.copyOf(items)
         );
     }
 
@@ -75,6 +123,250 @@ final class ServerBridge {
             throw BridgeException.badRequest(Protocol.INVALID_REQUEST, "'command' must not be empty");
         }
         return mainThread.call(() -> executeCommand(server, command));
+    }
+
+    private static Map<String, Object> save(MainThreadExecutor mainThread, MinecraftServer server) {
+        return mainThread.call(() -> {
+            boolean saved = server.saveEverything(false, true, true);
+            return Map.of("saved", saved);
+        });
+    }
+
+    private static Map<String, Object> fixture(MainThreadExecutor mainThread, MinecraftServer server, JsonObject request) {
+        return mainThread.call(() -> {
+            applyFixture(server, request);
+            return Map.of("applied", true);
+        });
+    }
+
+    private static void applyFixture(MinecraftServer server, JsonObject request) {
+        JsonObject gamerules = optionalObject(request, "gamerules");
+        if (gamerules != null) {
+            for (Map.Entry<String, JsonElement> entry : gamerules.entrySet()) {
+                String value = scalarString(entry.getValue(), "gamerules." + entry.getKey());
+                requireCommandSuccessOrAlreadySet(executeCommand(server, "gamerule " + entry.getKey() + " " + value), "gamerule " + entry.getKey());
+            }
+        }
+        String difficultyName = optionalString(request, "difficulty");
+        if (difficultyName != null) {
+            Difficulty difficulty = Difficulty.byName(difficultyName);
+            if (difficulty == null) {
+                throw BridgeException.badRequest(Protocol.INVALID_REQUEST, "Unknown difficulty '" + difficultyName + "'");
+            }
+            server.setDifficulty(difficulty, true);
+        }
+        Boolean allowCommands = optionalBoolean(request, "allowCommands");
+        if (allowCommands != null) {
+            server.getWorldData().setAllowCommands(allowCommands);
+        }
+        String defaultGameModeName = optionalString(request, "defaultGameMode");
+        if (defaultGameModeName != null) {
+            GameType gameType = GameType.byName(defaultGameModeName, null);
+            if (gameType == null) {
+                throw BridgeException.badRequest(Protocol.INVALID_REQUEST, "Unknown game mode '" + defaultGameModeName + "'");
+            }
+            server.setDefaultGameType(gameType);
+        }
+        Long time = optionalLong(request, "time");
+        if (time != null) {
+            requireCommandSuccessOrAlreadySet(executeCommand(server, "time set " + time), "time set");
+        }
+        String weather = optionalString(request, "weather");
+        if (weather != null) {
+            if (!weather.equals("clear") && !weather.equals("rain") && !weather.equals("thunder")) {
+                throw BridgeException.badRequest(Protocol.INVALID_REQUEST, "weather must be clear, rain, or thunder");
+            }
+            requireCommandSuccessOrAlreadySet(executeCommand(server, "weather " + weather), "weather");
+        }
+        JsonObject spawnPoint = optionalObject(request, "spawnPoint");
+        if (spawnPoint != null) {
+            int x = requiredInt(spawnPoint, "x");
+            int y = requiredInt(spawnPoint, "y");
+            int z = requiredInt(spawnPoint, "z");
+            float yaw = optionalFloat(spawnPoint, "yaw", 0.0F);
+            float pitch = optionalFloat(spawnPoint, "pitch", 0.0F);
+            server.setRespawnData(LevelData.RespawnData.of(server.overworld().dimension(), BlockPos.containing(x, y, z), yaw, pitch));
+        }
+        JsonArray commands = optionalArray(request, "commands");
+        if (commands != null) {
+            for (JsonElement element : commands) {
+                if (!element.isJsonPrimitive() || !element.getAsJsonPrimitive().isString()) {
+                    throw BridgeException.badRequest(Protocol.INVALID_REQUEST, "commands must contain strings");
+                }
+                String command = element.getAsString();
+                if (command.isBlank()) {
+                    throw BridgeException.badRequest(Protocol.INVALID_REQUEST, "commands must not be blank");
+                }
+                requireCommandSuccess(executeCommand(server, command), "command");
+            }
+        }
+        JsonObject player = optionalObject(request, "player");
+        if (player != null) {
+            applyPlayer(server, player);
+        }
+        Boolean tickFreeze = optionalBoolean(request, "tickFreeze");
+        if (tickFreeze != null) {
+            server.tickRateManager().setFrozen(tickFreeze);
+        }
+    }
+
+    private static void applyPlayer(MinecraftServer server, JsonObject options) {
+        List<ServerPlayer> players = server.getPlayerList().getPlayers();
+        if (players.isEmpty()) {
+            throw BridgeException.conflict(Protocol.NO_PLAYER, "No player is online");
+        }
+        JsonObject position = optionalObject(options, "position");
+        Double x = position == null ? null : requiredDouble(position, "x");
+        Double y = position == null ? null : requiredDouble(position, "y");
+        Double z = position == null ? null : requiredDouble(position, "z");
+        JsonObject rotation = optionalObject(options, "rotation");
+        Float yaw = rotation == null ? null : optionalFloat(rotation, "yaw", 0.0F);
+        Float pitch = rotation == null ? null : optionalFloat(rotation, "pitch", 0.0F);
+        String gameModeName = optionalString(options, "gameMode");
+        GameType gameType = null;
+        if (gameModeName != null) {
+            gameType = GameType.byName(gameModeName, null);
+            if (gameType == null) {
+                throw BridgeException.badRequest(Protocol.INVALID_REQUEST, "Unknown game mode '" + gameModeName + "'");
+            }
+        }
+        Double healthValue = optionalDouble(options, "health");
+        Integer food = optionalInt(options, "food");
+        Double saturationValue = optionalDouble(options, "saturation");
+        Integer selectedSlot = optionalInt(options, "selectedSlot");
+        JsonObject inventory = optionalObject(options, "inventory");
+        Boolean clearInventory = optionalBoolean(options, "clearInventory");
+        boolean shouldClear = clearInventory != null ? clearInventory : inventory != null;
+        Map<Integer, ItemStack> stacks = new LinkedHashMap<>();
+        if (inventory != null) {
+            for (Map.Entry<String, JsonElement> entry : inventory.entrySet()) {
+                if (!entry.getValue().isJsonPrimitive() || !entry.getValue().getAsJsonPrimitive().isString()) {
+                    throw BridgeException.badRequest(Protocol.INVALID_REQUEST, "inventory items must be strings");
+                }
+                stacks.put(slotIndex(entry.getKey()), parseItem(entry.getValue().getAsString()));
+            }
+        }
+        for (ServerPlayer player : players) {
+            if (position != null || rotation != null) {
+                double targetX = x == null ? player.getX() : x;
+                double targetY = y == null ? player.getY() : y;
+                double targetZ = z == null ? player.getZ() : z;
+                float targetYaw = yaw == null ? player.getYRot() : yaw;
+                float targetPitch = pitch == null ? player.getXRot() : pitch;
+                player.teleportTo(server.overworld(), targetX, targetY, targetZ, Set.of(), targetYaw, targetPitch, true);
+            }
+            if (gameType != null) {
+                player.setGameMode(gameType);
+            }
+            if (healthValue != null) {
+                player.setHealth((float) Math.min(healthValue, player.getMaxHealth()));
+            }
+            if (food != null) {
+                player.getFoodData().setFoodLevel(food);
+            }
+            if (saturationValue != null) {
+                player.getFoodData().setSaturation(saturationValue.floatValue());
+            }
+            if (shouldClear) {
+                player.getInventory().clearContent();
+            }
+            for (Map.Entry<Integer, ItemStack> entry : stacks.entrySet()) {
+                player.getInventory().setItem(entry.getKey(), entry.getValue().copy());
+            }
+            if (selectedSlot != null) {
+                player.getInventory().setSelectedSlot(selectedSlot);
+            }
+            if (shouldClear || !stacks.isEmpty()) {
+                player.inventoryMenu.broadcastChanges();
+            }
+            player.connection.send(new ClientboundSetHealthPacket(
+                    player.getHealth(),
+                    player.getFoodData().getFoodLevel(),
+                    player.getFoodData().getSaturationLevel()
+            ));
+        }
+    }
+
+    private static ItemStack parseItem(String itemText) {
+        String[] parts = itemText.trim().split("\\s+");
+        if (parts.length == 0 || parts.length > 2) {
+            throw BridgeException.badRequest(Protocol.INVALID_REQUEST, "Invalid item '" + itemText + "'");
+        }
+        Identifier id;
+        try {
+            id = Identifier.parse(parts[0]);
+        } catch (RuntimeException e) {
+            throw BridgeException.badRequest(Protocol.INVALID_REQUEST, "Invalid item id '" + parts[0] + "'");
+        }
+        Item item = BuiltInRegistries.ITEM.getValue(id);
+        if (item == null) {
+            throw BridgeException.badRequest(Protocol.INVALID_REQUEST, "Unknown item '" + parts[0] + "'");
+        }
+        int count = 1;
+        if (parts.length == 2) {
+            try {
+                count = Integer.parseInt(parts[1]);
+            } catch (NumberFormatException e) {
+                throw BridgeException.badRequest(Protocol.INVALID_REQUEST, "Invalid item count '" + parts[1] + "'");
+            }
+        }
+        if (count < 1 || count > 99) {
+            throw BridgeException.badRequest(Protocol.INVALID_REQUEST, "Item count must be between 1 and 99");
+        }
+        return new ItemStack(item, count);
+    }
+
+    private static int slotIndex(String slot) {
+        if (slot.startsWith("hotbar.")) {
+            return Integer.parseInt(slot.substring("hotbar.".length()));
+        }
+        if (slot.startsWith("inventory.")) {
+            return 9 + Integer.parseInt(slot.substring("inventory.".length()));
+        }
+        return switch (slot) {
+            case "armor.feet" -> 36;
+            case "armor.legs" -> 37;
+            case "armor.chest" -> 38;
+            case "armor.head" -> 39;
+            case "offhand" -> 40;
+            default -> throw BridgeException.badRequest(Protocol.INVALID_REQUEST, "Invalid inventory slot '" + slot + "'");
+        };
+    }
+
+    private static String slotName(int index) {
+        if (index >= 0 && index <= 8) {
+            return "hotbar." + index;
+        }
+        if (index >= 9 && index <= 35) {
+            return "inventory." + (index - 9);
+        }
+        return switch (index) {
+            case 36 -> "armor.feet";
+            case 37 -> "armor.legs";
+            case 38 -> "armor.chest";
+            case 39 -> "armor.head";
+            case 40 -> "offhand";
+            case 41 -> "body";
+            case 42 -> "saddle";
+            default -> "slot." + index;
+        };
+    }
+
+    private static void requireCommandSuccess(Api.CommandResult result, String command) {
+        if (!result.success()) {
+            throw BridgeException.badRequest(Protocol.INVALID_REQUEST, "Command '" + command + "' failed: " + String.join("; ", result.output()));
+        }
+    }
+
+    private static void requireCommandSuccessOrAlreadySet(Api.CommandResult result, String command) {
+        if (result.success()) {
+            return;
+        }
+        String output = String.join("; ", result.output());
+        if (output.contains("already")) {
+            return;
+        }
+        throw BridgeException.badRequest(Protocol.INVALID_REQUEST, "Command '" + command + "' failed: " + output);
     }
 
     private static Api.CommandResult executeCommand(MinecraftServer server, String command) {
@@ -115,14 +407,124 @@ final class ServerBridge {
         return new Api.CommandResult(success.get(), result.get(), List.copyOf(output));
     }
 
-    private static String requiredString(JsonObject request, String name) {
-        JsonElement element = request.get(name);
+    private static JsonArray optionalArray(JsonObject object, String name) {
+        JsonElement element = object.get(name);
         if (element == null || element.isJsonNull()) {
-            throw BridgeException.badRequest(Protocol.INVALID_REQUEST, "Missing required string field '" + name + "'");
+            return null;
+        }
+        if (!element.isJsonArray()) {
+            throw BridgeException.badRequest(Protocol.INVALID_REQUEST, "Field '" + name + "' must be an array");
+        }
+        return element.getAsJsonArray();
+    }
+
+    private static JsonObject optionalObject(JsonObject object, String name) {
+        JsonElement element = object.get(name);
+        if (element == null || element.isJsonNull()) {
+            return null;
+        }
+        if (!element.isJsonObject()) {
+            throw BridgeException.badRequest(Protocol.INVALID_REQUEST, "Field '" + name + "' must be an object");
+        }
+        return element.getAsJsonObject();
+    }
+
+    private static String optionalString(JsonObject object, String name) {
+        JsonElement element = object.get(name);
+        if (element == null || element.isJsonNull()) {
+            return null;
         }
         if (!element.isJsonPrimitive() || !element.getAsJsonPrimitive().isString()) {
             throw BridgeException.badRequest(Protocol.INVALID_REQUEST, "Field '" + name + "' must be a string");
         }
         return element.getAsString();
+    }
+
+    private static Boolean optionalBoolean(JsonObject object, String name) {
+        JsonElement element = object.get(name);
+        if (element == null || element.isJsonNull()) {
+            return null;
+        }
+        if (!element.isJsonPrimitive() || !element.getAsJsonPrimitive().isBoolean()) {
+            throw BridgeException.badRequest(Protocol.INVALID_REQUEST, "Field '" + name + "' must be a boolean");
+        }
+        return element.getAsBoolean();
+    }
+
+    private static Long optionalLong(JsonObject object, String name) {
+        JsonElement element = object.get(name);
+        if (element == null || element.isJsonNull()) {
+            return null;
+        }
+        if (!element.isJsonPrimitive() || !element.getAsJsonPrimitive().isNumber()) {
+            throw BridgeException.badRequest(Protocol.INVALID_REQUEST, "Field '" + name + "' must be an integer");
+        }
+        try {
+            return element.getAsBigDecimal().longValueExact();
+        } catch (ArithmeticException | NumberFormatException e) {
+            throw BridgeException.badRequest(Protocol.INVALID_REQUEST, "Field '" + name + "' must be an integer");
+        }
+    }
+
+    private static Integer optionalInt(JsonObject object, String name) {
+        JsonElement element = object.get(name);
+        if (element == null || element.isJsonNull()) {
+            return null;
+        }
+        if (!element.isJsonPrimitive() || !element.getAsJsonPrimitive().isNumber()) {
+            throw BridgeException.badRequest(Protocol.INVALID_REQUEST, "Field '" + name + "' must be an integer");
+        }
+        try {
+            return element.getAsBigDecimal().intValueExact();
+        } catch (ArithmeticException | NumberFormatException e) {
+            throw BridgeException.badRequest(Protocol.INVALID_REQUEST, "Field '" + name + "' must be an integer");
+        }
+    }
+
+    private static int requiredInt(JsonObject object, String name) {
+        Integer value = optionalInt(object, name);
+        if (value == null) {
+            throw BridgeException.badRequest(Protocol.INVALID_REQUEST, "Missing required integer field '" + name + "'");
+        }
+        return value;
+    }
+
+    private static Double optionalDouble(JsonObject object, String name) {
+        JsonElement element = object.get(name);
+        if (element == null || element.isJsonNull()) {
+            return null;
+        }
+        if (!element.isJsonPrimitive() || !element.getAsJsonPrimitive().isNumber()) {
+            throw BridgeException.badRequest(Protocol.INVALID_REQUEST, "Field '" + name + "' must be a number");
+        }
+        return element.getAsDouble();
+    }
+
+    private static double requiredDouble(JsonObject object, String name) {
+        Double value = optionalDouble(object, name);
+        if (value == null) {
+            throw BridgeException.badRequest(Protocol.INVALID_REQUEST, "Missing required number field '" + name + "'");
+        }
+        return value;
+    }
+
+    private static float optionalFloat(JsonObject object, String name, float defaultValue) {
+        Double value = optionalDouble(object, name);
+        return value == null ? defaultValue : value.floatValue();
+    }
+
+    private static String scalarString(JsonElement element, String context) {
+        if (element == null || element.isJsonNull() || !element.isJsonPrimitive()) {
+            throw BridgeException.badRequest(Protocol.INVALID_REQUEST, context + " must be a string, number, or boolean");
+        }
+        return element.getAsString();
+    }
+
+    private static String requiredString(JsonObject request, String name) {
+        String value = optionalString(request, name);
+        if (value == null) {
+            throw BridgeException.badRequest(Protocol.INVALID_REQUEST, "Missing required string field '" + name + "'");
+        }
+        return value;
     }
 }

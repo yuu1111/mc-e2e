@@ -1,0 +1,42 @@
+{
+  "name": "new-void",
+  "description": "Source fixture used to regenerate the void template",
+  "source": "new",
+  "worldName": "mce2e-void-template",
+  "generation": {
+    "seed": 0,
+    "worldType": "void",
+    "structures": false,
+    "bonusChest": false,
+    "gameMode": "creative",
+    "difficulty": "normal",
+    "allowCheats": true
+  },
+  "runtime": {
+    "gamerules": {
+      "advance_time": false,
+      "advance_weather": false,
+      "spawn_mobs": false,
+      "keep_inventory": true,
+      "mob_griefing": false
+    },
+    "commands": [
+      "fill 0 99 0 4 99 4 minecraft:stone"
+    ],
+    "time": 6000,
+    "weather": "clear",
+    "tickFreeze": true,
+    "spawnPoint": { "x": 2, "y": 100, "z": 2, "yaw": 0.0, "pitch": 0.0 },
+    "player": {
+      "position": { "x": 2.5, "y": 100.0, "z": 2.5 },
+      "rotation": { "yaw": 0.0, "pitch": 90.0 },
+      "gameMode": "creative",
+      "health": 20.0,
+      "food": 20,
+      "saturation": 5.0,
+      "inventory": {},
+      "selectedSlot": 0,
+      "clearInventory": true
+    }
+  }
+}

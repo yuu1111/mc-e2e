@@ -33,7 +33,10 @@ public final class Api {
             Integer expectedChunks,
             Boolean chunksLoaded,
             Boolean sectionQueueEmpty,
-            Boolean playerSectionCompiled
+            Boolean playerSectionCompiled,
+            Boolean titleFadeComplete,
+            Boolean firstPersonSettled,
+            Boolean notificationsClear
     ) {}
 
     public record ScreenSnapshot(String screen, String title, int width, int height, UiNode root) {}
@@ -69,10 +72,36 @@ public final class Api {
             List<PlayerInfo> players,
             TimeInfo time,
             WeatherInfo weather,
-            long seed
+            long seed,
+            boolean generateStructures,
+            boolean bonusChest,
+            String difficulty,
+            boolean allowCommands,
+            boolean hardcore,
+            String defaultGameMode,
+            boolean tickFrozen,
+            Map<String, String> gameRules,
+            SpawnPoint spawnPoint
     ) {}
 
-    public record PlayerInfo(String name, String uuid, String dimension, double x, double y, double z) {}
+    public record PlayerInfo(
+            String name,
+            String uuid,
+            String dimension,
+            double x,
+            double y,
+            double z,
+            float yaw,
+            float pitch,
+            String gameMode,
+            float health,
+            int food,
+            float saturation,
+            int selectedSlot,
+            Map<String, String> inventory
+    ) {}
+
+    public record SpawnPoint(int x, int y, int z, float yaw, float pitch) {}
 
     public record TimeInfo(long gameTime, long dayTime) {}
 

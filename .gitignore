@@ -38,7 +38,6 @@ repo/
 mce2e-client.json
 mce2e-server.json
 
-### mc-e2e runner outputs and images ###
+### mc-e2e runner outputs ###
 /artifacts/
 /profile/
-*-snapshots/

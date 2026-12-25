@@ -2,19 +2,26 @@ package dev.mce2e.runner;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.UUID;
+import java.util.regex.Pattern;
 
 public record RunnerOptions(
         Path repoRoot,
         Path scenarioPath,
         Path profileDir,
         Path artifactsDir,
+        String runId,
+        String templateOutput,
         boolean updateSnapshots,
         long startupTimeoutMs
 ) {
     public static final long DEFAULT_STARTUP_TIMEOUT_MS = 180_000L;
+    private static final Pattern SAFE_NAME = Pattern.compile("[A-Za-z0-9._-]+");
 
     public static RunnerOptions parse(String[] rawArgs) {
         List<String> args = new ArrayList<>(Arrays.asList(rawArgs));
@@ -28,6 +35,8 @@ public record RunnerOptions(
         Path scenarioPath = null;
         Path profileDir = null;
         Path artifactsDir = null;
+        String runId = null;
+        String templateOutput = null;
         boolean updateSnapshots = false;
         long startupTimeoutMs = DEFAULT_STARTUP_TIMEOUT_MS;
         for (int i = 0; i < args.size(); i++) {
@@ -37,6 +46,8 @@ public record RunnerOptions(
                 case "--repo-root" -> repoRoot = Path.of(requireValue(args, ++i, arg));
                 case "--profile-dir" -> profileDir = Path.of(requireValue(args, ++i, arg));
                 case "--artifacts-dir" -> artifactsDir = Path.of(requireValue(args, ++i, arg));
+                case "--run-id" -> runId = requireValue(args, ++i, arg);
+                case "--template-output" -> templateOutput = requireValue(args, ++i, arg);
                 case "--update-snapshots" -> updateSnapshots = true;
                 case "--startup-timeout-ms" -> {
                     String value = requireValue(args, ++i, arg);
@@ -67,15 +78,22 @@ public record RunnerOptions(
         if (!Files.isRegularFile(repoRoot.resolve("gradlew")) && !Files.isRegularFile(repoRoot.resolve("gradlew.bat"))) {
             throw new IllegalArgumentException("Gradle wrapper not found under repo root: " + repoRoot);
         }
-        profileDir = resolveUnder(repoRoot, profileDir == null ? Path.of("profile") : profileDir);
-        artifactsDir = resolveUnder(repoRoot, artifactsDir == null ? Path.of("artifacts") : artifactsDir);
+        if (runId == null) {
+            runId = generateRunId();
+        }
+        requireSafeName(runId, "--run-id");
+        if (templateOutput != null) {
+            requireSafeName(templateOutput, "--template-output");
+        }
+        profileDir = resolveUnder(repoRoot, profileDir == null ? Path.of("profile", "runs", runId) : profileDir);
+        artifactsDir = resolveUnder(repoRoot, artifactsDir == null ? Path.of("artifacts", "runs", runId) : artifactsDir);
         if (profileDir.equals(repoRoot) || repoRoot.startsWith(profileDir)) {
             throw new IllegalArgumentException("--profile-dir must not be the repository root or one of its ancestors");
         }
         if (artifactsDir.equals(repoRoot) || repoRoot.startsWith(artifactsDir)) {
             throw new IllegalArgumentException("--artifacts-dir must not be the repository root or one of its ancestors");
         }
-        return new RunnerOptions(repoRoot, scenarioPath, profileDir, artifactsDir, updateSnapshots, startupTimeoutMs);
+        return new RunnerOptions(repoRoot, scenarioPath, profileDir, artifactsDir, runId, templateOutput, updateSnapshots, startupTimeoutMs);
     }
 
     public static String usage() {
@@ -84,10 +102,24 @@ public record RunnerOptions(
                 "Options:",
                 "  --update-snapshots        Create or overwrite missing/mismatched snapshots",
                 "  --repo-root <dir>         Repository root (default: current directory)",
-                "  --profile-dir <dir>       Generated profile directory (default: <repo>/profile)",
-                "  --artifacts-dir <dir>     JUnit XML and failure artifacts directory (default: <repo>/artifacts)",
+                "  --profile-dir <dir>       Generated profile directory (default: <repo>/profile/runs/<run-id>)",
+                "  --artifacts-dir <dir>     JUnit XML and failure artifacts directory (default: <repo>/artifacts/runs/<run-id>)",
+                "  --run-id <id>             Run identifier for default profile/artifacts directories (default: generated)",
+                "  --template-output <name>  Save the newly generated world as <repo>/scenario/fixtures/templates/<name>",
                 "  --startup-timeout-ms <ms> Timeout waiting for the client bridge (default: 180000)"
         );
+    }
+
+    private static String generateRunId() {
+        String timestamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss"));
+        String suffix = UUID.randomUUID().toString().substring(0, 6);
+        return timestamp + "-" + suffix;
+    }
+
+    private static void requireSafeName(String value, String flag) {
+        if (value == null || value.isBlank() || !SAFE_NAME.matcher(value).matches() || value.equals(".") || value.equals("..")) {
+            throw new IllegalArgumentException(flag + " must match [A-Za-z0-9._-]+");
+        }
     }
 
     private static Path resolveUnder(Path root, Path path) {

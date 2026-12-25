@@ -1,8 +1,11 @@
 package dev.mce2e.runner;
 
+import dev.mce2e.scenario.FixtureFormatException;
 import dev.mce2e.scenario.Scenario;
 import dev.mce2e.scenario.ScenarioFormatException;
 import dev.mce2e.scenario.ScenarioParser;
+import dev.mce2e.scenario.WorldFixture;
+import dev.mce2e.scenario.WorldFixtureParser;
 import java.nio.file.Path;
 
 public final class Main {
@@ -38,7 +41,29 @@ public final class Main {
             System.exit(2);
             return;
         }
-        int exitCode = new ScenarioRunner(options).run(scenario, options.scenarioPath());
+        WorldFixture fixture = null;
+        if (scenario.fixture() != null) {
+            Path fixturePath = Path.of(scenario.fixture());
+            if (!fixturePath.isAbsolute()) {
+                fixturePath = options.repoRoot().resolve(fixturePath);
+            }
+            fixturePath = fixturePath.toAbsolutePath().normalize();
+            try {
+                fixture = WorldFixtureParser.parse(fixturePath);
+            } catch (FixtureFormatException | java.io.IOException e) {
+                System.err.println("Failed to load fixture: " + e.getMessage());
+                System.exit(2);
+                return;
+            }
+        }
+        if (options.templateOutput() != null) {
+            if (fixture == null || fixture.source() != WorldFixture.Source.NEW) {
+                System.err.println("--template-output requires a scenario with a source=new fixture");
+                System.exit(2);
+                return;
+            }
+        }
+        int exitCode = new ScenarioRunner(options).run(scenario, options.scenarioPath(), fixture);
         System.exit(exitCode);
     }
 }

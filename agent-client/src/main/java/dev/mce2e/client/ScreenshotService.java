@@ -23,6 +23,7 @@ import net.minecraft.client.Screenshot;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.neoforged.neoforge.client.event.RenderFrameEvent;
+import org.lwjgl.sdl.SDLMouse;
 
 final class ScreenshotService {
     private final Minecraft minecraft;
@@ -41,6 +42,9 @@ final class ScreenshotService {
                     future.completeExceptionally(BridgeException.conflict(
                             Protocol.SCREENSHOT_IN_PROGRESS, "Another screenshot is already pending"));
                     return;
+                }
+                if (minecraft.gui.screen() != null) {
+                    SDLMouse.SDL_WarpMouseInWindow(minecraft.getWindow().handle(), 1.0f, 1.0f);
                 }
                 if (freezePanorama && minecraft.gui.screen() instanceof TitleScreen) {
                     minecraft.gameRenderer.panorama().holdSpin();

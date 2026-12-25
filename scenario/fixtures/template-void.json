@@ -1,0 +1,37 @@
+{
+  "name": "template-void",
+  "description": "Void template world with a small stone platform",
+  "source": "template",
+  "worldName": "mce2e-template-void",
+  "template": "void",
+  "runtime": {
+    "gamerules": {
+      "advance_time": false,
+      "advance_weather": false,
+      "spawn_mobs": false,
+      "keep_inventory": true,
+      "mob_griefing": false
+    },
+    "time": 6000,
+    "weather": "clear",
+    "tickFreeze": true,
+    "spawnPoint": { "x": 2, "y": 100, "z": 2, "yaw": 0.0, "pitch": 0.0 },
+    "difficulty": "normal",
+    "allowCommands": true,
+    "defaultGameMode": "survival",
+    "player": {
+      "position": { "x": 2.5, "y": 100.0, "z": 2.5 },
+      "rotation": { "yaw": 0.0, "pitch": 90.0 },
+      "gameMode": "survival",
+      "health": 20.0,
+      "food": 20,
+      "saturation": 5.0,
+      "inventory": {
+        "hotbar.0": "minecraft:stone 64",
+        "hotbar.1": "minecraft:diamond_pickaxe"
+      },
+      "selectedSlot": 0,
+      "clearInventory": true
+    }
+  }
+}

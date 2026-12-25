@@ -2,18 +2,19 @@
 
 Minecraft Java Edition 向け E2E / agent テスト基盤（開発中）。
 
-## Stage 4 の範囲
+## Stage 5 の範囲
 
-Stage 4 で外部ランナー CLI と JSON シナリオ再生を追加した。
+Stage 5 でワールドフィクスチャ、Void テンプレート、実行ごとの分離、snapshot のコミットを追加した。Stage 4 までの外部ランナー、JSON シナリオ、条件待ち、診断、snapshot 比較は維持している。
 
-- Gradle マルチプロジェクト: `protocol` / `agent-client` / `agent-server` / `scenario` / `runner-cli`
-- `scenario`: JSON シナリオのモデル、パーサ、バリデーション
-- `runner-cli`: クライアント起動、profile 生成、シナリオ実行、成果物収集、JUnit XML 出力
-- 命名整理: golden → snapshot（詳細は「命名対応表」）
-- 条件待ち（画面名・state・要素の出現）とタイムアウト時の診断
-- スクリーンショットの snapshot 比較と、失敗時の画像・state・UI tree・ログ保存
-- `profile/` に再現性プロファイルを生成し、クライアントの `options.txt` に適用
-- 画像はリポジトリに残さず、`docs/stage4/` の実レポート／メタ情報を証拠とする
+- `scenario/fixtures/` にフィクスチャ定義（新規生成・テンプレート・既存ワールド）を追加
+- 新規生成、テンプレートコピー、既存ワールド流用（破壊的変更の明示が必要）を実装
+- 生成時オプション: seed、ワールドタイプ（normal / flat / void / large_biomes / amplified）、構造物、ボーナスチェスト、ゲームモード、難易度、チート
+- 実行時オプション: gamerule、セットアップコマンド、時刻、天候、tick 固定、スポーン地点、プレイヤーの位置・回転・体力・空腹・インベントリ
+- Void テンプレート `scenario/fixtures/templates/void/` と再生成手順
+- 実行ごとに profile・ポート・artifacts を分離し、並列 2 本の実行を確認
+- タイトルのフェード完了条件とチャンク readiness 条件を追加し、サンプルの `settleFrames` を 120 から 2 に短縮
+- サンプル snapshot をコミット対象に変更（`artifacts/` と `profile/` は引き続き gitignore）
+- 実レポートは `docs/stage5/` に保存（画像は置かない）
 
 ## 構成
 
@@ -23,10 +24,13 @@ mc-e2e/
 ├─ agent-client/   # クライアント側 Mod（mod id: mce2e_client）
 ├─ agent-server/   # サーバー側 Mod（mod id: mce2e_server）
 ├─ scenario/       # JSON シナリオのモデル・パーサ・サンプル
+│  ├─ examples/    # サンプルシナリオとコミット対象の snapshot
+│  └─ fixtures/    # ワールドフィクスチャ定義と Void テンプレート
 ├─ runner-cli/     # 外部ランナー CLI（Java 25 アプリケーション）
 ├─ docs/stage2/    # Stage 2 の実レスポンスサンプル（JSON）
 ├─ docs/stage3/    # Stage 3 のスクリーンショット／snapshot diff メタ情報（JSON、画像なし）
 ├─ docs/stage4/    # Stage 4 の実レポート／検証サンプル（JSON/XML、画像なし）
+├─ docs/stage5/    # Stage 5 の実レポート／検証サンプル（JSON/XML/Markdown、画像なし）
 ├─ gradlew / gradlew.bat / gradle/wrapper/
 ├─ build.gradle / settings.gradle / gradle.properties
 ├─ LICENSE
@@ -38,8 +42,8 @@ mc-e2e/
 - **protocol**: プロトコルバージョン、成功／エラーエンベロープ、DTO、HTTP サーバー、Bearer 認証、発見用ファイル、メインスレッド実行ヘルパー、`SnapshotDiff` を置く。Minecraft / NeoForge のクラスは一切含まない。
 - **agent-client**: `mce2e_client`。`@Mod(dist = Dist.CLIENT)` で物理クライアントにだけロードされる。クライアントスレッドで UI ツリー・入力操作・撮影を実行する。
 - **agent-server**: `mce2e_server`。side 制限を付けず、`ServerStartedEvent` でブリッジを起動し、`ServerStoppingEvent` で停止する。専用サーバーでもシングルプレイの統合サーバーでも、サーバーが動いている間だけ有効になる。
-- **scenario**: シナリオ JSON の型・パース・検証。`protocol` の `SnapshotDiff` と定数を参照する。
-- **runner-cli**: シナリオを読み、profile を生成し、Gradle の `runClient` でクライアントを起動し、ブリッジ経由でステップを実行し、成果物とレポートを書き出す。
+- **scenario**: シナリオ JSON とワールドフィクスチャ JSON の型・パース・検証。`protocol` の `SnapshotDiff` と定数を参照する。
+- **runner-cli**: シナリオとフィクスチャを読み、profile を生成し、Gradle の `runClient` でクライアントを起動し、フィクスチャ準備・ワールド作成 UI 自動操作・実行時オプション適用を行い、ブリッジ経由でステップを実行し、成果物とレポートを書き出す。
 
 Mod id を 2 つに分けた理由:
 
@@ -92,23 +96,30 @@ Stage 1 から Minecraft / NeoForge / Java / Gradle / ModDevGradle のバージ�
 `runner-cli` は Java 25 でビルドされている。`java` が Java 25 を指していること（`java -version`）を確認する。
 
 ```powershell
-# 初回: snapshot を生成して実行
-java -jar runner-cli\build\libs\runner-cli-0.2.0-all.jar run `
-  --scenario scenario\examples\title-smoke.json `
-  --update-snapshots
-
-# 2 回目以降: 既存 snapshot と比較
+# 新規生成フィクスチャ（new-normal）のサンプル
 java -jar runner-cli\build\libs\runner-cli-0.2.0-all.jar run `
   --scenario scenario\examples\title-smoke.json
+
+# Void テンプレートフィクスチャのサンプル
+java -jar runner-cli\build\libs\runner-cli-0.2.0-all.jar run `
+  --scenario scenario\examples\fixture-template-void.json
+
+# フィクスチャなしのタイトル画面サンプル
+java -jar runner-cli\build\libs\runner-cli-0.2.0-all.jar run `
+  --scenario scenario\examples\title-screen.json
+
+# snapshot を作り直す場合
+java -jar runner-cli\build\libs\runner-cli-0.2.0-all.jar run `
+  --scenario scenario\examples\title-smoke.json --update-snapshots
 ```
 
 終了コード:
 
 - `0`: シナリオ成功
 - `1`: シナリオ失敗（ステップ失敗、起動失敗、snapshot 不一致など）
-- `2`: 引数・設定・シナリオ JSON のエラー
+- `2`: 引数・設定・シナリオ JSON・フィクスチャ JSON のエラー
 
-成果物は既定で `artifacts/<scenario-name>/` に出力される。成功時は `result.json`、`junit.xml`、`bridge.json`、失敗時は加えて `screenshot.png`、`state.json`、`screen.json`、`diagnostics.json`、`client.log`、`client-gradle.log`、必要なら `server-state.json`、`diff.png`。
+成果物は既定で `artifacts/runs/<run-id>/<scenario-name>/` に出力される。成功時は `result.json`、`junit.xml`、`bridge.json`、フィクスチャ利用時は `fixture.json`、失敗時は加えて `screenshot.png`、`state.json`、`screen.json`、`diagnostics.json`、`client.log`、`client-gradle.log`、必要なら `server-state.json`、`diff.png`。
 
 ### 手動でのクライアント／専用サーバー起動
 
@@ -136,19 +147,24 @@ runner-cli run --scenario <file> [options]
 | `--scenario <file>` | 必須 | シナリオ JSON。相対パスは現在のディレクトリ基準 |
 | `--update-snapshots` | false | 欠落または不一致の snapshot を作成・上書きする |
 | `--repo-root <dir>` | 現在のディレクトリ | `settings.gradle`、`agent-client/`、Gradle Wrapper があるリポジトリルート |
-| `--profile-dir <dir>` | `<repo>/profile` | 生成する profile。相対パスはリポジトリルート基準 |
-| `--artifacts-dir <dir>` | `<repo>/artifacts` | 成果物ルート。相対パスはリポジトリルート基準 |
+| `--profile-dir <dir>` | `<repo>/profile/runs/<run-id>` | 生成する profile。相対パスはリポジトリルート基準 |
+| `--artifacts-dir <dir>` | `<repo>/artifacts/runs/<run-id>` | 成果物ルート。相対パスはリポジトリルート基準 |
+| `--run-id <id>` | 自動生成 | 既定の profile／artifacts ディレクトリに使う ID。`[A-Za-z0-9._-]+` |
+| `--template-output <name>` | なし | 新規生成したワールドを `<repo>/scenario/fixtures/templates/<name>/` に保存する。`source=new` のフィクスチャ専用 |
 | `--startup-timeout-ms <ms>` | 180000 | クライアントブリッジ起動待ちのタイムアウト |
 
-`--profile-dir` と `--artifacts-dir` はリポジトリルート自身やその祖先にはできない（実行時に検証する）。
+`--profile-dir` と `--artifacts-dir` はリポジトリルート自身やその祖先にはできない（実行時に検証する）。`--profile-dir` / `--artifacts-dir` を明示した場合は、並列実行で衝突しないパスを呼び出し側が指定する。
 
 ### 起動方式と前提
 
-- ランナーは子プロセスとして Gradle Wrapper を起動する: `gradlew.bat --no-daemon --console=plain -Pmce2eClientGameDir=<profile/client> -Pmce2eWindowWidth=1280 -Pmce2eWindowHeight=720 :agent-client:runClient`（POSIX では `gradlew`）。
+- ランナーは子プロセスとして Gradle Wrapper を起動する: `gradlew.bat --no-daemon --no-configuration-cache --console=plain -Pmce2eClientGameDir=<profile/client> -Pmce2eWindowWidth=1280 -Pmce2eWindowHeight=720 [-Pmce2eQuickPlayWorld=<worldName>] :agent-client:runClient`（POSIX では `gradlew`）。並列実行時に異なる Gradle プロパティの configuration cache が混ざらないよう、configuration cache は無効にしている。
 - `--no-daemon` にして、ランナーが終了させたプロセスツリーだけが残るようにしている。終了時は `ProcessHandle.descendants()` で子（Gradle / Minecraft）を止める。
 - `runClient` はクライアントと統合サーバーの両 Mod をロードする。サンプルは統合サーバーのブリッジを使う。
 - **専用サーバーの自動起動は未実装**。必要な場合は `runServer` を手動で起動する。
-- 1 回の実行で 1 シナリオ。profile ディレクトリを共有するため、同じ profile を使うランナーを並列実行しない。
+- 1 回の実行で 1 シナリオ。既定では実行ごとに `<repo>/profile/runs/<run-id>`、`<repo>/artifacts/runs/<run-id>`、空きポート 2 つを使うため、既定設定のまま並列実行できる。`--profile-dir` / `--artifacts-dir` を明示した場合は衝突しないパスを指定する。
+- snapshot はシナリオの隣で共有される。並列実行では読み取り専用の比較だけを行い、`--update-snapshots` を並列に実行しない。
+- クライアントは自動テスト中の OS マウス入力による干渉を避けるため、マウスグラブを解放し、`pauseOnLostFocus` を実行時に false にする。メニュー画面の撮影時はカーソルを非 UI 位置へ移動する。
+- `source=template` / `source=existing` のフィクスチャは `--quickPlaySingleplayer <worldName>` でワールドに直接入る。`source=new` はタイトル画面から CreateWorldScreen を自動操作する。
 - 起動方法は開発用の Gradle `runClient` を前提とする。本番ランチャーへの jar 配置での起動は未検証。
 - ランナーは Java 25 が必要。Windows 11 で検証済み（Linux / macOS は未検証）。
 
@@ -163,7 +179,7 @@ runner-cli run --scenario <file> [options]
 
 クライアント／統合サーバーはこの環境変数を読み、発見用ファイル（`<profile>/client/mce2e-client.json`、`mce2e-server.json`）を書く。ランナーは発見用ファイルの `side` / `host` / `port` / `token` / `protocolVersion` が期待値と一致することを確認し、`/health` が期待する side と protocol version を返すまで待つ。
 
-この経路は実プロセスで検証済み。`artifacts/<scenario>/bridge.json` に生成ポートと照合結果を保存する（トークンは出力しない）:
+この経路は実プロセスで検証済み。`artifacts/runs/<run-id>/<scenario>/bridge.json` に生成ポートと照合結果を保存する（トークンは出力しない）:
 
 ```json
 {
@@ -177,7 +193,7 @@ runner-cli run --scenario <file> [options]
 
 ### 待機・タイムアウト・診断
 
-- 固定 sleep ではなく、200ms 間隔の条件ポーリングで画面名・state・要素の出現を待つ。
+- 固定 sleep ではなく、200ms 間隔の条件ポーリングで画面名・state・要素の出現を待つ。タイトル撮影は `titleFadeComplete: true`、ワールド撮影は `chunksLoaded` / `sectionQueueEmpty` / `playerSectionCompiled` / `firstPersonSettled` / `notificationsClear` を待つ。
 - タイムアウト時は失敗メッセージに加えて、現在の画面、クライアント state、サーバー state、直近のクライアントログを標準エラーと `diagnostics.json` に出す。
 - 起動待ちでクライアントプロセスが終了した場合は、終了コードとログ末尾を報告する。
 - ステップは最初の失敗で停止し、後続ステップは実行しない。
@@ -185,20 +201,21 @@ runner-cli run --scenario <file> [options]
 
 ### 成果物とレポート
 
-`artifacts/<scenario-name>/`（scenario name はファイル名として安全な文字列に正規化）:
+`artifacts/runs/<run-id>/<scenario-name>/`（scenario name はファイル名として安全な文字列に正規化）:
 
 | ファイル | タイミング | 内容 |
 | --- | --- | --- |
 | `result.json` | 常時 | scenario、success、exitCode、durationMs、updateSnapshots、steps、error、diagnostics |
 | `junit.xml` | 常時 | 1 シナリオ = 1 testcase。失敗時は `<failure>` と `<system-out>` |
 | `bridge.json` | 常時 | 生成ポートと発見用ファイル照合結果（トークンなし） |
+| `fixture.json` | フィクスチャ利用時 | フィクスチャ定義、`/fixture/apply` に送った request、適用後の client/server state |
 | `screenshot.png` | 失敗時 | 失敗時の画面、または snapshot 不一致時の actual |
 | `diff.png` | snapshot 不一致時 | snapshot と actual の差分画像 |
 | `state.json` / `screen.json` / `server-state.json` | 失敗時 | 取得できた state / UI tree |
 | `diagnostics.json` | 失敗時 | エラー、現在画面、state、直近ログ |
 | `client.log` / `client-gradle.log` | 失敗時 | Minecraft ログと Gradle 出力 |
 
-`artifacts/`、`profile/`、`*-snapshots/`、発見用ファイル（`mce2e-client.json` / `mce2e-server.json`）は `.gitignore` 対象。画像はコミットしない。
+`artifacts/`、`profile/`、発見用ファイル（`mce2e-client.json` / `mce2e-server.json`）は `.gitignore` 対象。シナリオの `*-snapshots/` はコミット対象。失敗時の証拠画像は `artifacts/` にのみ保存し、`docs/` には置かない。
 
 ## シナリオ
 
@@ -211,20 +228,30 @@ runner-cli run --scenario <file> [options]
 - ステップごとのフィールドと既定値を明示でき、未知の action や不正な値を読み込み時に拒否できる。
 - 独自 DSL / YAML を増やさず、標準的な JSON ツールで差分確認できる。
 
-サンプルは `scenario/examples/title-smoke.json`。
+シナリオのトップレベルに任意の `fixture` を書ける。相対パスはリポジトリルート基準。省略した場合はフィクスチャを適用せず、タイトル画面から始まる。
 
 ```json
 {
   "name": "title-smoke",
+  "fixture": "scenario/fixtures/new-normal.json",
   "steps": [
-    { "action": "waitForScreen", "screen": "TitleScreen", "timeoutMs": 60000 },
-    { "action": "waitForState", "client": { "screen": "TitleScreen", "overlay": null }, "timeoutMs": 60000 },
-    { "action": "expectScreenshot", "name": "title", "settleFrames": 120, "freezePanorama": true },
-    { "action": "click", "labelKey": "menu.singleplayer", "timeoutMs": 10000 },
-    { "action": "command", "command": "time set 6000", "timeoutMs": 15000 }
+    {
+      "action": "waitForState",
+      "client": { "playerX": 7.5, "playerY": 100.0, "pitch": 90.0, "chunksLoaded": true, "firstPersonSettled": true, "notificationsClear": true },
+      "server": { "seed": 1234567890, "generateStructures": true, "bonusChest": false, "difficulty": "normal", "tickFrozen": true },
+      "timeoutMs": 30000
+    },
+    {
+      "action": "expectScreenshot",
+      "name": "world",
+      "settleFrames": 2,
+      "freezePanorama": false
+    }
   ]
 }
 ```
+
+`fixture` があるシナリオは、ステップ実行前にフィクスチャの準備・ワールド作成／コピー・実行時オプション適用・適用結果の state 検証を行う。サンプルは `scenario/examples/title-smoke.json`（新規生成）、`scenario/examples/fixture-template-void.json`（テンプレート）、`scenario/examples/title-screen.json`（フィクスチャなし）、`scenario/examples/regenerate-void-template.json`（テンプレート再生成）にある。
 
 ### ステップ一覧
 
@@ -259,29 +286,169 @@ runner-cli run --scenario <file> [options]
 
 - 保存先: シナリオファイルと同じディレクトリの `<scenario-basename>-snapshots/`。
 - ファイル名: `<name>.png`。`name` は `[A-Za-z0-9._-]+`、`.` / `..` 不可。
-- `--update-snapshots` で作成・上書き。snapshot が無い場合は、フラグなしでは失敗する。
+- サンプルの snapshot はコミットする。現在は `title-screen-snapshots/title.png`、`title-smoke-snapshots/world.png`、`fixture-template-void-snapshots/world.png`。
+- `--update-snapshots` で作成・上書き。snapshot が無い場合は、フラグなしでは失敗する。並列実行中に `--update-snapshots` を使わない。
 - 比較は `SnapshotDiff`。既定は `channelThreshold = 8`、`maxDiffPixelRatio = 0.001`（0.1%）。
-- 不一致時は actual を `screenshot.png`、差分画像を `diff.png` として `artifacts/<scenario>/` に保存する。
+- 不一致時は actual を `screenshot.png`、差分画像を `diff.png` として `artifacts/runs/<run-id>/<scenario>/` に保存する。
 - 画像サイズが異なる場合は不一致。`match` は `diffPixelRatio <= maxDiffPixelRatio` で決まる。
+- サンプルの `settleFrames` は 2。タイトルは `titleFadeComplete: true`、ワールドはチャンク／セクション readiness、一人称の構え、通知クリアを条件待ちしてから撮影する。`settleFrames` は残りのフレーム差を吸収するためだけに使う。
 
 ### サンプルシナリオの内容
 
-`scenario/examples/title-smoke.json` は次の流れを実行する:
+`scenario/examples/title-smoke.json` は `fixtures/new-normal.json` を使う:
 
-1. `TitleScreen` を待ち、ローディングオーバーレイが消える state を待つ
-2. タイトル画面を撮影（`settleFrames: 120`, `freezePanorama: true`）
-3. `menu.singleplayer` を `labelKey` でクリック
-4. `CreateWorldScreen` を待ち、World タブを開き、seed を入力して新規ワールドを作成
-5. `inWorld` / `integratedServer` / `screen: null` / `overlay: null` を待つ
-6. `time set 6000`、`weather clear`、固定位置の石プラットフォーム、`tp @a 7.5 100 -5.5 0 90`、`tick freeze` を実行
-7. seed、クライアントのプレイヤー位置・回転・チャンク／描画 readiness、サーバーのプレイヤー位置を確認
-8. ワールド内 HUD を撮影（`settleFrames: 120`, `freezePanorama: false`）
+1. 新規ワールドを seed `1234567890`、normal、構造物あり、ボーナスチェストなし、Survival、Normal、チートありで作成する
+2. セットアップコマンドで固定位置に石プラットフォームを作り、実行時オプションで gamerule・時刻・天候・tick 固定・スポーン地点・プレイヤー位置/回転/体力/空腹/インベントリを設定する
+3. シナリオは seed・難易度・ゲームモード・gamerule・スポーン地点・プレイヤー state を確認し、一人称の構えと通知クリアを待つ
+4. ワールド内 HUD を撮影する（`settleFrames: 2`）
+
+`scenario/examples/title-screen.json` はフィクスチャを使わず、`TitleScreen` と `titleFadeComplete: true` を待ってタイトル画面を撮影する（`settleFrames: 2`, `freezePanorama: true`）。
+
+`scenario/examples/fixture-template-void.json` は `fixtures/template-void.json` で `fixtures/templates/void/` をコピーし、quick play で入って実行時オプションを適用して撮影する。
+
+`scenario/examples/regenerate-void-template.json` は `fixtures/new-void.json` で Void ワールドを作成し、セットアップコマンドで足場を作る。`--template-output void` を付けて実行すると、`fixtures/templates/void/` を再生成できる。
 
 ワールド撮影は、seed 固定だけでは消えないチャンク端の描画タイミング差を避けるため、**固定プラットフォームを真下に見下ろす構図**にしている。あわせて profile で描画距離・チャンクフェード・FPS を固定する（下記）。
 
+## ワールドフィクスチャ
+
+フィクスチャは「ワールドの生成条件」と「実行時の初期状態」を JSON で定義する。置き場所は `scenario/fixtures/`、シナリオからは `fixture` で参照する。パース・バリデーションは `scenario` モジュール、準備・UI 自動操作・適用は `runner-cli`、実行時オプションの適用は `agent-server` の `POST /fixture/apply` が行う。
+
+### source
+
+| source | 内容 |
+| --- | --- |
+| `new` | CreateWorldScreen を自動操作して新規生成する。`generation` が必須 |
+| `template` | `scenario/fixtures/templates/<template>/` を `profile/runs/<run-id>/client/saves/<worldName>` にコピーし、quick play で入る |
+| `existing` | `existingWorld` をコピーして quick play で入り、実行後に変更をコピーバックする。`acknowledgeDestructive: true` が必須 |
+
+- `worldName` はセーブフォルダ名。`[A-Za-z0-9._-]+` のみ。
+- `template` はテンプレート名。`[A-Za-z0-9._-]+` のみ。
+- `existingWorld` はリポジトリルート基準の相対パスまたは絶対パス。`level.dat` を含むワールドディレクトリであること。
+- `existing` は破壊的変更が元のワールドに残る。コピーイン／コピーバック方式のため、正常終了後に変更が書き戻される。クラッシュや強制終了では書き戻されない。同じ既存ワールドを並列実行しない。
+- `template` は読み取り専用。テンプレート本体は変更しない。
+- `source=new` は quick play を使わず、タイトル画面から `CreateWorldScreen` の Game / World タブを自動操作する。表示言語は profile の `en_us` 固定。
+- `--template-output <name>` は `source=new` のときだけ指定できる。成功時に生成したワールドを `scenario/fixtures/templates/<name>/` に保存する。
+
+### generation（source=new のみ）
+
+| フィールド | 必須 | 内容 |
+| --- | --- | --- |
+| `seed` | はい | 整数（long） |
+| `worldType` | はい | `normal` / `flat` / `void` / `large_biomes` / `amplified` |
+| `structures` | はい | 構造物生成の ON/OFF |
+| `bonusChest` | はい | ボーナスチェストの ON/OFF |
+| `gameMode` | はい | `survival` / `creative` / `hardcore` / `adventure` / `spectator` |
+| `difficulty` | はい | `peaceful` / `easy` / `normal` / `hard` |
+| `allowCheats` | はい | チート（コマンド）許可 |
+
+- `void` は Superflat のプリセットとして作る。World タブで Superflat を選び、Customize → Presets の共有文字列に `1*minecraft:air;minecraft:the_void` を入れる。
+- `hardcore` は UI の Hardcore を選ぶ。難易度はゲーム側で Hard になる。
+- `adventure` / `spectator` は UI では Survival を作成し、入場後に default game mode と player game mode を設定する。
+- `template` / `existing` はワールド側の生成設定を引き継ぐ。`generation` は書かない。
+
+### runtime（任意）
+
+| フィールド | 内容 |
+| --- | --- |
+| `gamerules` | オブジェクト。キーは 26.4.1 の gamerule ID（例: `advance_time`, `advance_weather`, `spawn_mobs`, `keep_inventory`, `mob_griefing`）。値は文字列・数値・真偽値 |
+| `commands` | 文字列配列。サーバーコンソールのコマンド。`spawnPoint` の後、プレイヤー teleport の前に実行する。足場作りなどに使う |
+| `time` | 0〜24000 |
+| `weather` | `clear` / `rain` / `thunder` |
+| `tickFreeze` | true で tick を固定 |
+| `spawnPoint` | `{ "x": int, "y": int, "z": int, "yaw": number?, "pitch": number? }` |
+| `difficulty` / `allowCommands` / `defaultGameMode` | 任意の上書き。主に `template` / `existing` 向け |
+| `player` | 下記 |
+
+`player` のフィールド:
+
+| フィールド | 内容 |
+| --- | --- |
+| `position` | `{ "x": number, "y": number, "z": number }` |
+| `rotation` | `{ "yaw": number, "pitch": number }` |
+| `gameMode` | `survival` / `creative` / `adventure` / `spectator` |
+| `health` | 0 より大きく 1024 以下。最大体力を超える値は最大体力に丸める |
+| `food` | 0〜20 |
+| `saturation` | 0 以上 |
+| `inventory` | オブジェクト。スロット名 → `namespace:path [count]` |
+| `selectedSlot` | 0〜8 |
+| `clearInventory` | 省略時は `inventory` があれば true。true でインベントリを全消去してから設定する |
+
+インベントリのスロット名: `hotbar.0`〜`hotbar.8`、`inventory.0`〜`inventory.26`、`armor.head` / `armor.chest` / `armor.legs` / `armor.feet`、`offhand`。アイテム文字列は `minecraft:stone 64` のように個数を空白区切りで書く。個数省略時は 1。
+
+`server /state` の `inventory` は同じ形式で返すが、個数 1 は省略する。`fixture.json` には実際に送った `applyRequest` と適用後の `clientState` / `serverState` を保存する。
+
+### 定義例
+
+```json
+{
+  "name": "new-normal",
+  "source": "new",
+  "worldName": "mce2e-new-normal",
+  "generation": {
+    "seed": 1234567890,
+    "worldType": "normal",
+    "structures": true,
+    "bonusChest": false,
+    "gameMode": "survival",
+    "difficulty": "normal",
+    "allowCheats": true
+  },
+  "runtime": {
+    "gamerules": {
+      "advance_time": false,
+      "advance_weather": false,
+      "spawn_mobs": false,
+      "keep_inventory": true
+    },
+    "commands": ["fill 3 99 -10 11 99 -1 minecraft:stone"],
+    "time": 6000,
+    "weather": "clear",
+    "tickFreeze": true,
+    "spawnPoint": { "x": 7, "y": 69, "z": -6 },
+    "player": {
+      "position": { "x": 7.5, "y": 100.0, "z": -5.5 },
+      "rotation": { "yaw": 0.0, "pitch": 90.0 },
+      "gameMode": "survival",
+      "health": 20.0,
+      "food": 20,
+      "inventory": {
+        "hotbar.0": "minecraft:stone 64",
+        "hotbar.1": "minecraft:diamond_pickaxe"
+      },
+      "selectedSlot": 0
+    }
+  }
+}
+```
+
+### Void テンプレートの作成・更新
+
+`scenario/fixtures/templates/void/` はコミット済みの Void ワールド。5×5 の石プラットフォームを y=99 に置き、スポーン地点を (2,100,2) にしている。メタ情報は `scenario/fixtures/templates/void.json`。
+
+再生成する手順:
+
+```powershell
+# 1. new-void フィクスチャで Void ワールドを作り、commands で足場を作る
+# 2. 成功時に生成ワールドをテンプレートへ保存する
+java -jar runner-cli\build\libs\runner-cli-0.2.0-all.jar run `
+  --scenario scenario\examples\regenerate-void-template.json `
+  --template-output void
+
+# 3. テンプレートを使うサンプルで確認する
+java -jar runner-cli\build\libs\runner-cli-0.2.0-all.jar run `
+  --scenario scenario\examples\fixture-template-void.json
+```
+
+保存時に `players`、`logs`、`crash-reports`、`session.lock` などはテンプレートから除外する。ワールド本体（`level.dat`、`dimensions/`、`data/`）と `commands` で作った足場が残る。
+
+### データパック／リソースパック（設計のみ）
+
+Stage 5 では未実装。将来は `runtime.dataPacks` / `runtime.resourcePacks` にリポジトリ内のパスを書き、profile の `client/datapacks` / `client/resourcepacks` へコピーして有効化する設計にする。テンプレート側に `datapacks/` を含める方法も考えられるが、生成・コピー・有効化の責務を分けるため、フィクスチャ定義から明示的に指定する方を優先する。
+
 ## 再現性プロファイル
 
-ランナーは実行のたびに `<repo>/profile/` を削除して再生成し、`profile/profile.json` と `profile/options.txt` を書く。`profile/client/` をゲームディレクトリとして `runClient` に渡すため、クライアントの `options.txt` も毎回リセットされる。
+ランナーは実行のたびに `<repo>/profile/runs/<run-id>/` を削除して再生成し、`profile.json` と `options.txt` を書く。`client/` をゲームディレクトリとして `runClient` に渡すため、クライアントの `options.txt` も毎回リセットされる。既定の run id は時刻とランダムサフィックスから自動生成する。
 
 生成される主な値:
 
@@ -300,9 +467,9 @@ runner-cli run --scenario <file> [options]
 | renderDistance | 2 | ワールド撮影のチャンク端の揺れを抑える |
 | simulationDistance | 5 | サーバー側の最小値に合わせる |
 | chunkSectionFadeInTime | 0.0 | チャンクのフェードインを無効化 |
-| maxFps | 30 | `settleFrames` 120 が約 4 秒になり、タイトル画面の 2 秒フェードを確実に完了させる |
+| maxFps | 30 | フレームタイミングを固定し、snapshot 比較を安定させる。タイトルは `titleFadeComplete`、ワールドはチャンク readiness を条件待ちするため、`settleFrames` に依存しない |
 
-`profile/options.txt` には `version:5141`（Minecraft 26.4.1 の options version）も書く。`profile/` は `.gitignore` 対象。
+`options.txt` には `version:5141`（Minecraft 26.4.1 の options version）も書く。`profile/` は `.gitignore` 対象（実行ごとの profile は `profile/runs/<run-id>/`）。
 
 ウィンドウサイズは `runClient` のプログラム引数で固定し、ランナーは `-Pmce2eWindowWidth` / `-Pmce2eWindowHeight` を渡す。`options.txt` の `overrideWidth` / `overrideHeight` は dev 起動では効かなかったため、引数を使う。
 
@@ -374,7 +541,7 @@ runner-cli run --scenario <file> [options]
 | メソッド | パス | 内容 |
 | --- | --- | --- |
 | GET | `/health` | プロトコルバージョン、side、Mod 情報 |
-| GET | `/state` | ワールドに入っているか、画面、プレイヤー、ディメンション、統合サーバー、オーバーレイ、プレイヤー位置・回転、チャンク／描画 readiness |
+| GET | `/state` | ワールドに入っているか、画面、プレイヤー、ディメンション、統合サーバー、オーバーレイ、プレイヤー位置・回転、チャンク／描画 readiness、タイトルフェード完了、一人称の構え完了、通知クリア |
 | GET | `/screen` | 現在の画面の UI ツリー。画面がなければ `409 NO_SCREEN` |
 | POST | `/click` | 要素を指定してクリック |
 | POST | `/text` | テキスト入力欄の値を設定 |
@@ -445,30 +612,41 @@ runner-cli run --scenario <file> [options]
     "expectedChunks": 25,
     "chunksLoaded": true,
     "sectionQueueEmpty": true,
-    "playerSectionCompiled": true
+    "playerSectionCompiled": true,
+    "titleFadeComplete": true,
+    "firstPersonSettled": true,
+    "notificationsClear": true
   }
 }
 ```
 
-`screen` / `overlay` / `player` / `dimension` などは無い場合に省略される（`overlay` はローディング画面などがあるとクラス名）。`chunksLoaded` は読み込み済みチャンク数が `(2 * renderDistance + 1)^2` 以上かどうか。`sectionQueueEmpty` / `playerSectionCompiled` は描画待ちの補助条件。
+`screen` / `overlay` / `player` / `dimension` などは無い場合に省略される（`overlay` はローディング画面などがあるとクラス名）。`chunksLoaded` は読み込み済みチャンク数が `(2 * renderDistance + 1)^2` 以上かどうか。`sectionQueueEmpty` / `playerSectionCompiled` は描画待ちの補助条件。`titleFadeComplete` は `TitleScreen` のフェードが完了したかどうか（タイトル画面以外では true）。`firstPersonSettled` は一人称の持ち物／腕の構えアニメーションと攻撃クールダウンが落ち着いたかどうか。`notificationsClear` はレシピなどのトースト通知が表示待ち・キューを含めて空かどうか。
 
 ### Server（`agent-server`）
 
 | メソッド | パス | 内容 |
 | --- | --- | --- |
 | GET | `/health` | プロトコルバージョン、side、Mod 情報 |
-| GET | `/state` | tick、ディメンション、プレイヤー一覧、時刻、天候、seed |
+| GET | `/state` | tick、ディメンション、プレイヤー一覧、時刻、天候、seed、難易度、ゲームモード、gamerule、スポーン地点 |
 | POST | `/command` | サーバーコンソールとしてコマンドを実行し、出力を返す |
+| POST | `/fixture/apply` | フィクスチャの実行時オプションを適用する |
+| POST | `/save` | `saveEverything` でワールドを保存する（統合サーバーには `save-all` が登録されないため） |
 
 #### `/state` のフィールド
 
 - `tick`: `MinecraftServer.getTickCount()`
 - `dimension`: overworld のディメンション ID
 - `dimensions`: サーバーが持つ全ディメンション ID
-- `players`: `name`, `uuid`, `dimension`, `x`, `y`, `z` の配列
+- `players`: `name`, `uuid`, `dimension`, `x`, `y`, `z`, `yaw`, `pitch`, `gameMode`, `health`, `food`, `saturation`, `selectedSlot`, `inventory` の配列
 - `time`: `gameTime`（overworld のゲーム時間）, `dayTime`（overworld の時計時間）
 - `weather`: `raining`, `thundering`, `rainLevel`, `thunderLevel`
 - `seed`: overworld のワールド seed
+- `generateStructures`, `bonusChest`: ワールド生成設定
+- `difficulty`, `allowCommands`, `hardcore`, `defaultGameMode`, `tickFrozen`
+- `gameRules`: gamerule ID → 現在値（文字列）
+- `spawnPoint`: `x`, `y`, `z`, `yaw`, `pitch`
+
+`inventory` の値は `namespace:path` または `namespace:path count`。個数 1 は省略する。
 
 #### `/command`
 
@@ -490,6 +668,28 @@ runner-cli run --scenario <file> [options]
 ```
 
 存在しないコマンドなどは HTTP 200 のまま `success: false` とエラー出力を返す。空文字は `400 INVALID_REQUEST`。
+
+#### `/fixture/apply`
+
+フィクスチャの `runtime` と同じ形の JSON を受け取る。`gamerules`、`commands`、`time`、`weather`、`spawnPoint`、`difficulty`、`allowCommands`、`defaultGameMode`、`player`、`tickFreeze` を適用する。`commands` は `spawnPoint` の後、プレイヤー teleport の前に実行する。`tickFreeze` は最後に適用する。
+
+```json
+{
+  "gamerules": { "advance_time": false },
+  "commands": ["fill 3 99 -10 11 99 -1 minecraft:stone"],
+  "time": 6000,
+  "weather": "clear",
+  "tickFreeze": true,
+  "spawnPoint": { "x": 7, "y": 69, "z": -6 },
+  "player": { "position": { "x": 7.5, "y": 100.0, "z": -5.5 }, "rotation": { "yaw": 0.0, "pitch": 90.0 } }
+}
+```
+
+`gamerule` / `time` / `weather` のコマンドが「すでにその値」と返した場合は成功として扱う。プレイヤーがオンラインでない場合は `409 NO_PLAYER`。
+
+#### `/save`
+
+統合サーバーでは `/save-all` が dedicated 専用のため登録されていない。ランナーはテンプレート保存・既存ワールド書き戻しの前にこのエンドポイントを呼ぶ。
 
 ## スクリーンショット撮影
 
@@ -571,7 +771,7 @@ runner-cli run --scenario <file> [options]
 
 - `agent-client` / `agent-server` / `protocol` は名称維持。
 - 新規モジュールは `scenario` と `runner-cli`。
-- シナリオの snapshot 保存先は `*-snapshots/`、更新フラグは `--update-snapshots`、失敗時成果物は `artifacts/`、再現性プロファイルは `profile/`。
+- シナリオの snapshot 保存先は `*-snapshots/`（Stage 5 からコミット対象）、更新フラグは `--update-snapshots`、失敗時成果物は `artifacts/runs/<run-id>/`、再現性プロファイルは `profile/runs/<run-id>/`。
 - `docs/stage3/diff-*.json` のフィールドも snapshot 命名に更新した。
 
 ## curl / PowerShell の例（手動 runClient 用）
@@ -612,7 +812,7 @@ curl -X POST -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/jso
 - `/command` はサーバーコンソール（owner 権限）で任意のコマンドを実行できる。トークンを取得できるローカルプロセスはサーバーを完全に操作できると考える。
 - 認証は `Authorization: Bearer` のみ。CORS ヘッダーは返さない。ブラウザからの利用は想定しない。
 - リクエストボディは 1 MiB 上限。スクリーンショットのレスポンスは PNG で 16 MiB 上限。
-- スクリーンショットの PNG、snapshot、差分画像、`artifacts/`、`profile/` はリポジトリ外または Git 管理外に置き、コミットしない。
+- 失敗時のスクリーンショット PNG、差分画像、`artifacts/`、`profile/` は Git 管理外に置き、コミットしない。サンプルの snapshot は `scenario/examples/*-snapshots/` にコミットし、`docs/` には画像を置かない。
 
 ## Stage 2 レビュー改善
 
@@ -621,9 +821,21 @@ curl -X POST -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/jso
 - **type 名**: ネストクラスなら `Button$Plain`、匿名クラスなら `...$Anonymous` を付ける。
 - **protocol 単体テスト**: 認証・エラー形式・バイナリレスポンス・発見用ファイル・トークン生成・環境変数設定・メインスレッド実行・snapshot diff を Minecraft なしで検証する。
 
-## 検証結果（2026-12-25）
+## 検証結果（2026-12-26）
 
-### Stage 4 の検証
+### Stage 5 の検証
+
+- `./gradlew build` と `./gradlew test` 成功。単体テスト 60 件成功（protocol 25、scenario 16、runner-cli 19）。
+- 新規生成フィクスチャ `new-normal`（`title-smoke.json`）: exit 0。`seed=1234567890`, `generateStructures=true`, `bonusChest=false`, `difficulty=normal`, `defaultGameMode=survival`, `allowCommands=true`, `hardcore=false`, `tickFrozen=true`、gamerule、スポーン地点、プレイヤーの位置・回転・体力・空腹・インベントリを state で確認。snapshot は `match=true`, `diffPixels=0`, `maxChannelDelta=1`（99,614 bytes）。
+- Void テンプレート（`fixture-template-void.json`）: exit 0。`seed=0`, `generateStructures=false`, `bonusChest=false`, `difficulty=normal`, `defaultGameMode=survival`, `allowCommands=true`, `tickFrozen=true` を確認。snapshot は `match=true`, `diffPixels=0`, `maxChannelDelta=3`（103,747 bytes）。
+- タイトル画面（`title-screen.json`）: exit 0。snapshot は `match=true`, `diffPixels=0`, `maxChannelDelta=0`（1,033,835 bytes）。
+- テンプレート再生成（`regenerate-void-template.json --template-output void`）: exit 0。`scenario/fixtures/templates/void/` を更新し、`seed=0`, `generateStructures=false`, `bonusChest=false` を確認。
+- 5 回反復: `title-smoke` 5/5（平均 37,977 ms）、`fixture-template-void` 5/5（平均 29,197 ms）、`title-screen` 5/5（平均 22,586 ms）。全 15 回で snapshot が一致した。
+- 並列 2 本: `title-smoke` と `fixture-template-void` を同時実行し、両方 exit 0。wall time 42,863 ms、実行時間は重複し、client/server ポートと profile／artifacts は別だった（seed も 1234567890 と 0 で分離）。
+- フレーク対策: 一人称の構え・攻撃クールダウン・レシピトーストの完了を `firstPersonSettled` / `notificationsClear` で待つ。メニュー画面の撮影前にカーソルを非 UI 位置へ移動する。並列実行では `--no-configuration-cache`、`pauseOnLostFocus` の実行時 false、マウスグラブ解放を使う。
+- 実レポート／サンプルは `docs/stage5/` に保存している（画像・トークンなし）。詳細は `docs/stage5/README.md`。
+
+### Stage 4 の検証（履歴）
 
 - `./gradlew build :runner-cli:runnerJar` 成功。単体テスト 49 件成功（protocol 25、scenario 8、runner-cli 16）。
 - サンプルシナリオ `scenario/examples/title-smoke.json` がランナー経由で完走（exit 0）。16 ステップ。
@@ -633,7 +845,7 @@ curl -X POST -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/jso
 - 意図的失敗（存在しない `labelKey` をクリック）: exit 1、`Timed out after 1500 ms waiting for element labelKey=mce2e.no.such.element`、`artifacts/failure-missing-element/` に screenshot / state / screen / diagnostics / ログ / JUnit XML。
 - 意図的失敗（snapshot 不一致）: exit 1、`diffPixels=910421/921600`, `diffPixelRatio=0.9878700086805555`, `maxChannelDelta=237`、`artifacts/failure-snapshot-mismatch/` に screenshot / diff.png / state / screen / diagnostics / ログ / JUnit XML。
 - 失敗時の JUnit XML は `tests=1 failures=1`。
-- 検証画像・snapshot はリポジトリにコミットしていない。
+- Stage 4 時点では検証画像・snapshot はリポジトリにコミットしていない（Stage 5 でサンプル snapshot をコミット対象に変更した）。
 
 Stage 4 の実レポート／サンプルは `docs/stage4/` に保存している:
 
@@ -677,23 +889,29 @@ Stage 2 の実レスポンスは `docs/stage2/` に保存している（トー�
 ## 未解決点・制約・次の段階への申し送り
 
 - ランナーはクライアントを Gradle の `runClient` で起動し、統合サーバーを使う。**専用サーバーの自動起動は未実装**。
-- profile ディレクトリを共有するため、同じ profile を使うランナーの並列実行はできない。1 シナリオずつ実行する。
+- 既定では実行ごとに profile・artifacts・ポートを分離するため並列実行できる。`--profile-dir` / `--artifacts-dir` を明示する場合は衝突しないパスを指定する。`--update-snapshots` の並列実行は不可。
+- `source=new` の UI 自動操作は Minecraft 26.4.1 の CreateWorldScreen / CreateFlatWorldScreen / PresetFlatWorldScreen のウィジェット構成と profile の `en_us` に依存する。Minecraft の UI 変更でパスやラベルが変わった場合は追従が必要。
+- `titleFadeComplete` / `firstPersonSettled` / `notificationsClear` は Minecraft 26.4.1 クライアント内部のフィールド（TitleScreen.fading、FirstPersonHandsAndItems の高さ、ToastManager のキュー）を reflection で読む。バージョン変更時は追従が必要。
+- `source=existing` はコピーイン／コピーバック方式。正常終了時に変更を元のワールドへ書き戻すが、クラッシュや強制終了では失われる。同じ既存ワールドを並列実行しない。
+- データパック／リソースパックの適用は未実装（設計のみ README に記載）。
+- `--template-output` は `source=new` のフィクスチャ専用。テンプレートは `scenario/fixtures/templates/<name>/` に保存される。
 - ランナーは Java 25 を要求する。Windows 11 で検証済み。Linux / macOS は未検証。
 - 起動方法は開発用 `runClient` 前提。本番ランチャーへの jar 配置での起動は未検証。
 - サンプルのワールド撮影は、チャンク端の描画タイミング差を避けるため、低ビューディスタンス・低 FPS・固定プラットフォームを見下ろす構図にしている。一般的なワールドの見た目を評価する用途ではない。
 - snapshot 比較は画像全体のピクセル比較のみで、比較領域のマスクやテキスト／画像の意味比較はない。
-- `settleFrames` は 0〜120。profile の `maxFps:30` で 120 フレームが約 4 秒になる前提。
+- `settleFrames` は 0〜120。サンプルは条件待ちの後に 2 フレームだけ待つ。
 - `/key` は現在の `Screen` に対する `keyPressed` のみ。キーリリース、マウス移動・スクロール、画面のない HUD 状態でのゲーム入力は未実装。
 - UI ツリーは `Screen.children()` のインタラクティブ要素が対象で、装飾用の描画要素は含まない。`labelKey` は翻訳コンテンツを持つ要素にのみ付き、リテラル文字列には付かない。`labelKey` は一意とは限らないため、必要なら `path` を使う。
 - スクリーンショットはウィンドウ全体のフレームバッファ（ワールド＋HUD＋Screen）を対象とし、クロップや GUI 非表示のオプションはない。
 - `freezePanorama:true` はタイトル画面のパノラマ回転を止めたままにする。実行間の固定には profile の `panoramaScrollSpeed:0.0` も使う。
+- 画面（Screen）を開いた状態で撮影するときは、ホバー状態を固定するためカーソルをウィンドウ左上の非 UI 位置へ移動してから撮影する。
 - ウィンドウサイズは開発用 `runClient` のプログラム引数で固定している。`options.txt` の `overrideWidth` / `overrideHeight` は dev 起動では効かなかった。
 - サーバーの `dimension` / `time` / `weather` / `seed` は overworld 基準。プレイヤーごとのディメンションは `players` に含む。
 - 発見用ファイルのパーミッション制限はベストエフォート。Windows の ACL を厳密に保証するものではない。
 - 環境変数によるポート／トークン上書きは、ランナー経由の実プロセス（クライアント＋統合サーバー）で確認した。専用 `runServer` をランナーが起動する経路は未実装。
 - 検証環境は Windows 11 + NVIDIA GeForce RTX 3060（Vulkan）のみ。Linux / macOS や他 GPU バックエンドは未検証。
 - NeoForge 26.4.1.5-beta は beta 版。Gradle は公式 MDK 固定の 9.2.1 のまま（公式の現行版は 9.9.4）。
-- JUnit XML はランナーが `artifacts/<scenario>/junit.xml` に出す外部レポートで、Gradle の `test` タスクには統合していない。
+- JUnit XML はランナーが `artifacts/runs/<run-id>/<scenario>/junit.xml` に出す外部レポートで、Gradle の `test` タスクには統合していない。
 
 ## ライセンス
 

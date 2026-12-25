@@ -11,6 +11,8 @@ import dev.mce2e.protocol.BridgeHttpServer;
 import dev.mce2e.protocol.MainThreadExecutor;
 import dev.mce2e.protocol.Protocol;
 import com.mojang.blaze3d.platform.InputConstants;
+import java.lang.reflect.Field;
+import java.util.Collection;
 import java.util.Locale;
 import net.minecraft.client.InputType;
 import net.minecraft.client.Minecraft;
@@ -19,8 +21,11 @@ import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.events.ContainerEventHandler;
 import net.minecraft.client.gui.components.events.GuiEventListener;
+import net.minecraft.client.gui.components.toasts.ToastManager;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.client.player.FirstPersonHandsAndItems;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.input.MouseButtonInfo;
@@ -81,9 +86,65 @@ final class ClientBridge {
                     expectedChunks,
                     chunksLoaded,
                     sectionQueueEmpty,
-                    playerSectionCompiled
+                    playerSectionCompiled,
+                    titleFadeComplete(screen),
+                    firstPersonSettled(minecraft),
+                    notificationsClear(minecraft)
             );
         });
+    }
+
+    private static boolean firstPersonSettled(Minecraft minecraft) {
+        if (minecraft.player == null) {
+            return true;
+        }
+        try {
+            FirstPersonHandsAndItems hands = minecraft.player.firstPersonHandsAndItems();
+            Field mainHandHeight = FirstPersonHandsAndItems.class.getDeclaredField("mainHandHeight");
+            Field oldMainHandHeight = FirstPersonHandsAndItems.class.getDeclaredField("oMainHandHeight");
+            Field offHandHeight = FirstPersonHandsAndItems.class.getDeclaredField("offHandHeight");
+            Field oldOffHandHeight = FirstPersonHandsAndItems.class.getDeclaredField("oOffHandHeight");
+            mainHandHeight.setAccessible(true);
+            oldMainHandHeight.setAccessible(true);
+            offHandHeight.setAccessible(true);
+            oldOffHandHeight.setAccessible(true);
+            boolean heightsSettled = mainHandHeight.getFloat(hands) >= 0.999F
+                    && oldMainHandHeight.getFloat(hands) >= 0.999F
+                    && offHandHeight.getFloat(hands) >= 0.999F
+                    && oldOffHandHeight.getFloat(hands) >= 0.999F;
+            boolean notSwinging = minecraft.player.getCurrentSwing() == null;
+            boolean attackReady = minecraft.player.getAttackStrengthScale(1.0F) >= 0.999F;
+            return heightsSettled && notSwinging && attackReady;
+        } catch (ReflectiveOperationException e) {
+            return false;
+        }
+    }
+
+    private static boolean notificationsClear(Minecraft minecraft) {
+        try {
+            ToastManager manager = minecraft.gui.toastManager();
+            Field visibleToasts = ToastManager.class.getDeclaredField("visibleToasts");
+            Field queued = ToastManager.class.getDeclaredField("queued");
+            visibleToasts.setAccessible(true);
+            queued.setAccessible(true);
+            return ((Collection<?>) visibleToasts.get(manager)).isEmpty()
+                    && ((Collection<?>) queued.get(manager)).isEmpty();
+        } catch (ReflectiveOperationException e) {
+            return false;
+        }
+    }
+
+    private static boolean titleFadeComplete(Screen screen) {
+        if (!(screen instanceof TitleScreen)) {
+            return true;
+        }
+        try {
+            Field fading = TitleScreen.class.getDeclaredField("fading");
+            fading.setAccessible(true);
+            return !fading.getBoolean(screen);
+        } catch (ReflectiveOperationException e) {
+            return false;
+        }
     }
 
     private static Api.ScreenSnapshot screen(MainThreadExecutor mainThread) {
