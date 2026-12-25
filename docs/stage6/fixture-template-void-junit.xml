@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="fixture-template-void" tests="1" failures="0" errors="0" skipped="0" time="29.451">
+  <testcase classname="mc-e2e.runner" name="fixture-template-void" time="29.451">
+    <system-out>0. waitForState [PASS] 25 ms
+   state matched
+1. expectScreenshot [PASS] 281 ms
+   snapshot matched: fixture-template-void-snapshots\world.png
+</system-out>
+  </testcase>
+</testsuite>

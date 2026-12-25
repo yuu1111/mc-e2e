@@ -1,1 +1,10 @@
-{"ok":true,"data":{"success":true,"result":2026,"output":["The game time is 2026 tick(s)"]}}
+{
+  "ok": true,
+  "data": {
+    "success": true,
+    "result": 2026,
+    "output": [
+      "The game time is 2026 tick(s)"
+    ]
+  }
+}

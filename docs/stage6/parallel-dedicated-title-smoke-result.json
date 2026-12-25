@@ -1,0 +1,50 @@
+{
+  "scenario": "dedicated-title-smoke",
+  "success": true,
+  "exitCode": 0,
+  "durationMs": 62792,
+  "updateSnapshots": false,
+  "steps": [
+    {
+      "index": 0,
+      "action": "waitForState",
+      "success": true,
+      "durationMs": 19,
+      "message": "state matched",
+      "details": {}
+    },
+    {
+      "index": 1,
+      "action": "expectScreenshot",
+      "success": true,
+      "durationMs": 295,
+      "message": "snapshot matched: dedicated-title-smoke-snapshots\\world.png",
+      "details": {
+        "snapshot": "dedicated-title-smoke-snapshots\\world.png",
+        "width": 1280,
+        "height": 720,
+        "bytes": 82664,
+        "sha256": "6578a0a313f2b607c8cfda6bf767c482e693a515c2a263875ae8461ada354e42",
+        "screen": "none",
+        "windowWidth": 1280,
+        "windowHeight": 720,
+        "guiScale": 2,
+        "language": "en_us",
+        "result": {
+          "match": true,
+          "sameDimensions": true,
+          "snapshotWidth": 1280,
+          "snapshotHeight": 720,
+          "actualWidth": 1280,
+          "actualHeight": 720,
+          "totalPixels": 921600,
+          "diffPixels": 0,
+          "diffPixelRatio": 0.0,
+          "maxChannelDelta": 0,
+          "channelThreshold": 8,
+          "maxDiffPixelRatio": 0.001
+        }
+      }
+    }
+  ]
+}

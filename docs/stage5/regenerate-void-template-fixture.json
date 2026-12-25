@@ -33,19 +33,19 @@
         "x": 2,
         "y": 100,
         "z": 2,
-        "yaw": 0.0,
-        "pitch": 0.0
+        "yaw": 0,
+        "pitch": 0
       },
       "player": {
         "x": 2.5,
-        "y": 100.0,
+        "y": 100,
         "z": 2.5,
-        "yaw": 0.0,
-        "pitch": 90.0,
+        "yaw": 0,
+        "pitch": 90,
         "gameMode": "CREATIVE",
-        "health": 20.0,
+        "health": 20,
         "food": 20,
-        "saturation": 5.0,
+        "saturation": 5,
         "inventory": {},
         "selectedSlot": 0,
         "clearInventory": true
@@ -72,24 +72,24 @@
       "x": 2,
       "y": 100,
       "z": 2,
-      "yaw": 0.0,
-      "pitch": 0.0
+      "yaw": 0,
+      "pitch": 0
     },
     "tickFreeze": true,
     "player": {
       "position": {
         "x": 2.5,
-        "y": 100.0,
+        "y": 100,
         "z": 2.5
       },
       "rotation": {
-        "yaw": 0.0,
-        "pitch": 90.0
+        "yaw": 0,
+        "pitch": 90
       },
       "gameMode": "creative",
-      "health": 20.0,
+      "health": 20,
       "food": 20,
-      "saturation": 5.0,
+      "saturation": 5,
       "inventory": {},
       "selectedSlot": 0,
       "clearInventory": true
@@ -109,14 +109,14 @@
         "uuid": "380df991-f603-344c-a090-369bad2a924a",
         "dimension": "minecraft:overworld",
         "x": 2.5,
-        "y": 100.0,
+        "y": 100,
         "z": 2.5,
-        "yaw": 0.0,
-        "pitch": 90.0,
+        "yaw": 0,
+        "pitch": 90,
         "gameMode": "creative",
-        "health": 20.0,
+        "health": 20,
         "food": 20,
-        "saturation": 5.0,
+        "saturation": 5,
         "selectedSlot": 0,
         "inventory": {}
       }
@@ -128,8 +128,8 @@
     "weather": {
       "raining": false,
       "thundering": false,
-      "rainLevel": 0.0,
-      "thunderLevel": 0.0
+      "rainLevel": 0,
+      "thunderLevel": 0
     },
     "seed": 0,
     "generateStructures": false,
@@ -203,8 +203,8 @@
       "x": 2,
       "y": 100,
       "z": 2,
-      "yaw": 0.0,
-      "pitch": 0.0
+      "yaw": 0,
+      "pitch": 0
     }
   },
   "clientState": {
@@ -213,10 +213,10 @@
     "dimension": "minecraft:overworld",
     "integratedServer": true,
     "playerX": 2.5,
-    "playerY": 100.0,
+    "playerY": 100,
     "playerZ": 2.5,
-    "yaw": 0.0,
-    "pitch": 90.0,
+    "yaw": 0,
+    "pitch": 90,
     "loadedChunks": 49,
     "maxChunks": 121,
     "renderDistance": 2,

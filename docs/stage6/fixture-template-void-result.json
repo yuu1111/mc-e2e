@@ -1,0 +1,50 @@
+{
+  "scenario": "fixture-template-void",
+  "success": true,
+  "exitCode": 0,
+  "durationMs": 29451,
+  "updateSnapshots": false,
+  "steps": [
+    {
+      "index": 0,
+      "action": "waitForState",
+      "success": true,
+      "durationMs": 25,
+      "message": "state matched",
+      "details": {}
+    },
+    {
+      "index": 1,
+      "action": "expectScreenshot",
+      "success": true,
+      "durationMs": 281,
+      "message": "snapshot matched: fixture-template-void-snapshots\\world.png",
+      "details": {
+        "snapshot": "fixture-template-void-snapshots\\world.png",
+        "width": 1280,
+        "height": 720,
+        "bytes": 105479,
+        "sha256": "eac07c7ef1bf7fa07fcd8449708037ed668842923e8a4cec09fedffc5b5549ec",
+        "screen": "none",
+        "windowWidth": 1280,
+        "windowHeight": 720,
+        "guiScale": 2,
+        "language": "en_us",
+        "result": {
+          "match": true,
+          "sameDimensions": true,
+          "snapshotWidth": 1280,
+          "snapshotHeight": 720,
+          "actualWidth": 1280,
+          "actualHeight": 720,
+          "totalPixels": 921600,
+          "diffPixels": 0,
+          "diffPixelRatio": 0.0,
+          "maxChannelDelta": 2,
+          "channelThreshold": 8,
+          "maxDiffPixelRatio": 0.001
+        }
+      }
+    }
+  ]
+}

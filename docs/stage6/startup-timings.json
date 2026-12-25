@@ -1,0 +1,44 @@
+{
+  "date": "2026-12-26",
+  "runs": {
+    "title-smoke": {
+      "serverMode": "integrated",
+      "profilePrepareMs": 10,
+      "fixturePrepareMs": 0,
+      "clientStartupMs": 15949,
+      "fixtureSetupMs": 16205,
+      "scenarioStepsMs": 319,
+      "shutdownMs": 1347,
+      "totalMs": 33840
+    },
+    "fixture-template-void": {
+      "serverMode": "integrated",
+      "profilePrepareMs": 9,
+      "fixturePrepareMs": 35,
+      "clientStartupMs": 17309,
+      "fixtureSetupMs": 10953,
+      "scenarioStepsMs": 309,
+      "shutdownMs": 826,
+      "totalMs": 29451
+    },
+    "title-screen": {
+      "serverMode": "integrated",
+      "profilePrepareMs": 9,
+      "clientStartupMs": 17368,
+      "scenarioStepsMs": 4332,
+      "shutdownMs": 657,
+      "totalMs": 22374
+    },
+    "dedicated-title-smoke": {
+      "serverMode": "dedicated",
+      "profilePrepareMs": 11,
+      "fixturePrepareMs": 0,
+      "serverStartupMs": 15858,
+      "clientStartupMs": 14902,
+      "fixtureSetupMs": 15399,
+      "scenarioStepsMs": 327,
+      "shutdownMs": 1894,
+      "totalMs": 48401
+    }
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "serverMode": "integrated",
+  "clientPort": 64742,
+  "serverPort": 64743,
+  "clientDiscoveryMatchedExpected": true,
+  "serverDiscoveryMatchedExpected": false,
+  "token": "\u003credacted\u003e"
+}

@@ -1,1 +1,32 @@
-{"ok":true,"data":{"tick":1077,"dimension":"minecraft:overworld","dimensions":["minecraft:overworld","minecraft:the_end","minecraft:the_nether"],"players":[{"name":"Dev","uuid":"380df991-f603-344c-a090-369bad2a924a","dimension":"minecraft:overworld","x":6.5,"y":70.0,"z":5.5}],"time":{"gameTime":1077,"dayTime":1077},"weather":{"raining":false,"thundering":false,"rainLevel":0.0,"thunderLevel":0.0}}}
+{
+  "ok": true,
+  "data": {
+    "tick": 1077,
+    "dimension": "minecraft:overworld",
+    "dimensions": [
+      "minecraft:overworld",
+      "minecraft:the_end",
+      "minecraft:the_nether"
+    ],
+    "players": [
+      {
+        "name": "Dev",
+        "uuid": "380df991-f603-344c-a090-369bad2a924a",
+        "dimension": "minecraft:overworld",
+        "x": 6.5,
+        "y": 70,
+        "z": 5.5
+      }
+    ],
+    "time": {
+      "gameTime": 1077,
+      "dayTime": 1077
+    },
+    "weather": {
+      "raining": false,
+      "thundering": false,
+      "rainLevel": 0,
+      "thunderLevel": 0
+    }
+  }
+}

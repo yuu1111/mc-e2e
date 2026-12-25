@@ -1,0 +1,80 @@
+plugins {
+    id 'java-library'
+    id 'net.neoforged.moddev'
+}
+
+evaluationDependsOn(':packages:agent-server')
+
+version = mod_version
+group = mod_group_id
+
+base {
+    archivesName = 'mce2e-client'
+}
+
+java.toolchain.languageVersion = JavaLanguageVersion.of(25)
+
+neoForge {
+    version = project.neo_version
+
+    runs {
+        client {
+            client()
+            gameDirectory = file(providers.gradleProperty('mce2eClientGameDir').getOrElse('run'))
+            programArgument '--width'
+            programArgument providers.gradleProperty('mce2eWindowWidth').getOrElse('1280')
+            programArgument '--height'
+            programArgument providers.gradleProperty('mce2eWindowHeight').getOrElse('720')
+            def quickPlayWorld = providers.gradleProperty('mce2eQuickPlayWorld').getOrElse('')
+            if (!quickPlayWorld.isEmpty()) {
+                programArgument '--quickPlaySingleplayer'
+                programArgument quickPlayWorld
+            }
+            def quickPlayMultiplayer = providers.gradleProperty('mce2eQuickPlayMultiplayer').getOrElse('')
+            if (!quickPlayMultiplayer.isEmpty()) {
+                programArgument '--quickPlayMultiplayer'
+                programArgument quickPlayMultiplayer
+            }
+        }
+    }
+
+    mods {
+        mce2e_client {
+            sourceSet(sourceSets.main)
+        }
+        mce2e_server {
+            sourceSet(project(':packages:agent-server').sourceSets.main)
+        }
+    }
+}
+
+dependencies {
+    implementation project(':packages:protocol')
+    jarJar project(':packages:protocol')
+}
+
+tasks.named('runClient') {
+    dependsOn project(':packages:agent-server').tasks.named('classes')
+}
+
+var generateModMetadata = tasks.register("generateModMetadata", ProcessResources) {
+    var replaceProperties = [
+            minecraft_version      : minecraft_version,
+            minecraft_version_range: minecraft_version_range,
+            neo_version            : neo_version,
+            mod_id                 : mod_id,
+            mod_name               : mod_name,
+            mod_license            : mod_license,
+            mod_version            : mod_version,
+    ]
+    inputs.properties replaceProperties
+    expand replaceProperties
+    from "src/main/templates"
+    into "build/generated/sources/modMetadata"
+}
+sourceSets.main.resources.srcDir generateModMetadata
+neoForge.ideSyncTask generateModMetadata
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}

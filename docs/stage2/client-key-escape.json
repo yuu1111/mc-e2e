@@ -1,1 +1,8 @@
-{"ok":true,"data":{"key":"escape","handled":true,"screenAfter":"TitleScreen"}}
+{
+  "ok": true,
+  "data": {
+    "key": "escape",
+    "handled": true,
+    "screenAfter": "TitleScreen"
+  }
+}

@@ -1,1 +1,9 @@
-{"ok":true,"data":{"inWorld":false,"screen":"TitleScreen","screenTitle":"Title Screen","integratedServer":false}}
+{
+  "ok": true,
+  "data": {
+    "inWorld": false,
+    "screen": "TitleScreen",
+    "screenTitle": "Title Screen",
+    "integratedServer": false
+  }
+}

@@ -4,33 +4,33 @@ Stage 5 のワールドフィクスチャ、Void テンプレート、実行ご�
 
 ## 対象
 
-- `scenario/fixtures/new-normal.json`（新規生成）
-- `scenario/fixtures/template-void.json`（Void テンプレート）
-- `scenario/fixtures/new-void.json`（テンプレート再生成用の新規生成）
-- `scenario/fixtures/templates/void/`（Void ワールドセーブ）
-- `scenario/examples/title-smoke.json`（新規生成フィクスチャ）
-- `scenario/examples/fixture-template-void.json`（テンプレートフィクスチャ）
-- `scenario/examples/title-screen.json`（フィクスチャなし）
-- `scenario/examples/regenerate-void-template.json`（テンプレート再生成）
+- `packages/scenario/fixtures/new-normal.json`（新規生成）
+- `packages/scenario/fixtures/template-void.json`（Void テンプレート）
+- `packages/scenario/fixtures/new-void.json`（テンプレート再生成用の新規生成）
+- `packages/scenario/fixtures/templates/void/`（Void ワールドセーブ）
+- `packages/scenario/examples/title-smoke.json`（新規生成フィクスチャ）
+- `packages/scenario/examples/fixture-template-void.json`（テンプレートフィクスチャ）
+- `packages/scenario/examples/title-screen.json`（フィクスチャなし）
+- `packages/scenario/examples/regenerate-void-template.json`（テンプレート再生成）
 
 ## 実行コマンド
 
 ```powershell
 # 新規生成フィクスチャ
-java -jar runner-cli\build\libs\runner-cli-0.2.0-all.jar run `
-  --scenario scenario\examples\title-smoke.json
+java -jar packages/runner-cli\build\libs\runner-cli-0.2.0-all.jar run `
+  --scenario packages/scenario\examples\title-smoke.json
 
 # Void テンプレート
-java -jar runner-cli\build\libs\runner-cli-0.2.0-all.jar run `
-  --scenario scenario\examples\fixture-template-void.json
+java -jar packages/runner-cli\build\libs\runner-cli-0.2.0-all.jar run `
+  --scenario packages/scenario\examples\fixture-template-void.json
 
 # タイトル画面
-java -jar runner-cli\build\libs\runner-cli-0.2.0-all.jar run `
-  --scenario scenario\examples\title-screen.json
+java -jar packages/runner-cli\build\libs\runner-cli-0.2.0-all.jar run `
+  --scenario packages/scenario\examples\title-screen.json
 
 # Void テンプレート再生成
-java -jar runner-cli\build\libs\runner-cli-0.2.0-all.jar run `
-  --scenario scenario\examples\regenerate-void-template.json `
+java -jar packages/runner-cli\build\libs\runner-cli-0.2.0-all.jar run `
+  --scenario packages/scenario\examples\regenerate-void-template.json `
   --template-output void
 ```
 
@@ -58,7 +58,7 @@ java -jar runner-cli\build\libs\runner-cli-0.2.0-all.jar run `
 | `parallel-title-smoke-*` / `parallel-fixture-template-void-*` | 並列実行の result / bridge / fixture / JUnit XML |
 | `snapshot-metadata.json` | コミット済み snapshot のサイズ・SHA-256・比較結果 |
 | `build-test-summary.json` | `./gradlew build` と `./gradlew test` の結果 |
-| `void-template-metadata.json` | `scenario/fixtures/templates/void.json` のコピー |
+| `void-template-metadata.json` | `packages/scenario/fixtures/templates/void.json` のコピー |
 
 ## サンプル実行結果
 
@@ -69,25 +69,25 @@ java -jar runner-cli\build\libs\runner-cli-0.2.0-all.jar run `
 - gamerule: `advance_time=false`, `advance_weather=false`, `spawn_mobs=false`, `keep_inventory=true`, `mob_griefing=false`
 - spawnPoint: `(7, 69, -6)`, player: `(7.5, 100.0, -5.5)`, yaw 0, pitch 90, health 20, food 20, saturation 5, selectedSlot 0
 - inventory: `hotbar.0=minecraft:stone 64`, `hotbar.1=minecraft:diamond_pickaxe`
-- snapshot `scenario/examples/title-smoke-snapshots/world.png`: 99,614 bytes、SHA-256 `a3c7d33e7397057e07d2b2b5e21fe2868d64a77c4df5cce7805a69f9e8441528`、`match=true`, `diffPixels=0`, `maxChannelDelta=1`
+- snapshot `packages/scenario/examples/title-smoke-snapshots/world.png`: 99,614 bytes、SHA-256 `a3c7d33e7397057e07d2b2b5e21fe2868d64a77c4df5cce7805a69f9e8441528`、`match=true`, `diffPixels=0`, `maxChannelDelta=1`
 
 ### Void テンプレート（template-void）
 
 - exit code: 0、duration: 28,550 ms
 - state で確認: `seed=0`, `generateStructures=false`, `bonusChest=false`, `difficulty=normal`, `defaultGameMode=survival`, `allowCommands=true`, `hardcore=false`, `tickFrozen=true`
 - spawnPoint: `(2, 100, 2)`, player: `(2.5, 100.0, 2.5)`, yaw 0, pitch 90, health 20, food 20, saturation 5, selectedSlot 0
-- snapshot `scenario/examples/fixture-template-void-snapshots/world.png`: 103,747 bytes、SHA-256 `bfb1b5b4fed8854c88744a3817adcb002e4751bdfc9635b1a71bffb06d54902f`、`match=true`, `diffPixels=0`, `maxChannelDelta=3`
+- snapshot `packages/scenario/examples/fixture-template-void-snapshots/world.png`: 103,747 bytes、SHA-256 `bfb1b5b4fed8854c88744a3817adcb002e4751bdfc9635b1a71bffb06d54902f`、`match=true`, `diffPixels=0`, `maxChannelDelta=3`
 
 ### タイトル画面（title-screen）
 
 - exit code: 0、duration: 23,709 ms
-- snapshot `scenario/examples/title-screen-snapshots/title.png`: 1,033,835 bytes、SHA-256 `864a24ea1e52009a20fcd0918a4acf458beb5744c792f3ef9544fef5b12d00bf`、`match=true`, `diffPixels=0`, `maxChannelDelta=0`
+- snapshot `packages/scenario/examples/title-screen-snapshots/title.png`: 1,033,835 bytes、SHA-256 `864a24ea1e52009a20fcd0918a4acf458beb5744c792f3ef9544fef5b12d00bf`、`match=true`, `diffPixels=0`, `maxChannelDelta=0`
 
 ### テンプレート再生成（regenerate-void-template）
 
 - exit code: 0、duration: 38,271 ms
 - `new-void` フィクスチャで Void ワールドを作成し、`commands` で 5×5 の石プラットフォームを作成
-- `--template-output void` で `scenario/fixtures/templates/void/` を更新
+- `--template-output void` で `packages/scenario/fixtures/templates/void/` を更新
 - state で `seed=0`, `generateStructures=false`, `bonusChest=false` を確認
 
 ## 5 回反復
@@ -145,7 +145,7 @@ java -jar runner-cli\build\libs\runner-cli-0.2.0-all.jar run `
 ## 注意
 
 - トークンは `bridge.json` で redacted されている。発見用ファイルとログはこのディレクトリに含めない。
-- 画像はこのディレクトリに含めない。コミット対象の snapshot は `scenario/examples/*-snapshots/` にある。
+- 画像はこのディレクトリに含めない。コミット対象の snapshot は `packages/scenario/examples/*-snapshots/` にある。
 - ワールド撮影は、固定プラットフォームを見下ろす構図と条件待ちで安定させている。一般的なワールドの見た目を評価する用途ではない。
 - 既存ワールド流用はコピーイン／コピーバック方式。クラッシュ時は変更が元のワールドに書き戻されない。
 - データパック／リソースパックの適用は未実装（ルート README に設計のみ記載）。

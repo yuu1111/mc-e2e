@@ -1,0 +1,8 @@
+{
+  "serverMode": "integrated",
+  "profilePrepareMs": 9,
+  "clientStartupMs": 17368,
+  "scenarioStepsMs": 4332,
+  "shutdownMs": 657,
+  "totalMs": 22374
+}

@@ -1,0 +1,42 @@
+[
+  {
+    "scenario": "title-smoke",
+    "snapshot": "packages/scenario/examples/title-smoke-snapshots/world.png",
+    "bytes": 99614,
+    "sha256": "a3c7d33e7397057e07d2b2b5e21fe2868d64a77c4df5cce7805a69f9e8441528",
+    "match": true,
+    "diffPixels": 0,
+    "maxChannelDelta": 2,
+    "totalPixels": 921600
+  },
+  {
+    "scenario": "fixture-template-void",
+    "snapshot": "packages/scenario/examples/fixture-template-void-snapshots/world.png",
+    "bytes": 103747,
+    "sha256": "bfb1b5b4fed8854c88744a3817adcb002e4751bdfc9635b1a71bffb06d54902f",
+    "match": true,
+    "diffPixels": 0,
+    "maxChannelDelta": 2,
+    "totalPixels": 921600
+  },
+  {
+    "scenario": "title-screen",
+    "snapshot": "packages/scenario/examples/title-screen-snapshots/title.png",
+    "bytes": 1033835,
+    "sha256": "864a24ea1e52009a20fcd0918a4acf458beb5744c792f3ef9544fef5b12d00bf",
+    "match": true,
+    "diffPixels": 0,
+    "maxChannelDelta": 0,
+    "totalPixels": 921600
+  },
+  {
+    "scenario": "dedicated-title-smoke",
+    "snapshot": "packages/scenario/examples/dedicated-title-smoke-snapshots/world.png",
+    "bytes": 82664,
+    "sha256": "6578a0a313f2b607c8cfda6bf767c482e693a515c2a263875ae8461ada354e42",
+    "match": true,
+    "diffPixels": 0,
+    "maxChannelDelta": 0,
+    "totalPixels": 921600
+  }
+]

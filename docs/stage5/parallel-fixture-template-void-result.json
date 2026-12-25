@@ -39,7 +39,7 @@
           "actualHeight": 720,
           "totalPixels": 921600,
           "diffPixels": 0,
-          "diffPixelRatio": 0.0,
+          "diffPixelRatio": 0,
           "maxChannelDelta": 2,
           "channelThreshold": 8,
           "maxDiffPixelRatio": 0.001

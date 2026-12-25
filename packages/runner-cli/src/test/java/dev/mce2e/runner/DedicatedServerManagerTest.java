@@ -1,0 +1,42 @@
+package dev.mce2e.runner;
+
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import dev.mce2e.scenario.WorldFixture;
+import dev.mce2e.scenario.WorldFixtureParser;
+import org.junit.jupiter.api.Test;
+
+class DedicatedServerManagerTest {
+    @Test
+    void mapsNewFixtureToServerProperties() {
+        WorldFixture fixture = WorldFixtureParser.parse(
+                "{\"source\":\"new\",\"worldName\":\"dedicated-world\",\"generation\":{\"seed\":123,\"worldType\":\"void\",\"structures\":false,\"bonusChest\":true,\"gameMode\":\"hardcore\",\"difficulty\":\"hard\",\"allowCheats\":true}}",
+                "test");
+        String properties = DedicatedServerManager.serverProperties(fixture, 25565);
+        assertTrue(properties.contains("server-port=25565"));
+        assertTrue(properties.contains("server-ip=127.0.0.1"));
+        assertTrue(properties.contains("online-mode=false"));
+        assertTrue(properties.contains("level-name=dedicated-world"));
+        assertTrue(properties.contains("level-seed=123"));
+        assertTrue(properties.contains("level-type=minecraft:flat"));
+        assertTrue(properties.contains("generator-settings={\"biome\":\"minecraft:the_void\""));
+        assertTrue(properties.contains("generate-structures=false"));
+        assertTrue(properties.contains("gamemode=survival"));
+        assertTrue(properties.contains("difficulty=hard"));
+        assertTrue(properties.contains("hardcore=true"));
+        assertTrue(DedicatedServerManager.bonusChest(fixture));
+    }
+
+    @Test
+    void existingWorldDoesNotWriteGenerationProperties() {
+        WorldFixture fixture = WorldFixtureParser.parse(
+                "{\"source\":\"existing\",\"worldName\":\"existing-world\",\"existingWorld\":\"saves/old\",\"acknowledgeDestructive\":true}",
+                "test");
+        String properties = DedicatedServerManager.serverProperties(fixture, 25566);
+        assertTrue(properties.contains("level-name=existing-world"));
+        assertFalse(properties.contains("level-seed="));
+        assertFalse(properties.contains("generate-structures="));
+        assertFalse(DedicatedServerManager.bonusChest(fixture));
+    }
+}

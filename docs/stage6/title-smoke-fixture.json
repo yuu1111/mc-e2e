@@ -1,0 +1,241 @@
+{
+  "runId": "20261226-015126-368d16",
+  "serverMode": "integrated",
+  "fixture": {
+    "name": "new-normal",
+    "description": "Newly generated normal world with a fixed seed and deterministic runtime state",
+    "source": "NEW",
+    "worldName": "mce2e-new-normal",
+    "acknowledgeDestructive": false,
+    "generation": {
+      "seed": 1234567890,
+      "worldType": "NORMAL",
+      "structures": true,
+      "bonusChest": false,
+      "gameMode": "SURVIVAL",
+      "difficulty": "NORMAL",
+      "allowCheats": true
+    },
+    "runtime": {
+      "gamerules": {
+        "spawn_mobs": "false",
+        "mob_griefing": "false",
+        "keep_inventory": "true",
+        "advance_time": "false",
+        "advance_weather": "false"
+      },
+      "commands": [
+        "fill 3 99 -10 11 99 -1 minecraft:stone"
+      ],
+      "time": 6000,
+      "weather": "CLEAR",
+      "tickFreeze": true,
+      "spawnPoint": {
+        "x": 7,
+        "y": 69,
+        "z": -6,
+        "yaw": 0.0,
+        "pitch": 0.0
+      },
+      "player": {
+        "x": 7.5,
+        "y": 100.0,
+        "z": -5.5,
+        "yaw": 0.0,
+        "pitch": 90.0,
+        "gameMode": "SURVIVAL",
+        "health": 20.0,
+        "food": 20,
+        "saturation": 5.0,
+        "inventory": {
+          "hotbar.1": "minecraft:diamond_pickaxe",
+          "hotbar.0": "minecraft:stone 64"
+        },
+        "selectedSlot": 0,
+        "clearInventory": true
+      }
+    }
+  },
+  "applyRequest": {
+    "gamerules": {
+      "spawn_mobs": "false",
+      "mob_griefing": "false",
+      "keep_inventory": "true",
+      "advance_time": "false",
+      "advance_weather": "false"
+    },
+    "commands": [
+      "fill 3 99 -10 11 99 -1 minecraft:stone"
+    ],
+    "difficulty": "normal",
+    "allowCommands": true,
+    "defaultGameMode": "survival",
+    "time": 6000,
+    "weather": "clear",
+    "spawnPoint": {
+      "x": 7,
+      "y": 69,
+      "z": -6,
+      "yaw": 0.0,
+      "pitch": 0.0
+    },
+    "tickFreeze": true,
+    "player": {
+      "position": {
+        "x": 7.5,
+        "y": 100.0,
+        "z": -5.5
+      },
+      "rotation": {
+        "yaw": 0.0,
+        "pitch": 90.0
+      },
+      "gameMode": "survival",
+      "health": 20.0,
+      "food": 20,
+      "saturation": 5.0,
+      "inventory": {
+        "hotbar.1": "minecraft:diamond_pickaxe",
+        "hotbar.0": "minecraft:stone 64"
+      },
+      "selectedSlot": 0,
+      "clearInventory": true
+    }
+  },
+  "serverState": {
+    "tick": 150,
+    "dimension": "minecraft:overworld",
+    "dimensions": [
+      "minecraft:overworld",
+      "minecraft:the_end",
+      "minecraft:the_nether"
+    ],
+    "players": [
+      {
+        "name": "Dev",
+        "uuid": "380df991-f603-344c-a090-369bad2a924a",
+        "dimension": "minecraft:overworld",
+        "x": 7.5,
+        "y": 100.0,
+        "z": -5.5,
+        "yaw": 0.0,
+        "pitch": 90.0,
+        "gameMode": "survival",
+        "health": 20.0,
+        "food": 20,
+        "saturation": 5.0,
+        "selectedSlot": 0,
+        "inventory": {
+          "hotbar.0": "minecraft:stone 64",
+          "hotbar.1": "minecraft:diamond_pickaxe"
+        }
+      }
+    ],
+    "time": {
+      "gameTime": 23,
+      "dayTime": 6000
+    },
+    "weather": {
+      "raining": false,
+      "thundering": false,
+      "rainLevel": 0.0,
+      "thunderLevel": 0.0
+    },
+    "seed": 1234567890,
+    "generateStructures": true,
+    "bonusChest": false,
+    "difficulty": "normal",
+    "allowCommands": true,
+    "hardcore": false,
+    "defaultGameMode": "survival",
+    "tickFrozen": true,
+    "gameRules": {
+      "show_death_messages": "true",
+      "max_block_modifications": "32768",
+      "random_tick_speed": "3",
+      "elytra_movement_check": "true",
+      "pvp": "true",
+      "command_blocks_work": "true",
+      "fire_spread_radius_around_player": "128",
+      "projectiles_can_break_blocks": "true",
+      "keep_inventory": "true",
+      "freeze_damage": "true",
+      "max_command_forks": "65536",
+      "water_source_conversion": "true",
+      "limited_crafting": "false",
+      "player_movement_check": "true",
+      "allow_entering_nether_using_portals": "true",
+      "spawn_wandering_traders": "true",
+      "locator_bar": "true",
+      "global_sound_events": "true",
+      "ender_pearls_vanish_on_death": "true",
+      "tnt_explodes": "true",
+      "mob_explosion_drop_decay": "true",
+      "players_nether_portal_default_delay": "80",
+      "mob_drops": "true",
+      "respawn_radius": "10",
+      "spawn_phantoms": "true",
+      "tnt_explosion_drop_decay": "false",
+      "entity_drops": "true",
+      "advance_time": "false",
+      "log_admin_commands": "true",
+      "drowning_damage": "true",
+      "spawn_mobs": "false",
+      "send_command_feedback": "true",
+      "natural_health_regeneration": "true",
+      "block_drops": "true",
+      "universal_anger": "false",
+      "mob_griefing": "false",
+      "command_block_output": "true",
+      "fall_damage": "true",
+      "spread_vines": "true",
+      "max_snow_accumulation_height": "1",
+      "show_advancement_messages": "true",
+      "spawner_blocks_work": "true",
+      "forgive_dead_players": "true",
+      "players_sleeping_percentage": "100",
+      "spawn_monsters": "true",
+      "fire_damage": "true",
+      "spawn_wardens": "true",
+      "advance_weather": "false",
+      "block_explosion_drop_decay": "true",
+      "lava_source_conversion": "false",
+      "immediate_respawn": "false",
+      "reduced_debug_info": "false",
+      "spectators_generate_chunks": "true",
+      "max_command_sequence_length": "65536",
+      "spawn_patrols": "true",
+      "max_entity_cramming": "24",
+      "raids": "true",
+      "players_nether_portal_creative_delay": "0"
+    },
+    "spawnPoint": {
+      "x": 7,
+      "y": 69,
+      "z": -6,
+      "yaw": 0.0,
+      "pitch": 0.0
+    }
+  },
+  "clientState": {
+    "inWorld": true,
+    "player": "Dev",
+    "dimension": "minecraft:overworld",
+    "integratedServer": true,
+    "playerX": 7.5,
+    "playerY": 100.0,
+    "playerZ": -5.5,
+    "yaw": 0.0,
+    "pitch": 90.0,
+    "loadedChunks": 49,
+    "maxChunks": 121,
+    "renderDistance": 2,
+    "expectedChunks": 25,
+    "chunksLoaded": true,
+    "sectionQueueEmpty": true,
+    "playerSectionCompiled": true,
+    "titleFadeComplete": true,
+    "firstPersonSettled": true,
+    "notificationsClear": true
+  }
+}

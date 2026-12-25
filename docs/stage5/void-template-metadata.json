@@ -1,8 +1,8 @@
 {
   "name": "void",
   "description": "Void superflat world with a 5x5 stone platform at y=99 and spawn at 2,100,2",
-  "generatedBy": "scenario/examples/regenerate-void-template.json",
-  "fixture": "scenario/fixtures/new-void.json",
+  "generatedBy": "packages/scenario/examples/regenerate-void-template.json",
+  "fixture": "packages/scenario/fixtures/new-void.json",
   "worldName": "mce2e-void-template",
   "seed": 0,
   "worldType": "void",

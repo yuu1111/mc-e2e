@@ -4,9 +4,9 @@ Stage 4 のランナー検証で実際に出力したレポートとメタ情報
 
 ## Source scenario
 
-- `scenario/examples/title-smoke.json`
-- 実行: `java -jar runner-cli/build/libs/runner-cli-0.2.0-all.jar run --scenario scenario/examples/title-smoke.json`（Java 25）
-- 初回のみ `--update-snapshots` を付けて `scenario/examples/title-smoke-snapshots/` に snapshot を生成した。snapshot 画像は `.gitignore` 対象。
+- `packages/scenario/examples/title-smoke.json`
+- 実行: `java -jar packages/runner-cli/build/libs/runner-cli-0.2.0-all.jar run --scenario packages/scenario/examples/title-smoke.json`（Java 25）
+- 初回のみ `--update-snapshots` を付けて `packages/scenario/examples/title-smoke-snapshots/` に snapshot を生成した。snapshot 画像は `.gitignore` 対象。
 
 ## Files
 

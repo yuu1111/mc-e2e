@@ -12,7 +12,7 @@
     "scale": 2,
     "scaledWidth": 640,
     "scaledHeight": 360,
-    "how": "agent-client/run/options.txt guiScale:2"
+    "how": "packages/agent-client/run/options.txt guiScale:2"
   },
   "language": "en_us",
   "hideSplashTexts": true,

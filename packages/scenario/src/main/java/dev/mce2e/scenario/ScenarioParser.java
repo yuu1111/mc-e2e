@@ -1,0 +1,322 @@
+package dev.mce2e.scenario;
+
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParseException;
+import com.google.gson.JsonParser;
+import dev.mce2e.protocol.Protocol;
+import dev.mce2e.protocol.snapshot.SnapshotDiff;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.regex.Pattern;
+
+public final class ScenarioParser {
+    private static final long DEFAULT_WAIT_TIMEOUT_MS = 30_000L;
+    private static final long DEFAULT_ACTION_TIMEOUT_MS = 10_000L;
+    private static final long DEFAULT_COMMAND_TIMEOUT_MS = 15_000L;
+    private static final Pattern SAFE_NAME = Pattern.compile("[A-Za-z0-9._-]+");
+
+    private ScenarioParser() {}
+
+    public static Scenario parse(Path scenarioFile) throws IOException {
+        String text = Files.readString(scenarioFile, StandardCharsets.UTF_8);
+        return parse(text, defaultName(scenarioFile));
+    }
+
+    public static Scenario parse(String json, String defaultName) {
+        JsonElement rootElement;
+        try {
+            rootElement = JsonParser.parseString(json);
+        } catch (JsonParseException e) {
+            throw new ScenarioFormatException("Invalid scenario JSON: " + e.getMessage(), e);
+        }
+        if (!rootElement.isJsonObject()) {
+            throw new ScenarioFormatException("Scenario root must be a JSON object");
+        }
+        JsonObject root = rootElement.getAsJsonObject();
+        String name = optionalString(root, "name", "scenario");
+        if (name == null || name.isBlank()) {
+            name = defaultName;
+        }
+        String description = optionalString(root, "description", "scenario");
+        String fixture = optionalString(root, "fixture", "scenario");
+        if (fixture != null && fixture.isBlank()) {
+            throw new ScenarioFormatException("scenario: 'fixture' must not be blank");
+        }
+        String server = optionalString(root, "server", "scenario");
+        Scenario.ServerMode serverMode;
+        try {
+            serverMode = server == null ? Scenario.ServerMode.INTEGRATED : Scenario.ServerMode.parse(server);
+        } catch (IllegalArgumentException e) {
+            throw new ScenarioFormatException("scenario: " + e.getMessage(), e);
+        }
+        JsonElement stepsElement = root.get("steps");
+        if (stepsElement == null || !stepsElement.isJsonArray()) {
+            throw new ScenarioFormatException("'steps' must be a non-empty array");
+        }
+        JsonArray stepsArray = stepsElement.getAsJsonArray();
+        if (stepsArray.isEmpty()) {
+            throw new ScenarioFormatException("'steps' must be a non-empty array");
+        }
+        List<ScenarioStep> steps = new ArrayList<>(stepsArray.size());
+        for (int i = 0; i < stepsArray.size(); i++) {
+            JsonElement stepElement = stepsArray.get(i);
+            String context = "steps[" + i + "]";
+            if (!stepElement.isJsonObject()) {
+                throw new ScenarioFormatException(context + " must be a JSON object");
+            }
+            steps.add(parseStep(stepElement.getAsJsonObject(), context));
+        }
+        return new Scenario(name, description, fixture, steps, serverMode);
+    }
+
+    public static Path snapshotDirectory(Path scenarioFile) {
+        Path absolute = scenarioFile.toAbsolutePath().normalize();
+        String baseName = baseName(absolute.getFileName().toString());
+        return absolute.getParent().resolve(baseName + "-snapshots");
+    }
+
+    private static ScenarioStep parseStep(JsonObject step, String context) {
+        String action = requiredString(step, "action", context);
+        return switch (action) {
+            case "waitForScreen" -> new ScenarioStep.WaitForScreen(
+                    requiredString(step, "screen", context),
+                    timeout(step, DEFAULT_WAIT_TIMEOUT_MS, context));
+            case "waitForState" -> {
+                JsonObject client = optionalObject(step, "client", context);
+                JsonObject server = optionalObject(step, "server", context);
+                requireStateTarget(client, server, context);
+                yield new ScenarioStep.WaitForState(client, server, timeout(step, DEFAULT_WAIT_TIMEOUT_MS, context));
+            }
+            case "waitForElement" -> new ScenarioStep.WaitForElement(
+                    selector(step, context),
+                    timeout(step, DEFAULT_WAIT_TIMEOUT_MS, context));
+            case "click" -> new ScenarioStep.Click(
+                    selector(step, context),
+                    timeout(step, DEFAULT_ACTION_TIMEOUT_MS, context));
+            case "type" -> new ScenarioStep.TypeText(
+                    selector(step, context),
+                    requiredStringAllowEmpty(step, "text", context),
+                    timeout(step, DEFAULT_ACTION_TIMEOUT_MS, context));
+            case "key" -> new ScenarioStep.Key(
+                    requiredString(step, "key", context),
+                    stringArray(step, "modifiers", context),
+                    optionalBoolean(step, "repeat", false, context),
+                    timeout(step, DEFAULT_ACTION_TIMEOUT_MS, context));
+            case "command" -> new ScenarioStep.Command(
+                    requiredString(step, "command", context),
+                    timeout(step, DEFAULT_COMMAND_TIMEOUT_MS, context),
+                    optionalBoolean(step, "allowFailure", false, context));
+            case "assertState" -> {
+                JsonObject client = optionalObject(step, "client", context);
+                JsonObject server = optionalObject(step, "server", context);
+                requireStateTarget(client, server, context);
+                yield new ScenarioStep.AssertState(client, server);
+            }
+            case "expectScreenshot" -> parseExpectScreenshot(step, context);
+            default -> throw new ScenarioFormatException(context + ": unknown action '" + action + "'");
+        };
+    }
+
+    private static ScenarioStep.ExpectScreenshot parseExpectScreenshot(JsonObject step, String context) {
+        String name = requiredString(step, "name", context);
+        if (!SAFE_NAME.matcher(name).matches() || name.equals(".") || name.equals("..")) {
+            throw new ScenarioFormatException(context + ": 'name' must match [A-Za-z0-9._-]+");
+        }
+        int settleFrames = requiredInt(step, "settleFrames", context);
+        if (settleFrames < 0 || settleFrames > Protocol.MAX_SETTLE_FRAMES) {
+            throw new ScenarioFormatException(context + ": 'settleFrames' must be between 0 and " + Protocol.MAX_SETTLE_FRAMES);
+        }
+        boolean freezePanorama = requiredBoolean(step, "freezePanorama", context);
+        int channelThreshold = optionalInt(step, "channelThreshold", SnapshotDiff.DEFAULT_CHANNEL_THRESHOLD, context);
+        double maxDiffPixelRatio = optionalDouble(step, "maxDiffPixelRatio", SnapshotDiff.DEFAULT_MAX_DIFF_PIXEL_RATIO, context);
+        try {
+            new SnapshotDiff.Options(channelThreshold, maxDiffPixelRatio);
+        } catch (IllegalArgumentException e) {
+            throw new ScenarioFormatException(context + ": " + e.getMessage(), e);
+        }
+        return new ScenarioStep.ExpectScreenshot(name, settleFrames, freezePanorama, channelThreshold, maxDiffPixelRatio);
+    }
+
+    private static ElementSelector selector(JsonObject step, String context) {
+        String path = optionalString(step, "path", context);
+        String label = optionalString(step, "label", context);
+        String labelKey = optionalString(step, "labelKey", context);
+        try {
+            return new ElementSelector(path, label, labelKey);
+        } catch (IllegalArgumentException e) {
+            throw new ScenarioFormatException(context + ": " + e.getMessage(), e);
+        }
+    }
+
+    private static void requireStateTarget(JsonObject client, JsonObject server, String context) {
+        if (client == null && server == null) {
+            throw new ScenarioFormatException(context + ": at least one of 'client' or 'server' is required");
+        }
+    }
+
+    private static long timeout(JsonObject step, long defaultValue, String context) {
+        long value = optionalLong(step, "timeoutMs", defaultValue, context);
+        if (value <= 0) {
+            throw new ScenarioFormatException(context + ": 'timeoutMs' must be greater than 0");
+        }
+        return value;
+    }
+
+    private static List<String> stringArray(JsonObject object, String name, String context) {
+        JsonElement element = object.get(name);
+        if (element == null || element.isJsonNull()) {
+            return List.of();
+        }
+        if (!element.isJsonArray()) {
+            throw new ScenarioFormatException(context + ": '" + name + "' must be an array of strings");
+        }
+        List<String> values = new ArrayList<>();
+        for (JsonElement item : element.getAsJsonArray()) {
+            if (!item.isJsonPrimitive() || !item.getAsJsonPrimitive().isString() || item.getAsString().isBlank()) {
+                throw new ScenarioFormatException(context + ": '" + name + "' must contain non-empty strings");
+            }
+            values.add(item.getAsString());
+        }
+        return List.copyOf(values);
+    }
+
+    private static JsonObject optionalObject(JsonObject object, String name, String context) {
+        JsonElement element = object.get(name);
+        if (element == null || element.isJsonNull()) {
+            return null;
+        }
+        if (!element.isJsonObject()) {
+            throw new ScenarioFormatException(context + ": '" + name + "' must be an object");
+        }
+        return element.getAsJsonObject();
+    }
+
+    private static String requiredString(JsonObject object, String name, String context) {
+        String value = requiredStringAllowEmpty(object, name, context);
+        if (value.isBlank()) {
+            throw new ScenarioFormatException(context + ": '" + name + "' must not be blank");
+        }
+        return value;
+    }
+
+    private static String requiredStringAllowEmpty(JsonObject object, String name, String context) {
+        JsonElement element = object.get(name);
+        if (element == null || element.isJsonNull()) {
+            throw new ScenarioFormatException(context + ": missing required string '" + name + "'");
+        }
+        if (!element.isJsonPrimitive() || !element.getAsJsonPrimitive().isString()) {
+            throw new ScenarioFormatException(context + ": '" + name + "' must be a string");
+        }
+        return element.getAsString();
+    }
+
+    private static String optionalString(JsonObject object, String name, String context) {
+        JsonElement element = object.get(name);
+        if (element == null || element.isJsonNull()) {
+            return null;
+        }
+        if (!element.isJsonPrimitive() || !element.getAsJsonPrimitive().isString()) {
+            throw new ScenarioFormatException(context + ": '" + name + "' must be a string");
+        }
+        return element.getAsString();
+    }
+
+    private static int requiredInt(JsonObject object, String name, String context) {
+        JsonElement element = object.get(name);
+        if (element == null || element.isJsonNull()) {
+            throw new ScenarioFormatException(context + ": missing required integer '" + name + "'");
+        }
+        return asInt(element, name, context);
+    }
+
+    private static int optionalInt(JsonObject object, String name, int defaultValue, String context) {
+        JsonElement element = object.get(name);
+        if (element == null || element.isJsonNull()) {
+            return defaultValue;
+        }
+        return asInt(element, name, context);
+    }
+
+    private static int asInt(JsonElement element, String name, String context) {
+        if (!element.isJsonPrimitive() || !element.getAsJsonPrimitive().isNumber()) {
+            throw new ScenarioFormatException(context + ": '" + name + "' must be an integer");
+        }
+        try {
+            double value = element.getAsDouble();
+            if (Double.isNaN(value) || Double.isInfinite(value) || value != Math.rint(value)) {
+                throw new ScenarioFormatException(context + ": '" + name + "' must be an integer");
+            }
+            return (int) value;
+        } catch (NumberFormatException e) {
+            throw new ScenarioFormatException(context + ": '" + name + "' must be an integer");
+        }
+    }
+
+    private static long optionalLong(JsonObject object, String name, long defaultValue, String context) {
+        JsonElement element = object.get(name);
+        if (element == null || element.isJsonNull()) {
+            return defaultValue;
+        }
+        if (!element.isJsonPrimitive() || !element.getAsJsonPrimitive().isNumber()) {
+            throw new ScenarioFormatException(context + ": '" + name + "' must be an integer");
+        }
+        try {
+            double value = element.getAsDouble();
+            if (Double.isNaN(value) || Double.isInfinite(value) || value != Math.rint(value)) {
+                throw new ScenarioFormatException(context + ": '" + name + "' must be an integer");
+            }
+            return (long) value;
+        } catch (NumberFormatException e) {
+            throw new ScenarioFormatException(context + ": '" + name + "' must be an integer");
+        }
+    }
+
+    private static double optionalDouble(JsonObject object, String name, double defaultValue, String context) {
+        JsonElement element = object.get(name);
+        if (element == null || element.isJsonNull()) {
+            return defaultValue;
+        }
+        if (!element.isJsonPrimitive() || !element.getAsJsonPrimitive().isNumber()) {
+            throw new ScenarioFormatException(context + ": '" + name + "' must be a number");
+        }
+        return element.getAsDouble();
+    }
+
+    private static boolean requiredBoolean(JsonObject object, String name, String context) {
+        JsonElement element = object.get(name);
+        if (element == null || element.isJsonNull()) {
+            throw new ScenarioFormatException(context + ": missing required boolean '" + name + "'");
+        }
+        if (!element.isJsonPrimitive() || !element.getAsJsonPrimitive().isBoolean()) {
+            throw new ScenarioFormatException(context + ": '" + name + "' must be a boolean");
+        }
+        return element.getAsBoolean();
+    }
+
+    private static boolean optionalBoolean(JsonObject object, String name, boolean defaultValue, String context) {
+        JsonElement element = object.get(name);
+        if (element == null || element.isJsonNull()) {
+            return defaultValue;
+        }
+        if (!element.isJsonPrimitive() || !element.getAsJsonPrimitive().isBoolean()) {
+            throw new ScenarioFormatException(context + ": '" + name + "' must be a boolean");
+        }
+        return element.getAsBoolean();
+    }
+
+    private static String defaultName(Path scenarioFile) {
+        return baseName(scenarioFile.getFileName().toString());
+    }
+
+    private static String baseName(String fileName) {
+        int dot = fileName.lastIndexOf('.');
+        String base = dot > 0 ? fileName.substring(0, dot) : fileName;
+        return base.isBlank() ? "scenario" : base;
+    }
+}

@@ -1,1 +1,11 @@
-{"ok":true,"data":{"success":false,"result":0,"output":["Unknown or incomplete command. See below for error","no_such_command_xyz<--[HERE]"]}}
+{
+  "ok": true,
+  "data": {
+    "success": false,
+    "result": 0,
+    "output": [
+      "Unknown or incomplete command. See below for error",
+      "no_such_command_xyz<--[HERE]"
+    ]
+  }
+}

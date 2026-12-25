@@ -1,0 +1,71 @@
+{
+  "name": "regenerate-void-template",
+  "description": "Build the small platform for the void template; use with --template-output void",
+  "fixture": "packages/scenario/fixtures/new-void.json",
+  "steps": [
+    {
+      "action": "waitForState",
+      "client": {
+        "playerX": 2.5,
+        "playerY": 100,
+        "playerZ": 2.5,
+        "yaw": 0,
+        "pitch": 90,
+        "chunksLoaded": true,
+        "sectionQueueEmpty": true,
+        "playerSectionCompiled": true,
+        "firstPersonSettled": true,
+        "notificationsClear": true
+      },
+      "server": {
+        "seed": 0,
+        "difficulty": "normal",
+        "allowCommands": true,
+        "hardcore": false,
+        "defaultGameMode": "creative",
+        "tickFrozen": true,
+        "gameRules": {
+          "advance_time": "false",
+          "advance_weather": "false",
+          "spawn_mobs": "false",
+          "keep_inventory": "true",
+          "mob_griefing": "false"
+        },
+        "spawnPoint": {
+          "x": 2,
+          "y": 100,
+          "z": 2,
+          "yaw": 0,
+          "pitch": 0
+        },
+        "players": [
+          {
+            "gameMode": "creative",
+            "health": 20,
+            "food": 20,
+            "saturation": 5,
+            "x": 2.5,
+            "y": 100,
+            "z": 2.5,
+            "yaw": 0,
+            "pitch": 90,
+            "selectedSlot": 0,
+            "inventory": {}
+          }
+        ],
+        "generateStructures": false,
+        "bonusChest": false
+      },
+      "timeoutMs": 30000
+    },
+    {
+      "action": "waitForState",
+      "client": {
+        "chunksLoaded": true,
+        "sectionQueueEmpty": true,
+        "playerSectionCompiled": true
+      },
+      "timeoutMs": 15000
+    }
+  ]
+}

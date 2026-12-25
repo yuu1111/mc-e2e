@@ -1,1 +1,7 @@
-{"ok":false,"error":{"code":"INVALID_REQUEST","message":"'label' must not be empty"}}
+{
+  "ok": false,
+  "error": {
+    "code": "INVALID_REQUEST",
+    "message": "'label' must not be empty"
+  }
+}

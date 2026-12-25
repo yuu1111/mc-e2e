@@ -8,7 +8,7 @@
       "exitCode": 0,
       "success": true,
       "durationMs": 42524,
-      "artifacts": "C:\\Dev\\Repos\\Games\\Minecraft\\mc-e2e\\artifacts\\runs\\20261226-010126-f6dcc3\\title-smoke",
+      "artifacts": "artifacts\\runs\\20261226-010126-f6dcc3\\title-smoke",
       "clientPort": 60975,
       "serverPort": 60976,
       "seed": 1234567890
@@ -18,7 +18,7 @@
       "exitCode": 0,
       "success": true,
       "durationMs": 37965,
-      "artifacts": "C:\\Dev\\Repos\\Games\\Minecraft\\mc-e2e\\artifacts\\runs\\20261226-010126-46321d\\fixture-template-void",
+      "artifacts": "artifacts\\runs\\20261226-010126-46321d\\fixture-template-void",
       "clientPort": 60977,
       "serverPort": 60978,
       "seed": 0

@@ -1,1 +1,7 @@
-{"ok":false,"error":{"code":"UNAUTHORIZED","message":"Missing or invalid bearer token"}}
+{
+  "ok": false,
+  "error": {
+    "code": "UNAUTHORIZED",
+    "message": "Missing or invalid bearer token"
+  }
+}

@@ -1,1 +1,10 @@
-{"ok":true,"data":{"success":true,"result":1078,"output":["The game time is 1078 tick(s)"]}}
+{
+  "ok": true,
+  "data": {
+    "success": true,
+    "result": 1078,
+    "output": [
+      "The game time is 1078 tick(s)"
+    ]
+  }
+}

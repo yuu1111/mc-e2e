@@ -1,0 +1,102 @@
+package dev.mce2e.runner;
+
+import com.google.gson.JsonObject;
+import dev.mce2e.scenario.WorldFixture;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.TimeUnit;
+
+final class DedicatedServerManager {
+    private static final String FLAT_CLASSIC_SETTINGS =
+            "{\"biome\":\"minecraft:plains\",\"features\":false,\"lakes\":false,\"layers\":[{\"block\":\"minecraft:bedrock\",\"height\":1},{\"block\":\"minecraft:dirt\",\"height\":2},{\"block\":\"minecraft:grass_block\",\"height\":1}],\"structure_overrides\":\"minecraft:villages\"}";
+    private static final String VOID_SETTINGS =
+            "{\"biome\":\"minecraft:the_void\",\"features\":true,\"lakes\":false,\"layers\":[{\"block\":\"minecraft:air\",\"height\":1}],\"structure_overrides\":[]}";
+
+    private DedicatedServerManager() {}
+
+    static void prepare(WorldFixture fixture, ProfileManager.PreparedProfile profile, int serverPort) throws IOException {
+        Path serverDir = profile.serverGameDir();
+        Files.createDirectories(serverDir);
+        Files.writeString(serverDir.resolve("eula.txt"), "eula=true" + System.lineSeparator(), StandardCharsets.UTF_8);
+        Files.writeString(serverDir.resolve("server.properties"), serverProperties(fixture, serverPort), StandardCharsets.UTF_8);
+    }
+
+    static String serverProperties(WorldFixture fixture, int serverPort) {
+        WorldFixture.Generation generation = fixture.generation();
+        WorldFixture.WorldType worldType = generation == null ? WorldFixture.WorldType.NORMAL : generation.worldType();
+        String gameMode = generation == null ? "survival" : generation.gameMode().gameTypeName();
+        String difficulty = generation == null ? "easy" : generation.difficulty().serializedName();
+        boolean hardcore = generation != null && generation.gameMode().hardcore();
+        List<String> lines = new ArrayList<>();
+        lines.add("server-port=" + serverPort);
+        lines.add("server-ip=127.0.0.1");
+        lines.add("online-mode=false");
+        lines.add("enforce-secure-profile=false");
+        lines.add("white-list=false");
+        lines.add("max-players=4");
+        lines.add("motd=mc-e2e dedicated server");
+        lines.add("pause-when-empty-seconds=0");
+        lines.add("spawn-protection=0");
+        lines.add("view-distance=4");
+        lines.add("simulation-distance=4");
+        lines.add("level-name=" + fixture.worldName());
+        if (generation != null) {
+            lines.add("level-seed=" + generation.seed());
+            lines.add("level-type=" + levelType(worldType));
+            lines.add("generator-settings=" + generatorSettings(worldType));
+            lines.add("generate-structures=" + generation.structures());
+        }
+        lines.add("gamemode=" + gameMode);
+        lines.add("difficulty=" + difficulty);
+        lines.add("hardcore=" + hardcore);
+        return String.join(System.lineSeparator(), lines) + System.lineSeparator();
+    }
+
+    static boolean bonusChest(WorldFixture fixture) {
+        return fixture != null && fixture.generation() != null && fixture.generation().bonusChest();
+    }
+
+    static void stop(BridgeClient server, Process process) {
+        if (server != null) {
+            try {
+                JsonObject request = new JsonObject();
+                request.addProperty("command", "stop");
+                server.postData("/command", request, 15_000L);
+            } catch (RuntimeException e) {
+                System.err.println("Could not send stop command to dedicated server: " + e.getMessage());
+            }
+        }
+        if (process == null) {
+            return;
+        }
+        try {
+            if (process.waitFor(30, TimeUnit.SECONDS)) {
+                return;
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+        ProcessLauncher.terminate(process);
+    }
+
+    private static String levelType(WorldFixture.WorldType worldType) {
+        return switch (worldType) {
+            case NORMAL -> "minecraft:normal";
+            case FLAT, VOID -> "minecraft:flat";
+            case LARGE_BIOMES -> "minecraft:large_biomes";
+            case AMPLIFIED -> "minecraft:amplified";
+        };
+    }
+
+    private static String generatorSettings(WorldFixture.WorldType worldType) {
+        return switch (worldType) {
+            case FLAT -> FLAT_CLASSIC_SETTINGS;
+            case VOID -> VOID_SETTINGS;
+            default -> "{}";
+        };
+    }
+}

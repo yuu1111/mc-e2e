@@ -1,1 +1,10 @@
-{"ok":true,"data":{"status":"ok","protocolVersion":"1","side":"client","modId":"mce2e_client","modVersion":"0.2.0"}}
+{
+  "ok": true,
+  "data": {
+    "status": "ok",
+    "protocolVersion": "1",
+    "side": "client",
+    "modId": "mce2e_client",
+    "modVersion": "0.2.0"
+  }
+}

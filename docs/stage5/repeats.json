@@ -5,7 +5,7 @@
     "exitCode": 0,
     "durationMs": 39556,
     "wallMs": 39926,
-    "artifacts": "C:\\Dev\\Repos\\Games\\Minecraft\\mc-e2e\\artifacts\\runs\\20261226-010229-47d94b\\title-smoke"
+    "artifacts": "artifacts\\runs\\20261226-010229-47d94b\\title-smoke"
   },
   {
     "scenario": "title-smoke",
@@ -13,7 +13,7 @@
     "exitCode": 0,
     "durationMs": 41198,
     "wallMs": 41545,
-    "artifacts": "C:\\Dev\\Repos\\Games\\Minecraft\\mc-e2e\\artifacts\\runs\\20261226-010309-6ecdd3\\title-smoke"
+    "artifacts": "artifacts\\runs\\20261226-010309-6ecdd3\\title-smoke"
   },
   {
     "scenario": "title-smoke",
@@ -21,7 +21,7 @@
     "exitCode": 0,
     "durationMs": 37446,
     "wallMs": 37796,
-    "artifacts": "C:\\Dev\\Repos\\Games\\Minecraft\\mc-e2e\\artifacts\\runs\\20261226-010351-b43fe2\\title-smoke"
+    "artifacts": "artifacts\\runs\\20261226-010351-b43fe2\\title-smoke"
   },
   {
     "scenario": "title-smoke",
@@ -29,7 +29,7 @@
     "exitCode": 0,
     "durationMs": 35947,
     "wallMs": 36244,
-    "artifacts": "C:\\Dev\\Repos\\Games\\Minecraft\\mc-e2e\\artifacts\\runs\\20261226-010429-a505ed\\title-smoke"
+    "artifacts": "artifacts\\runs\\20261226-010429-a505ed\\title-smoke"
   },
   {
     "scenario": "title-smoke",
@@ -37,7 +37,7 @@
     "exitCode": 0,
     "durationMs": 35738,
     "wallMs": 36032,
-    "artifacts": "C:\\Dev\\Repos\\Games\\Minecraft\\mc-e2e\\artifacts\\runs\\20261226-010505-81b3ad\\title-smoke"
+    "artifacts": "artifacts\\runs\\20261226-010505-81b3ad\\title-smoke"
   },
   {
     "scenario": "fixture-template-void",
@@ -45,7 +45,7 @@
     "exitCode": 0,
     "durationMs": 28550,
     "wallMs": 28861,
-    "artifacts": "C:\\Dev\\Repos\\Games\\Minecraft\\mc-e2e\\artifacts\\runs\\20261226-010541-57338d\\fixture-template-void"
+    "artifacts": "artifacts\\runs\\20261226-010541-57338d\\fixture-template-void"
   },
   {
     "scenario": "fixture-template-void",
@@ -53,7 +53,7 @@
     "exitCode": 0,
     "durationMs": 29440,
     "wallMs": 29770,
-    "artifacts": "C:\\Dev\\Repos\\Games\\Minecraft\\mc-e2e\\artifacts\\runs\\20261226-010610-086247\\fixture-template-void"
+    "artifacts": "artifacts\\runs\\20261226-010610-086247\\fixture-template-void"
   },
   {
     "scenario": "fixture-template-void",
@@ -61,7 +61,7 @@
     "exitCode": 0,
     "durationMs": 28961,
     "wallMs": 29271,
-    "artifacts": "C:\\Dev\\Repos\\Games\\Minecraft\\mc-e2e\\artifacts\\runs\\20261226-010639-c58878\\fixture-template-void"
+    "artifacts": "artifacts\\runs\\20261226-010639-c58878\\fixture-template-void"
   },
   {
     "scenario": "fixture-template-void",
@@ -69,7 +69,7 @@
     "exitCode": 0,
     "durationMs": 29253,
     "wallMs": 29522,
-    "artifacts": "C:\\Dev\\Repos\\Games\\Minecraft\\mc-e2e\\artifacts\\runs\\20261226-010709-c33ac6\\fixture-template-void"
+    "artifacts": "artifacts\\runs\\20261226-010709-c33ac6\\fixture-template-void"
   },
   {
     "scenario": "fixture-template-void",
@@ -77,7 +77,7 @@
     "exitCode": 0,
     "durationMs": 29782,
     "wallMs": 30092,
-    "artifacts": "C:\\Dev\\Repos\\Games\\Minecraft\\mc-e2e\\artifacts\\runs\\20261226-010738-6b760d\\fixture-template-void"
+    "artifacts": "artifacts\\runs\\20261226-010738-6b760d\\fixture-template-void"
   },
   {
     "scenario": "title-screen",
@@ -85,7 +85,7 @@
     "exitCode": 0,
     "durationMs": 23709,
     "wallMs": 24235,
-    "artifacts": "C:\\Dev\\Repos\\Games\\Minecraft\\mc-e2e\\artifacts\\runs\\20261226-010808-20f24a\\title-screen"
+    "artifacts": "artifacts\\runs\\20261226-010808-20f24a\\title-screen"
   },
   {
     "scenario": "title-screen",
@@ -93,7 +93,7 @@
     "exitCode": 0,
     "durationMs": 24960,
     "wallMs": 25473,
-    "artifacts": "C:\\Dev\\Repos\\Games\\Minecraft\\mc-e2e\\artifacts\\runs\\20261226-010833-bf0ee3\\title-screen"
+    "artifacts": "artifacts\\runs\\20261226-010833-bf0ee3\\title-screen"
   },
   {
     "scenario": "title-screen",
@@ -101,7 +101,7 @@
     "exitCode": 0,
     "durationMs": 21751,
     "wallMs": 22276,
-    "artifacts": "C:\\Dev\\Repos\\Games\\Minecraft\\mc-e2e\\artifacts\\runs\\20261226-010858-7fc60b\\title-screen"
+    "artifacts": "artifacts\\runs\\20261226-010858-7fc60b\\title-screen"
   },
   {
     "scenario": "title-screen",
@@ -109,7 +109,7 @@
     "exitCode": 0,
     "durationMs": 21625,
     "wallMs": 22090,
-    "artifacts": "C:\\Dev\\Repos\\Games\\Minecraft\\mc-e2e\\artifacts\\runs\\20261226-010920-efbfdb\\title-screen"
+    "artifacts": "artifacts\\runs\\20261226-010920-efbfdb\\title-screen"
   },
   {
     "scenario": "title-screen",
@@ -117,6 +117,6 @@
     "exitCode": 0,
     "durationMs": 20883,
     "wallMs": 21332,
-    "artifacts": "C:\\Dev\\Repos\\Games\\Minecraft\\mc-e2e\\artifacts\\runs\\20261226-010942-7190e9\\title-screen"
+    "artifacts": "artifacts\\runs\\20261226-010942-7190e9\\title-screen"
   }
 ]

@@ -1,0 +1,152 @@
+package dev.mce2e.scenario;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.nio.file.Path;
+import org.junit.jupiter.api.Test;
+
+class ScenarioParserTest {
+    @Test
+    void parsesFixtureSampleScenario() throws Exception {
+        Scenario scenario = ScenarioParser.parse(Path.of("examples/title-smoke.json"));
+        assertEquals("title-smoke", scenario.name());
+        assertEquals("packages/scenario/fixtures/new-normal.json", scenario.fixture());
+        assertEquals(2, scenario.steps().size());
+        assertEquals(Scenario.ServerMode.INTEGRATED, scenario.serverMode());
+        ScenarioStep.WaitForState fixtureReady = assertInstanceOf(ScenarioStep.WaitForState.class, scenario.steps().get(0));
+        assertEquals(7.5, fixtureReady.client().get("playerX").getAsDouble(), 0.0001);
+        assertEquals(1234567890L, fixtureReady.server().get("seed").getAsLong());
+        ScenarioStep.ExpectScreenshot world = assertInstanceOf(ScenarioStep.ExpectScreenshot.class, scenario.steps().get(1));
+        assertEquals("world", world.name());
+        assertEquals(2, world.settleFrames());
+        assertFalse(world.freezePanorama());
+    }
+
+    @Test
+    void parsesDedicatedServerMode() throws Exception {
+        Scenario scenario = ScenarioParser.parse(Path.of("examples/dedicated-title-smoke.json"));
+        assertEquals(Scenario.ServerMode.DEDICATED, scenario.serverMode());
+        assertEquals("packages/scenario/fixtures/new-normal.json", scenario.fixture());
+    }
+
+    @Test
+    void rejectsUnknownServerMode() {
+        ScenarioFormatException error = assertThrows(ScenarioFormatException.class, () -> ScenarioParser.parse(
+                "{\"server\":\"remote\",\"steps\":[{\"action\":\"waitForScreen\",\"screen\":\"TitleScreen\"}]}", "x"));
+        assertTrue(error.getMessage().contains("server must be integrated or dedicated"));
+    }
+
+    @Test
+    void parsesTitleScreenScenario() throws Exception {
+        Scenario scenario = ScenarioParser.parse(Path.of("examples/title-screen.json"));
+        assertNull(scenario.fixture());
+        assertEquals(3, scenario.steps().size());
+        assertInstanceOf(ScenarioStep.WaitForScreen.class, scenario.steps().get(0));
+        ScenarioStep.WaitForState titleReady = assertInstanceOf(ScenarioStep.WaitForState.class, scenario.steps().get(1));
+        assertTrue(titleReady.client().get("titleFadeComplete").getAsBoolean());
+        ScenarioStep.ExpectScreenshot title = assertInstanceOf(ScenarioStep.ExpectScreenshot.class, scenario.steps().get(2));
+        assertEquals("title", title.name());
+        assertEquals(2, title.settleFrames());
+        assertTrue(title.freezePanorama());
+    }
+
+    @Test
+    void appliesDefaults() {
+        Scenario scenario = ScenarioParser.parse("""
+                {
+                  "steps": [
+                    { "action": "waitForScreen", "screen": "TitleScreen" },
+                    { "action": "click", "labelKey": "menu.singleplayer" },
+                    { "action": "command", "command": "tick freeze" },
+                    { "action": "expectScreenshot", "name": "title", "settleFrames": 0, "freezePanorama": false }
+                  ]
+                }
+                """, "fallback");
+        assertEquals("fallback", scenario.name());
+        assertEquals(30_000L, ((ScenarioStep.WaitForScreen) scenario.steps().get(0)).timeoutMs());
+        assertEquals(10_000L, ((ScenarioStep.Click) scenario.steps().get(1)).timeoutMs());
+        assertEquals(15_000L, ((ScenarioStep.Command) scenario.steps().get(2)).timeoutMs());
+        ScenarioStep.ExpectScreenshot screenshot = (ScenarioStep.ExpectScreenshot) scenario.steps().get(3);
+        assertEquals(8, screenshot.channelThreshold());
+        assertEquals(0.001, screenshot.maxDiffPixelRatio());
+    }
+
+    @Test
+    void parsesWaitForElementKeyAndAssertState() {
+        Scenario scenario = ScenarioParser.parse("""
+                {
+                  "name": "all-steps",
+                  "steps": [
+                    { "action": "waitForElement", "label": "Continue", "timeoutMs": 5000 },
+                    { "action": "key", "key": "escape", "modifiers": ["shift"], "repeat": true },
+                    { "action": "type", "path": "screen/1", "text": "" },
+                    { "action": "assertState", "client": { "inWorld": true }, "server": { "dimension": "minecraft:overworld" } }
+                  ]
+                }
+                """, "fallback");
+        ScenarioStep.WaitForElement wait = (ScenarioStep.WaitForElement) scenario.steps().get(0);
+        assertEquals("Continue", wait.selector().label());
+        assertEquals(5000L, wait.timeoutMs());
+        ScenarioStep.Key key = (ScenarioStep.Key) scenario.steps().get(1);
+        assertEquals("escape", key.key());
+        assertEquals("shift", key.modifiers().get(0));
+        assertTrue(key.repeat());
+        ScenarioStep.TypeText type = (ScenarioStep.TypeText) scenario.steps().get(2);
+        assertEquals("screen/1", type.selector().path());
+        assertEquals("", type.text());
+        ScenarioStep.AssertState assertState = (ScenarioStep.AssertState) scenario.steps().get(3);
+        assertEquals("minecraft:overworld", assertState.server().get("dimension").getAsString());
+        assertNull(assertState.client().get("screen"));
+    }
+
+    @Test
+    void rejectsUnknownAction() {
+        ScenarioFormatException error = assertThrows(ScenarioFormatException.class,
+                () -> ScenarioParser.parse("{\"steps\":[{\"action\":\"sleep\",\"ms\":1000}]}", "x"));
+        assertTrue(error.getMessage().contains("unknown action"));
+    }
+
+    @Test
+    void rejectsInvalidSelectors() {
+        assertThrows(ScenarioFormatException.class, () -> ScenarioParser.parse(
+                "{\"steps\":[{\"action\":\"click\"}]}", "x"));
+        assertThrows(ScenarioFormatException.class, () -> ScenarioParser.parse(
+                "{\"steps\":[{\"action\":\"click\",\"label\":\"a\",\"labelKey\":\"b\"}]}", "x"));
+        assertThrows(ScenarioFormatException.class, () -> ScenarioParser.parse(
+                "{\"steps\":[{\"action\":\"click\",\"label\":\"\"}]}", "x"));
+        assertThrows(ScenarioFormatException.class, () -> ScenarioParser.parse(
+                "{\"steps\":[{\"action\":\"type\",\"path\":\"screen/0\",\"text\":\"x\",\"labelKey\":\"k\"}]}", "x"));
+    }
+
+    @Test
+    void rejectsMissingExplicitScreenshotOptions() {
+        assertThrows(ScenarioFormatException.class, () -> ScenarioParser.parse(
+                "{\"steps\":[{\"action\":\"expectScreenshot\",\"name\":\"title\",\"freezePanorama\":true}]}", "x"));
+        assertThrows(ScenarioFormatException.class, () -> ScenarioParser.parse(
+                "{\"steps\":[{\"action\":\"expectScreenshot\",\"name\":\"title\",\"settleFrames\":2}]}", "x"));
+        assertThrows(ScenarioFormatException.class, () -> ScenarioParser.parse(
+                "{\"steps\":[{\"action\":\"expectScreenshot\",\"name\":\"../title\",\"settleFrames\":2,\"freezePanorama\":true}]}", "x"));
+    }
+
+    @Test
+    void rejectsInvalidThresholdsAndEmptySteps() {
+        assertThrows(ScenarioFormatException.class, () -> ScenarioParser.parse(
+                "{\"steps\":[{\"action\":\"expectScreenshot\",\"name\":\"title\",\"settleFrames\":2,\"freezePanorama\":true,\"channelThreshold\":256}]}", "x"));
+        assertThrows(ScenarioFormatException.class, () -> ScenarioParser.parse(
+                "{\"steps\":[{\"action\":\"expectScreenshot\",\"name\":\"title\",\"settleFrames\":2,\"freezePanorama\":true,\"maxDiffPixelRatio\":1.5}]}", "x"));
+        assertThrows(ScenarioFormatException.class, () -> ScenarioParser.parse("{\"steps\":[]}", "x"));
+        assertThrows(ScenarioFormatException.class, () -> ScenarioParser.parse("{\"steps\":[{\"action\":\"waitForState\"}]}", "x"));
+    }
+
+    @Test
+    void snapshotDirectoryIsAdjacentToScenario() {
+        Path snapshotDir = ScenarioParser.snapshotDirectory(Path.of("packages/scenario/examples/title-smoke.json"));
+        assertEquals("title-smoke-snapshots", snapshotDir.getFileName().toString());
+        assertEquals(Path.of("packages/scenario/examples").toAbsolutePath().normalize(), snapshotDir.getParent());
+    }
+}

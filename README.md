@@ -2,35 +2,36 @@
 
 Minecraft Java Edition 向け E2E / agent テスト基盤（開発中）。
 
-## Stage 5 の範囲
+## Stage 6 の範囲
 
-Stage 5 でワールドフィクスチャ、Void テンプレート、実行ごとの分離、snapshot のコミットを追加した。Stage 4 までの外部ランナー、JSON シナリオ、条件待ち、診断、snapshot 比較は維持している。
+Stage 6 でモジュールを `packages/` 配下へ再配置し、ランナーが専用サーバー（`runServer`）とクライアント（`runClient`）を自動起動する経路を追加した。Stage 5 までの統合サーバー経路、ワールドフィクスチャ、snapshot、診断は維持している。
 
-- `scenario/fixtures/` にフィクスチャ定義（新規生成・テンプレート・既存ワールド）を追加
-- 新規生成、テンプレートコピー、既存ワールド流用（破壊的変更の明示が必要）を実装
-- 生成時オプション: seed、ワールドタイプ（normal / flat / void / large_biomes / amplified）、構造物、ボーナスチェスト、ゲームモード、難易度、チート
-- 実行時オプション: gamerule、セットアップコマンド、時刻、天候、tick 固定、スポーン地点、プレイヤーの位置・回転・体力・空腹・インベントリ
-- Void テンプレート `scenario/fixtures/templates/void/` と再生成手順
-- 実行ごとに profile・ポート・artifacts を分離し、並列 2 本の実行を確認
-- タイトルのフェード完了条件とチャンク readiness 条件を追加し、サンプルの `settleFrames` を 120 から 2 に短縮
-- サンプル snapshot をコミット対象に変更（`artifacts/` と `profile/` は引き続き gitignore）
-- 実レポートは `docs/stage5/` に保存（画像は置かない）
+- モジュールを `packages/protocol`、`packages/agent-client`、`packages/agent-server`、`packages/scenario`、`packages/runner-cli` に移動
+- シナリオの `server` で `integrated`（既定）／`dedicated` を選択
+- 専用サーバーでは `eula.txt` と `server.properties` を生成し、新規ワールドは `server.properties` から生成、template／existing はサーバーの `level-name` にコピーする
+- 専用サーバーのポートとトークンは環境変数で渡し、発見用ファイルと `/health` でクライアント／サーバー両方の起動完了を待つ
+- 終了はクライアント→サーバーの順に正常停止する。失敗時は両方のログ・state・artifacts を残す
+- 実行時間の内訳を `timings.json` に記録する
+- docs の実レポートから Windows の絶対パスを除去し、今後のレポート生成でも絶対パスを出さない
+- 既存ワールド流用はバックアップとジャーナルで復旧可能にした
+- 実レポートは `docs/stage6/` に保存（画像は置かない）
 
 ## 構成
 
 ```text
 mc-e2e/
-├─ protocol/       # ゲームクラスを含まない共有プロトコル・HTTP 基盤・snapshot diff
-├─ agent-client/   # クライアント側 Mod（mod id: mce2e_client）
-├─ agent-server/   # サーバー側 Mod（mod id: mce2e_server）
-├─ scenario/       # JSON シナリオのモデル・パーサ・サンプル
+├─ packages/protocol/       # ゲームクラスを含まない共有プロトコル・HTTP 基盤・snapshot diff
+├─ packages/agent-client/   # クライアント側 Mod（mod id: mce2e_client）
+├─ packages/agent-server/   # サーバー側 Mod（mod id: mce2e_server）
+├─ packages/scenario/       # JSON シナリオのモデル・パーサ・サンプル
 │  ├─ examples/    # サンプルシナリオとコミット対象の snapshot
 │  └─ fixtures/    # ワールドフィクスチャ定義と Void テンプレート
-├─ runner-cli/     # 外部ランナー CLI（Java 25 アプリケーション）
+├─ packages/runner-cli/     # 外部ランナー CLI（Java 25 アプリケーション）
 ├─ docs/stage2/    # Stage 2 の実レスポンスサンプル（JSON）
 ├─ docs/stage3/    # Stage 3 のスクリーンショット／snapshot diff メタ情報（JSON、画像なし）
 ├─ docs/stage4/    # Stage 4 の実レポート／検証サンプル（JSON/XML、画像なし）
 ├─ docs/stage5/    # Stage 5 の実レポート／検証サンプル（JSON/XML/Markdown、画像なし）
+├─ docs/stage6/    # Stage 6 の実レポート／検証サンプル（JSON/XML/Markdown、画像なし）
 ├─ gradlew / gradlew.bat / gradle/wrapper/
 ├─ build.gradle / settings.gradle / gradle.properties
 ├─ LICENSE
@@ -43,7 +44,7 @@ mc-e2e/
 - **agent-client**: `mce2e_client`。`@Mod(dist = Dist.CLIENT)` で物理クライアントにだけロードされる。クライアントスレッドで UI ツリー・入力操作・撮影を実行する。
 - **agent-server**: `mce2e_server`。side 制限を付けず、`ServerStartedEvent` でブリッジを起動し、`ServerStoppingEvent` で停止する。専用サーバーでもシングルプレイの統合サーバーでも、サーバーが動いている間だけ有効になる。
 - **scenario**: シナリオ JSON とワールドフィクスチャ JSON の型・パース・検証。`protocol` の `SnapshotDiff` と定数を参照する。
-- **runner-cli**: シナリオとフィクスチャを読み、profile を生成し、Gradle の `runClient` でクライアントを起動し、フィクスチャ準備・ワールド作成 UI 自動操作・実行時オプション適用を行い、ブリッジ経由でステップを実行し、成果物とレポートを書き出す。
+- **runner-cli**: シナリオとフィクスチャを読み、profile を生成し、Gradle の `runClient`／`runServer` を起動し、フィクスチャ準備・ワールド作成 UI 自動操作・実行時オプション適用を行い、ブリッジ経由でステップを実行し、成果物とレポートを書き出す。`server: dedicated` では専用サーバーとクライアントの両方を管理する。
 
 Mod id を 2 つに分けた理由:
 
@@ -79,7 +80,7 @@ Stage 1 から Minecraft / NeoForge / Java / Gradle / ModDevGradle のバージ�
 .\gradlew.bat build
 
 # ランナー fat jar を作る
-.\gradlew.bat :runner-cli:runnerJar
+.\gradlew.bat :packages:runner-cli:runnerJar
 
 # 単体テスト（Minecraft なしで protocol / scenario / runner-cli を検証）
 .\gradlew.bat test
@@ -87,9 +88,9 @@ Stage 1 から Minecraft / NeoForge / Java / Gradle / ModDevGradle のバージ�
 
 成果物:
 
-- `agent-client/build/libs/mce2e-client-0.2.0.jar`
-- `agent-server/build/libs/mce2e-server-0.2.0.jar`
-- `runner-cli/build/libs/runner-cli-0.2.0-all.jar`（`Main-Class: dev.mce2e.runner.Main`）
+- `packages/agent-client/build/libs/mce2e-client-0.2.0.jar`
+- `packages/agent-server/build/libs/mce2e-server-0.2.0.jar`
+- `packages/runner-cli/build/libs/runner-cli-0.2.0-all.jar`（`Main-Class: dev.mce2e.runner.Main`）
 
 ### サンプルシナリオを実行する
 
@@ -97,20 +98,24 @@ Stage 1 から Minecraft / NeoForge / Java / Gradle / ModDevGradle のバージ�
 
 ```powershell
 # 新規生成フィクスチャ（new-normal）のサンプル
-java -jar runner-cli\build\libs\runner-cli-0.2.0-all.jar run `
-  --scenario scenario\examples\title-smoke.json
+java -jar packages/runner-cli\build\libs\runner-cli-0.2.0-all.jar run `
+  --scenario packages/scenario\examples\title-smoke.json
 
 # Void テンプレートフィクスチャのサンプル
-java -jar runner-cli\build\libs\runner-cli-0.2.0-all.jar run `
-  --scenario scenario\examples\fixture-template-void.json
+java -jar packages/runner-cli\build\libs\runner-cli-0.2.0-all.jar run `
+  --scenario packages/scenario\examples\fixture-template-void.json
 
 # フィクスチャなしのタイトル画面サンプル
-java -jar runner-cli\build\libs\runner-cli-0.2.0-all.jar run `
-  --scenario scenario\examples\title-screen.json
+java -jar packages/runner-cli\build\libs\runner-cli-0.2.0-all.jar run `
+  --scenario packages/scenario\examples\title-screen.json
+
+# 専用サーバー構成のサンプル（新規生成フィクスチャ）
+java -jar packages/runner-cli\build\libs\runner-cli-0.2.0-all.jar run `
+  --scenario packages/scenario\examples\dedicated-title-smoke.json
 
 # snapshot を作り直す場合
-java -jar runner-cli\build\libs\runner-cli-0.2.0-all.jar run `
-  --scenario scenario\examples\title-smoke.json --update-snapshots
+java -jar packages/runner-cli\build\libs\runner-cli-0.2.0-all.jar run `
+  --scenario packages/scenario\examples\title-smoke.json --update-snapshots
 ```
 
 終了コード:
@@ -125,13 +130,13 @@ java -jar runner-cli\build\libs\runner-cli-0.2.0-all.jar run `
 
 ```powershell
 # クライアント（シングルプレイ検証用に client + server 両 Mod をロード）
-.\gradlew.bat :agent-client:runClient
+.\gradlew.bat :packages:agent-client:runClient
 
 # 専用サーバー（agent-server のみ）
-.\gradlew.bat :agent-server:runServer
+.\gradlew.bat :packages:agent-server:runServer
 ```
 
-専用サーバーの初回起動には `agent-server/run/eula.txt` に `eula=true` が必要。`runServer` は `--nogui` 付き。
+専用サーバーの初回起動には `packages/agent-server/run/eula.txt` に `eula=true` が必要。`runServer` は `--nogui` 付き。
 `runClient` は既定で `--width 1280 --height 720` を渡す（`-Pmce2eWindowWidth` / `-Pmce2eWindowHeight` で上書き可能）。ゲームディレクトリは `-Pmce2eClientGameDir` / `-Pmce2eServerGameDir` で変更できる。
 
 ## 外部ランナー CLI
@@ -146,45 +151,49 @@ runner-cli run --scenario <file> [options]
 | --- | --- | --- |
 | `--scenario <file>` | 必須 | シナリオ JSON。相対パスは現在のディレクトリ基準 |
 | `--update-snapshots` | false | 欠落または不一致の snapshot を作成・上書きする |
-| `--repo-root <dir>` | 現在のディレクトリ | `settings.gradle`、`agent-client/`、Gradle Wrapper があるリポジトリルート |
+| `--repo-root <dir>` | 現在のディレクトリ | `settings.gradle`、`packages/agent-client/`、Gradle Wrapper があるリポジトリルート |
 | `--profile-dir <dir>` | `<repo>/profile/runs/<run-id>` | 生成する profile。相対パスはリポジトリルート基準 |
 | `--artifacts-dir <dir>` | `<repo>/artifacts/runs/<run-id>` | 成果物ルート。相対パスはリポジトリルート基準 |
 | `--run-id <id>` | 自動生成 | 既定の profile／artifacts ディレクトリに使う ID。`[A-Za-z0-9._-]+` |
-| `--template-output <name>` | なし | 新規生成したワールドを `<repo>/scenario/fixtures/templates/<name>/` に保存する。`source=new` のフィクスチャ専用 |
-| `--startup-timeout-ms <ms>` | 180000 | クライアントブリッジ起動待ちのタイムアウト |
+| `--template-output <name>` | なし | 新規生成したワールドを `<repo>/packages/scenario/fixtures/templates/<name>/` に保存する。`source=new` のフィクスチャ専用 |
+| `--startup-timeout-ms <ms>` | 180000 | クライアント／サーバーブリッジ起動待ちのタイムアウト |
 
 `--profile-dir` と `--artifacts-dir` はリポジトリルート自身やその祖先にはできない（実行時に検証する）。`--profile-dir` / `--artifacts-dir` を明示した場合は、並列実行で衝突しないパスを呼び出し側が指定する。
 
 ### 起動方式と前提
 
-- ランナーは子プロセスとして Gradle Wrapper を起動する: `gradlew.bat --no-daemon --no-configuration-cache --console=plain -Pmce2eClientGameDir=<profile/client> -Pmce2eWindowWidth=1280 -Pmce2eWindowHeight=720 [-Pmce2eQuickPlayWorld=<worldName>] :agent-client:runClient`（POSIX では `gradlew`）。並列実行時に異なる Gradle プロパティの configuration cache が混ざらないよう、configuration cache は無効にしている。
-- `--no-daemon` にして、ランナーが終了させたプロセスツリーだけが残るようにしている。終了時は `ProcessHandle.descendants()` で子（Gradle / Minecraft）を止める。
-- `runClient` はクライアントと統合サーバーの両 Mod をロードする。サンプルは統合サーバーのブリッジを使う。
-- **専用サーバーの自動起動は未実装**。必要な場合は `runServer` を手動で起動する。
-- 1 回の実行で 1 シナリオ。既定では実行ごとに `<repo>/profile/runs/<run-id>`、`<repo>/artifacts/runs/<run-id>`、空きポート 2 つを使うため、既定設定のまま並列実行できる。`--profile-dir` / `--artifacts-dir` を明示した場合は衝突しないパスを指定する。
+- ランナーは子プロセスとして Gradle Wrapper を起動する: `gradlew.bat --no-daemon --no-configuration-cache --console=plain -Pmce2eClientGameDir=<profile/client> -Pmce2eWindowWidth=1280 -Pmce2eWindowHeight=720 [-Pmce2eQuickPlayWorld=<worldName>] :packages:agent-client:runClient`（POSIX では `gradlew`）。並列実行時に異なる Gradle プロパティの configuration cache が混ざらないよう、configuration cache は無効にしている。
+- `--no-daemon` にして、ランナーが終了させたプロセスツリーだけが残るようにしている。正常終了時はブリッジ経由でクライアント／サーバーを止め、応答しない場合だけ `ProcessHandle.descendants()` で子（Gradle / Minecraft）を止める。
+- `runClient` はクライアントと統合サーバーの両 Mod をロードする。`server: integrated` では統合サーバーのブリッジを使う。
+- 専用サーバーでは `gradlew.bat --no-daemon --no-configuration-cache --console=plain -Pmce2eServerGameDir=<profile/server> [-Pmce2eBonusChest=true] :packages:agent-server:runServer` を起動する。クライアントには `-Pmce2eQuickPlayMultiplayer=127.0.0.1:<minecraftServerPort>` を渡す。
+- `server: dedicated` では、ランナーが `:packages:agent-server:runServer` と `:packages:agent-client:runClient` を別プロセスで起動する。サーバーは `profile/runs/<run-id>/server/`、クライアントは `profile/runs/<run-id>/client/` をゲームディレクトリに使う。サーバーの `server.properties` と `eula.txt` はランナーが生成する。
+- 専用サーバーでは、サーバーのブリッジ起動後にクライアントを `--quickPlayMultiplayer 127.0.0.1:<minecraftServerPort>` で接続する。終了時はクライアントへ `/quit`、サーバーへ `stop` コマンドを送り、クライアント→サーバーの順に正常停止する。
+- 1 回の実行で 1 シナリオ。既定では実行ごとに `<repo>/profile/runs/<run-id>`、`<repo>/artifacts/runs/<run-id>`、空きポート（統合は 2 つ、専用はブリッジ 2 つ + Minecraft サーバー 1 つ）を使うため、既定設定のまま並列実行できる。`--profile-dir` / `--artifacts-dir` を明示した場合は衝突しないパスを指定する。
 - snapshot はシナリオの隣で共有される。並列実行では読み取り専用の比較だけを行い、`--update-snapshots` を並列に実行しない。
 - クライアントは自動テスト中の OS マウス入力による干渉を避けるため、マウスグラブを解放し、`pauseOnLostFocus` を実行時に false にする。メニュー画面の撮影時はカーソルを非 UI 位置へ移動する。
-- `source=template` / `source=existing` のフィクスチャは `--quickPlaySingleplayer <worldName>` でワールドに直接入る。`source=new` はタイトル画面から CreateWorldScreen を自動操作する。
-- 起動方法は開発用の Gradle `runClient` を前提とする。本番ランチャーへの jar 配置での起動は未検証。
+- 統合サーバーでは、`source=template` / `source=existing` は `--quickPlaySingleplayer <worldName>` でワールドに直接入り、`source=new` はタイトル画面から CreateWorldScreen を自動操作する。専用サーバーではクライアントを `--quickPlayMultiplayer 127.0.0.1:<minecraftServerPort>` で接続し、`source=new` はサーバー側の `server.properties` で生成する。
+- 起動方法は開発用の Gradle `runClient` / `runServer` を前提とする。本番ランチャーへの jar 配置での起動は未検証。
 - ランナーは Java 25 が必要。Windows 11 で検証済み（Linux / macOS は未検証）。
 
 ### 環境変数でポートとトークンを渡す
 
-ランナーは空き loopback ポートを 2 つとランダムトークンを生成し、子プロセスの環境変数に設定する。
+ランナーは空き loopback ポート（統合はブリッジ 2 つ、専用はブリッジ 2 つ + Minecraft サーバー 1 つ）とランダムトークンを生成し、子プロセスの環境変数に設定する。
 
 | ブリッジ | ポート | トークン |
 | --- | --- | --- |
 | client | `MCE2E_CLIENT_PORT` | `MCE2E_CLIENT_TOKEN` |
 | server | `MCE2E_SERVER_PORT` | `MCE2E_SERVER_TOKEN` |
 
-クライアント／統合サーバーはこの環境変数を読み、発見用ファイル（`<profile>/client/mce2e-client.json`、`mce2e-server.json`）を書く。ランナーは発見用ファイルの `side` / `host` / `port` / `token` / `protocolVersion` が期待値と一致することを確認し、`/health` が期待する side と protocol version を返すまで待つ。
+クライアント／統合サーバーはこの環境変数を読み、発見用ファイル（`<profile>/client/mce2e-client.json`、`mce2e-server.json`）を書く。専用サーバーは `<profile>/server/mce2e-server.json` を書く。ランナーは発見用ファイルの `side` / `host` / `port` / `token` / `protocolVersion` が期待値と一致することを確認し、`/health` が期待する side と protocol version を返すまで待つ。
 
-この経路は実プロセスで検証済み。`artifacts/runs/<run-id>/<scenario>/bridge.json` に生成ポートと照合結果を保存する（トークンは出力しない）:
+この経路は統合サーバー／専用サーバーの実プロセスで検証済み。`artifacts/runs/<run-id>/<scenario>/bridge.json` に生成ポートと照合結果を保存する（トークンは出力しない）:
 
 ```json
 {
+  "serverMode": "dedicated",
   "clientPort": 54371,
   "serverPort": 54372,
+  "minecraftServerPort": 54373,
   "clientDiscoveryMatchedExpected": true,
   "serverDiscoveryMatchedExpected": true,
   "token": "<redacted>"
@@ -194,10 +203,10 @@ runner-cli run --scenario <file> [options]
 ### 待機・タイムアウト・診断
 
 - 固定 sleep ではなく、200ms 間隔の条件ポーリングで画面名・state・要素の出現を待つ。タイトル撮影は `titleFadeComplete: true`、ワールド撮影は `chunksLoaded` / `sectionQueueEmpty` / `playerSectionCompiled` / `firstPersonSettled` / `notificationsClear` を待つ。
-- タイムアウト時は失敗メッセージに加えて、現在の画面、クライアント state、サーバー state、直近のクライアントログを標準エラーと `diagnostics.json` に出す。
+- タイムアウト時は失敗メッセージに加えて、現在の画面、クライアント state、サーバー state、直近のクライアントログ（専用サーバーではサーバーログも）を標準エラーと `diagnostics.json` に出す。
 - 起動待ちでクライアントプロセスが終了した場合は、終了コードとログ末尾を報告する。
 - ステップは最初の失敗で停止し、後続ステップは実行しない。
-- 失敗時はクライアントを停止する前に state / screen / screenshot / diagnostics を収集し、停止後にログをコピーする。
+- 失敗時はクライアント／サーバーを停止する前に state / screen / screenshot / diagnostics を収集し、停止後に両方のログをコピーする。停止はクライアント→サーバーの順。
 
 ### 成果物とレポート
 
@@ -207,13 +216,15 @@ runner-cli run --scenario <file> [options]
 | --- | --- | --- |
 | `result.json` | 常時 | scenario、success、exitCode、durationMs、updateSnapshots、steps、error、diagnostics |
 | `junit.xml` | 常時 | 1 シナリオ = 1 testcase。失敗時は `<failure>` と `<system-out>` |
-| `bridge.json` | 常時 | 生成ポートと発見用ファイル照合結果（トークンなし） |
-| `fixture.json` | フィクスチャ利用時 | フィクスチャ定義、`/fixture/apply` に送った request、適用後の client/server state |
+| `bridge.json` | 常時 | `serverMode`、生成ポート、専用サーバーの `minecraftServerPort`、発見用ファイル照合結果（トークンなし） |
+| `fixture.json` | フィクスチャ利用時 | `serverMode`、フィクスチャ定義、`/fixture/apply` に送った request、適用後の client/server state |
+| `timings.json` | 常時 | profile 準備、fixture 準備、server/client 起動、fixture 適用、steps、shutdown の所要時間 |
 | `screenshot.png` | 失敗時 | 失敗時の画面、または snapshot 不一致時の actual |
 | `diff.png` | snapshot 不一致時 | snapshot と actual の差分画像 |
 | `state.json` / `screen.json` / `server-state.json` | 失敗時 | 取得できた state / UI tree |
 | `diagnostics.json` | 失敗時 | エラー、現在画面、state、直近ログ |
-| `client.log` / `client-gradle.log` | 失敗時 | Minecraft ログと Gradle 出力 |
+| `client.log` / `client-gradle.log` | 失敗時 | クライアントの Minecraft ログと Gradle 出力 |
+| `server.log` / `server-gradle.log` | 失敗時（専用サーバー） | 専用サーバーの Minecraft ログと Gradle 出力 |
 
 `artifacts/`、`profile/`、発見用ファイル（`mce2e-client.json` / `mce2e-server.json`）は `.gitignore` 対象。シナリオの `*-snapshots/` はコミット対象。失敗時の証拠画像は `artifacts/` にのみ保存し、`docs/` には置かない。
 
@@ -230,10 +241,12 @@ runner-cli run --scenario <file> [options]
 
 シナリオのトップレベルに任意の `fixture` を書ける。相対パスはリポジトリルート基準。省略した場合はフィクスチャを適用せず、タイトル画面から始まる。
 
+トップレベルに任意の `server` も書ける。`integrated`（既定）または `dedicated`。`dedicated` はフィクスチャ必須で、ランナーが専用サーバーとクライアントを起動する。
+
 ```json
 {
   "name": "title-smoke",
-  "fixture": "scenario/fixtures/new-normal.json",
+  "fixture": "packages/scenario/fixtures/new-normal.json",
   "steps": [
     {
       "action": "waitForState",
@@ -251,7 +264,7 @@ runner-cli run --scenario <file> [options]
 }
 ```
 
-`fixture` があるシナリオは、ステップ実行前にフィクスチャの準備・ワールド作成／コピー・実行時オプション適用・適用結果の state 検証を行う。サンプルは `scenario/examples/title-smoke.json`（新規生成）、`scenario/examples/fixture-template-void.json`（テンプレート）、`scenario/examples/title-screen.json`（フィクスチャなし）、`scenario/examples/regenerate-void-template.json`（テンプレート再生成）にある。
+`fixture` があるシナリオは、ステップ実行前にフィクスチャの準備・ワールド作成／コピー・実行時オプション適用・適用結果の state 検証を行う。サンプルは `packages/scenario/examples/title-smoke.json`（新規生成・統合サーバー）、`packages/scenario/examples/fixture-template-void.json`（テンプレート・統合サーバー）、`packages/scenario/examples/dedicated-title-smoke.json`（新規生成・専用サーバー）、`packages/scenario/examples/title-screen.json`（フィクスチャなし）、`packages/scenario/examples/regenerate-void-template.json`（テンプレート再生成）にある。
 
 ### ステップ一覧
 
@@ -286,7 +299,7 @@ runner-cli run --scenario <file> [options]
 
 - 保存先: シナリオファイルと同じディレクトリの `<scenario-basename>-snapshots/`。
 - ファイル名: `<name>.png`。`name` は `[A-Za-z0-9._-]+`、`.` / `..` 不可。
-- サンプルの snapshot はコミットする。現在は `title-screen-snapshots/title.png`、`title-smoke-snapshots/world.png`、`fixture-template-void-snapshots/world.png`。
+- サンプルの snapshot はコミットする。現在は `title-screen-snapshots/title.png`、`title-smoke-snapshots/world.png`、`fixture-template-void-snapshots/world.png`、`dedicated-title-smoke-snapshots/world.png`。
 - `--update-snapshots` で作成・上書き。snapshot が無い場合は、フラグなしでは失敗する。並列実行中に `--update-snapshots` を使わない。
 - 比較は `SnapshotDiff`。既定は `channelThreshold = 8`、`maxDiffPixelRatio = 0.001`（0.1%）。
 - 不一致時は actual を `screenshot.png`、差分画像を `diff.png` として `artifacts/runs/<run-id>/<scenario>/` に保存する。
@@ -295,40 +308,55 @@ runner-cli run --scenario <file> [options]
 
 ### サンプルシナリオの内容
 
-`scenario/examples/title-smoke.json` は `fixtures/new-normal.json` を使う:
+`packages/scenario/examples/title-smoke.json` は `fixtures/new-normal.json` を使う:
 
 1. 新規ワールドを seed `1234567890`、normal、構造物あり、ボーナスチェストなし、Survival、Normal、チートありで作成する
 2. セットアップコマンドで固定位置に石プラットフォームを作り、実行時オプションで gamerule・時刻・天候・tick 固定・スポーン地点・プレイヤー位置/回転/体力/空腹/インベントリを設定する
 3. シナリオは seed・難易度・ゲームモード・gamerule・スポーン地点・プレイヤー state を確認し、一人称の構えと通知クリアを待つ
 4. ワールド内 HUD を撮影する（`settleFrames: 2`）
 
-`scenario/examples/title-screen.json` はフィクスチャを使わず、`TitleScreen` と `titleFadeComplete: true` を待ってタイトル画面を撮影する（`settleFrames: 2`, `freezePanorama: true`）。
+`packages/scenario/examples/title-screen.json` はフィクスチャを使わず、`TitleScreen` と `titleFadeComplete: true` を待ってタイトル画面を撮影する（`settleFrames: 2`, `freezePanorama: true`）。
 
-`scenario/examples/fixture-template-void.json` は `fixtures/template-void.json` で `fixtures/templates/void/` をコピーし、quick play で入って実行時オプションを適用して撮影する。
+`packages/scenario/examples/fixture-template-void.json` は `fixtures/template-void.json` で `fixtures/templates/void/` をコピーし、quick play で入って実行時オプションを適用して撮影する。
 
-`scenario/examples/regenerate-void-template.json` は `fixtures/new-void.json` で Void ワールドを作成し、セットアップコマンドで足場を作る。`--template-output void` を付けて実行すると、`fixtures/templates/void/` を再生成できる。
+`packages/scenario/examples/regenerate-void-template.json` は `fixtures/new-void.json` で Void ワールドを作成し、セットアップコマンドで足場を作る。`--template-output void` を付けて実行すると、`fixtures/templates/void/` を再生成できる。
 
 ワールド撮影は、seed 固定だけでは消えないチャンク端の描画タイミング差を避けるため、**固定プラットフォームを真下に見下ろす構図**にしている。あわせて profile で描画距離・チャンクフェード・FPS を固定する（下記）。
 
 ## ワールドフィクスチャ
 
-フィクスチャは「ワールドの生成条件」と「実行時の初期状態」を JSON で定義する。置き場所は `scenario/fixtures/`、シナリオからは `fixture` で参照する。パース・バリデーションは `scenario` モジュール、準備・UI 自動操作・適用は `runner-cli`、実行時オプションの適用は `agent-server` の `POST /fixture/apply` が行う。
+フィクスチャは「ワールドの生成条件」と「実行時の初期状態」を JSON で定義する。置き場所は `packages/scenario/fixtures/`、シナリオからは `fixture` で参照する。パース・バリデーションは `scenario` モジュール、準備・UI 自動操作・適用は `runner-cli`、実行時オプションの適用は `agent-server` の `POST /fixture/apply` が行う。
 
 ### source
 
 | source | 内容 |
 | --- | --- |
-| `new` | CreateWorldScreen を自動操作して新規生成する。`generation` が必須 |
-| `template` | `scenario/fixtures/templates/<template>/` を `profile/runs/<run-id>/client/saves/<worldName>` にコピーし、quick play で入る |
-| `existing` | `existingWorld` をコピーして quick play で入り、実行後に変更をコピーバックする。`acknowledgeDestructive: true` が必須 |
+| `new` | 統合サーバーでは CreateWorldScreen を自動操作して新規生成する。専用サーバーでは `server.properties` から生成する。`generation` が必須 |
+| `template` | 統合サーバーでは `profile/runs/<run-id>/client/saves/<worldName>` にコピーして quick play singleplayer で入る。専用サーバーでは `profile/runs/<run-id>/server/<worldName>` にコピーして quick play multiplayer で接続する |
+| `existing` | `existingWorld` をプロファイル／サーバーのワールドとしてコピーし、実行後に変更をコピーバックする。`acknowledgeDestructive: true` が必須 |
 
 - `worldName` はセーブフォルダ名。`[A-Za-z0-9._-]+` のみ。
 - `template` はテンプレート名。`[A-Za-z0-9._-]+` のみ。
 - `existingWorld` はリポジトリルート基準の相対パスまたは絶対パス。`level.dat` を含むワールドディレクトリであること。
-- `existing` は破壊的変更が元のワールドに残る。コピーイン／コピーバック方式のため、正常終了後に変更が書き戻される。クラッシュや強制終了では書き戻されない。同じ既存ワールドを並列実行しない。
+- `existing` は破壊的変更が元のワールドに残る。コピーイン／コピーバック方式のため、正常終了後に変更が書き戻される。準備時にバックアップ（`<existingWorld>.mce2e-backup`）とジャーナル（`<existingWorld>.mce2e-journal.json`）を作り、コピーバック中のクラッシュでは次回の準備時にバックアップから元ワールドを復元する。実行中のクラッシュでは元ワールドは変更されず、プロファイル側の変更は `<existingWorld>.mce2e-recovery-<timestamp>-<suffix>` に退避される。同じ既存ワールドを並列実行しない。
 - `template` は読み取り専用。テンプレート本体は変更しない。
-- `source=new` は quick play を使わず、タイトル画面から `CreateWorldScreen` の Game / World タブを自動操作する。表示言語は profile の `en_us` 固定。
-- `--template-output <name>` は `source=new` のときだけ指定できる。成功時に生成したワールドを `scenario/fixtures/templates/<name>/` に保存する。
+- 統合サーバーの `source=new` は quick play を使わず、タイトル画面から `CreateWorldScreen` の Game / World タブを自動操作する。表示言語は profile の `en_us` 固定。
+- 専用サーバーの `source=new` は `CreateWorldScreen` を使わず、`server.properties` の `level-seed` / `level-type` / `generator-settings` / `generate-structures` と `--bonusChest` で生成する。
+- 専用サーバーの `template` / `existing` は、サーバーのゲームディレクトリの `level-name` にワールドをコピーしてから起動する。
+- `--template-output <name>` は `source=new` のときだけ指定できる。成功時に生成したワールドを `packages/scenario/fixtures/templates/<name>/` に保存する。
+
+### 専用サーバーでのフィクスチャ
+
+`server: dedicated` では、ランナーが `profile/runs/<run-id>/server/` に `eula.txt` と `server.properties` を生成する。
+
+- `eula.txt` は `eula=true`。オンライン認証を無効化するため `online-mode=false`、`enforce-secure-profile=false`、`white-list=false`、`max-players=4`、`server-ip=127.0.0.1`。
+- `server-port` は実行ごとの空きポート。ブリッジのポートとは別に 1 つ使う。
+- `level-name` はフィクスチャの `worldName`。
+- `source=new` の生成設定: `level-seed`、`level-type`、`generator-settings`、`generate-structures`。`worldType` は `normal` → `minecraft:normal`、`flat` → `minecraft:flat`、`void` → `minecraft:flat` + `minecraft:the_void` の generator-settings、`large_biomes` → `minecraft:large_biomes`、`amplified` → `minecraft:amplified`。
+- `bonusChest` は `server.properties` に項目がないため、`runServer` に `--bonusChest` を渡す。
+- `gamemode` / `difficulty` / `hardcore` は生成時に設定し、`allowCommands` などは `/fixture/apply` でも適用する。
+- `source=template` / `source=existing` は `profile/runs/<run-id>/server/<worldName>` にコピーしてからサーバーを起動する。
+- EULA とオフラインモードは開発環境向けの設定。本番運用向けではない。
 
 ### generation（source=new のみ）
 
@@ -424,31 +452,31 @@ runner-cli run --scenario <file> [options]
 
 ### Void テンプレートの作成・更新
 
-`scenario/fixtures/templates/void/` はコミット済みの Void ワールド。5×5 の石プラットフォームを y=99 に置き、スポーン地点を (2,100,2) にしている。メタ情報は `scenario/fixtures/templates/void.json`。
+`packages/scenario/fixtures/templates/void/` はコミット済みの Void ワールド。5×5 の石プラットフォームを y=99 に置き、スポーン地点を (2,100,2) にしている。メタ情報は `packages/scenario/fixtures/templates/void.json`。
 
 再生成する手順:
 
 ```powershell
 # 1. new-void フィクスチャで Void ワールドを作り、commands で足場を作る
 # 2. 成功時に生成ワールドをテンプレートへ保存する
-java -jar runner-cli\build\libs\runner-cli-0.2.0-all.jar run `
-  --scenario scenario\examples\regenerate-void-template.json `
+java -jar packages/runner-cli\build\libs\runner-cli-0.2.0-all.jar run `
+  --scenario packages/scenario\examples\regenerate-void-template.json `
   --template-output void
 
 # 3. テンプレートを使うサンプルで確認する
-java -jar runner-cli\build\libs\runner-cli-0.2.0-all.jar run `
-  --scenario scenario\examples\fixture-template-void.json
+java -jar packages/runner-cli\build\libs\runner-cli-0.2.0-all.jar run `
+  --scenario packages/scenario\examples\fixture-template-void.json
 ```
 
 保存時に `players`、`logs`、`crash-reports`、`session.lock` などはテンプレートから除外する。ワールド本体（`level.dat`、`dimensions/`、`data/`）と `commands` で作った足場が残る。
 
 ### データパック／リソースパック（設計のみ）
 
-Stage 5 では未実装。将来は `runtime.dataPacks` / `runtime.resourcePacks` にリポジトリ内のパスを書き、profile の `client/datapacks` / `client/resourcepacks` へコピーして有効化する設計にする。テンプレート側に `datapacks/` を含める方法も考えられるが、生成・コピー・有効化の責務を分けるため、フィクスチャ定義から明示的に指定する方を優先する。
+Stage 6 でも未実装。将来は `runtime.dataPacks` / `runtime.resourcePacks` にリポジトリ内のパスを書き、profile の `client/datapacks` / `client/resourcepacks` へコピーして有効化する設計にする。テンプレート側に `datapacks/` を含める方法も考えられるが、生成・コピー・有効化の責務を分けるため、フィクスチャ定義から明示的に指定する方を優先する。
 
 ## 再現性プロファイル
 
-ランナーは実行のたびに `<repo>/profile/runs/<run-id>/` を削除して再生成し、`profile.json` と `options.txt` を書く。`client/` をゲームディレクトリとして `runClient` に渡すため、クライアントの `options.txt` も毎回リセットされる。既定の run id は時刻とランダムサフィックスから自動生成する。
+ランナーは実行のたびに `<repo>/profile/runs/<run-id>/` を削除して再生成し、`profile.json` と `options.txt` を書く。`client/` をゲームディレクトリとして `runClient` に渡すため、クライアントの `options.txt` も毎回リセットされる。専用サーバーでは `server/` をゲームディレクトリとして `runServer` に渡し、`eula.txt` と `server.properties` を生成する。既定の run id は時刻とランダムサフィックスから自動生成する。
 
 生成される主な値:
 
@@ -734,7 +762,7 @@ Stage 5 では未実装。将来は `runtime.dataPacks` / `runtime.resourcePacks
 
 ### 実装の場所
 
-`protocol` モジュールの `dev.mce2e.protocol.snapshot.SnapshotDiff`（JDK の `ImageIO` / `BufferedImage` のみ、Minecraft 非依存）に比較ロジックを置き、単体テスト `SnapshotDiffTest`、CLI `SnapshotDiffMain`、Gradle タスク `:protocol:snapshotDiff` を用意した。ランナーも同じユーティリティを使う。
+`protocol` モジュールの `dev.mce2e.protocol.snapshot.SnapshotDiff`（JDK の `ImageIO` / `BufferedImage` のみ、Minecraft 非依存）に比較ロジックを置き、単体テスト `SnapshotDiffTest`、CLI `SnapshotDiffMain`、Gradle タスク `:packages:protocol:snapshotDiff` を用意した。ランナーも同じユーティリティを使う。
 
 ### 比較方式と既定値
 
@@ -751,8 +779,8 @@ Stage 5 では未実装。将来は `runtime.dataPacks` / `runtime.resourcePacks
 ### 使い方
 
 ```powershell
-.\gradlew.bat :protocol:snapshotDiff --args="--snapshot C:\temp\snapshot.png --actual C:\temp\actual.png"
-.\gradlew.bat :protocol:snapshotDiff --args="--snapshot C:\temp\snapshot.png --actual C:\temp\actual.png --channel-threshold 4 --max-diff-ratio 0.0 --diff-out C:\temp\diff.png"
+.\gradlew.bat :packages:protocol:snapshotDiff --args="--snapshot [absolute-path]"
+.\gradlew.bat :packages:protocol:snapshotDiff --args="--snapshot [absolute-path]"
 ```
 
 `SnapshotDiffMain` は `--snapshot`、`--actual`、`--channel-threshold`、`--max-diff-ratio`、`--diff-out` を受け付ける。
@@ -765,7 +793,7 @@ Stage 5 では未実装。将来は `runtime.dataPacks` / `runtime.resourcePacks
 | `GoldenDiff` | `SnapshotDiff` |
 | `GoldenDiffMain` | `SnapshotDiffMain` |
 | `GoldenDiffTest` | `SnapshotDiffTest` |
-| `:protocol:goldenDiff` | `:protocol:snapshotDiff` |
+| `:packages:protocol:goldenDiff` | `:packages:protocol:snapshotDiff` |
 | `--golden` | `--snapshot` |
 | `goldenSha256` / `goldenWidth` / `goldenHeight` | `snapshotSha256` / `snapshotWidth` / `snapshotHeight` |
 
@@ -777,7 +805,7 @@ Stage 5 では未実装。将来は `runtime.dataPacks` / `runtime.resourcePacks
 ## curl / PowerShell の例（手動 runClient 用）
 
 ```powershell
-$d = Get-Content agent-client/run/mce2e-client.json -Raw | ConvertFrom-Json
+$d = Get-Content packages/agent-client/run/mce2e-client.json -Raw | ConvertFrom-Json
 $h = @{ Authorization = "Bearer $($d.token)" }
 $base = "http://127.0.0.1:$($d.port)"
 
@@ -793,7 +821,7 @@ Invoke-WebRequest "$base/screenshot" -Method Post -Headers $h -ContentType 'appl
 ```
 
 ```bash
-D=agent-client/run/mce2e-client.json
+D=packages/agent-client/run/mce2e-client.json
 TOKEN=$(jq -r .token "$D")
 PORT=$(jq -r .port "$D")
 curl -H "Authorization: Bearer $TOKEN" "http://127.0.0.1:$PORT/state"
@@ -803,7 +831,7 @@ curl -X POST -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/jso
   -d '{"settleFrames":2,"freezePanorama":true}' -o /tmp/shot.png "http://127.0.0.1:$PORT/screenshot"
 ```
 
-サーバーは `agent-server/run/mce2e-server.json`（統合サーバーならクライアントのゲームディレクトリ）を読み、`/state` と `/command` を呼ぶ。
+サーバーは `packages/agent-server/run/mce2e-server.json`（統合サーバーならクライアントのゲームディレクトリ）を読み、`/state` と `/command` を呼ぶ。
 
 ## セキュリティ境界と注意点
 
@@ -812,7 +840,7 @@ curl -X POST -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/jso
 - `/command` はサーバーコンソール（owner 権限）で任意のコマンドを実行できる。トークンを取得できるローカルプロセスはサーバーを完全に操作できると考える。
 - 認証は `Authorization: Bearer` のみ。CORS ヘッダーは返さない。ブラウザからの利用は想定しない。
 - リクエストボディは 1 MiB 上限。スクリーンショットのレスポンスは PNG で 16 MiB 上限。
-- 失敗時のスクリーンショット PNG、差分画像、`artifacts/`、`profile/` は Git 管理外に置き、コミットしない。サンプルの snapshot は `scenario/examples/*-snapshots/` にコミットし、`docs/` には画像を置かない。
+- 失敗時のスクリーンショット PNG、差分画像、`artifacts/`、`profile/` は Git 管理外に置き、コミットしない。サンプルの snapshot は `packages/scenario/examples/*-snapshots/` にコミットし、`docs/` には画像を置かない。
 
 ## Stage 2 レビュー改善
 
@@ -823,13 +851,27 @@ curl -X POST -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/jso
 
 ## 検証結果（2026-12-26）
 
-### Stage 5 の検証
+### Stage 6 の検証
+
+- `./gradlew build` と `./gradlew test` 成功。単体テスト 68 件成功（protocol 25、scenario 18、runner-cli 25）。
+- 統合サーバーの既存サンプル: `title-smoke` 33,840 ms、`fixture-template-void` 29,451 ms、`title-screen` 22,374 ms。すべて exit 0、snapshot 一致（`diffPixels=0`）。
+- 専用サーバーのサンプル `dedicated-title-smoke`: 48,401 ms、exit 0、snapshot 一致（`diffPixels=0`, `maxChannelDelta=0`）。`serverStartupMs=15,858`、`clientStartupMs=14,902`、`fixtureSetupMs=15,399`。
+- 並列実行: 統合 `title-smoke` と専用 `dedicated-title-smoke` を同時実行し、両方 exit 0。wall time 63,311 ms、実行時間は重複。ポートは client 54913 / server 54914 と client 54915 / server 54916 / Minecraft 54917 で重複なし。
+- 専用サーバーの追加確認: `template-void` 54,423 ms、`new-void` 53,870 ms、`existing` 42,680 ms、`new-normal`（`bonusChest=true`）45,457 ms で成功。
+- 起動時間の内訳を `timings.json` に保存するようにした。統合サーバーは client 起動 15,949〜17,368 ms、fixture 適用 10,953〜16,205 ms、steps 319〜4,332 ms。専用サーバーは server 起動 15,858 ms、client 起動 14,902 ms、fixture 適用 15,399 ms、steps 327 ms。
+- クライアント使い回し（1 クライアントで複数シナリオ）は Stage 6 では未実装。既存サンプルはフィクスチャ／ワールドが異なり、切り替えにはワールド再読み込みかクライアント再起動が必要。同じフィクスチャ向けの suite 実行は今後の課題（`docs/stage6/README.md` に設計方針）。
+- `docs/` と README の絶対パスを除去した。ランナーも `result.json` / `junit.xml` / `fixture.json` / `diagnostics.json` / ログコピーを `ReportSanitizer` で相対パス化する。意図的な snapshot 不在で失敗させ、レポートに絶対パスが残らず JUnit XML が parse できることを確認した。
+- 既存ワールドはバックアップとジャーナルで復旧可能にした。`prepared` / `persisting` / `complete` の状態を持ち、次回の準備時に自動復旧する。
+- 新規生成は専用サーバーで `server.properties` を使うようにした。統合サーバーの `source=new` は CreateWorldScreen 自動操作を残している（`docs/stage6/README.md` に調査結果）。
+- 実レポートは `docs/stage6/` に保存している（画像・トークンなし）。詳細は `docs/stage6/README.md`。
+
+### Stage 5 の検証（履歴）
 
 - `./gradlew build` と `./gradlew test` 成功。単体テスト 60 件成功（protocol 25、scenario 16、runner-cli 19）。
 - 新規生成フィクスチャ `new-normal`（`title-smoke.json`）: exit 0。`seed=1234567890`, `generateStructures=true`, `bonusChest=false`, `difficulty=normal`, `defaultGameMode=survival`, `allowCommands=true`, `hardcore=false`, `tickFrozen=true`、gamerule、スポーン地点、プレイヤーの位置・回転・体力・空腹・インベントリを state で確認。snapshot は `match=true`, `diffPixels=0`, `maxChannelDelta=1`（99,614 bytes）。
 - Void テンプレート（`fixture-template-void.json`）: exit 0。`seed=0`, `generateStructures=false`, `bonusChest=false`, `difficulty=normal`, `defaultGameMode=survival`, `allowCommands=true`, `tickFrozen=true` を確認。snapshot は `match=true`, `diffPixels=0`, `maxChannelDelta=3`（103,747 bytes）。
 - タイトル画面（`title-screen.json`）: exit 0。snapshot は `match=true`, `diffPixels=0`, `maxChannelDelta=0`（1,033,835 bytes）。
-- テンプレート再生成（`regenerate-void-template.json --template-output void`）: exit 0。`scenario/fixtures/templates/void/` を更新し、`seed=0`, `generateStructures=false`, `bonusChest=false` を確認。
+- テンプレート再生成（`regenerate-void-template.json --template-output void`）: exit 0。`packages/scenario/fixtures/templates/void/` を更新し、`seed=0`, `generateStructures=false`, `bonusChest=false` を確認。
 - 5 回反復: `title-smoke` 5/5（平均 37,977 ms）、`fixture-template-void` 5/5（平均 29,197 ms）、`title-screen` 5/5（平均 22,586 ms）。全 15 回で snapshot が一致した。
 - 並列 2 本: `title-smoke` と `fixture-template-void` を同時実行し、両方 exit 0。wall time 42,863 ms、実行時間は重複し、client/server ポートと profile／artifacts は別だった（seed も 1234567890 と 0 で分離）。
 - フレーク対策: 一人称の構え・攻撃クールダウン・レシピトーストの完了を `firstPersonSettled` / `notificationsClear` で待つ。メニュー画面の撮影前にカーソルを非 UI 位置へ移動する。並列実行では `--no-configuration-cache`、`pauseOnLostFocus` の実行時 false、マウスグラブ解放を使う。
@@ -837,8 +879,8 @@ curl -X POST -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/jso
 
 ### Stage 4 の検証（履歴）
 
-- `./gradlew build :runner-cli:runnerJar` 成功。単体テスト 49 件成功（protocol 25、scenario 8、runner-cli 16）。
-- サンプルシナリオ `scenario/examples/title-smoke.json` がランナー経由で完走（exit 0）。16 ステップ。
+- `./gradlew build :packages:runner-cli:runnerJar` 成功。単体テスト 49 件成功（protocol 25、scenario 8、runner-cli 16）。
+- サンプルシナリオ `packages/scenario/examples/title-smoke.json` がランナー経由で完走（exit 0）。16 ステップ。
   - タイトル snapshot: `match:true`, `diffPixels:0`, `maxChannelDelta:0`, 1,033,835 bytes
   - ワールド snapshot: `match:true`, `diffPixels:0`, `maxChannelDelta:2`, 116,573 bytes
 - サンプルの `bridge.json` で、生成ポート（例: client 54371 / server 54372）と発見用ファイルの照合結果が両方 `true` になることを確認した（実プロセス起動）。
@@ -888,15 +930,16 @@ Stage 2 の実レスポンスは `docs/stage2/` に保存している（トー�
 
 ## 未解決点・制約・次の段階への申し送り
 
-- ランナーはクライアントを Gradle の `runClient` で起動し、統合サーバーを使う。**専用サーバーの自動起動は未実装**。
-- 既定では実行ごとに profile・artifacts・ポートを分離するため並列実行できる。`--profile-dir` / `--artifacts-dir` を明示する場合は衝突しないパスを指定する。`--update-snapshots` の並列実行は不可。
-- `source=new` の UI 自動操作は Minecraft 26.4.1 の CreateWorldScreen / CreateFlatWorldScreen / PresetFlatWorldScreen のウィジェット構成と profile の `en_us` に依存する。Minecraft の UI 変更でパスやラベルが変わった場合は追従が必要。
+- ランナーは統合サーバー（`runClient` のみ）と専用サーバー（`runServer` + `runClient`）の両方を起動できる。専用サーバーは開発環境向けに `online-mode=false` と `eula=true` を自動設定する。
+- 既定では実行ごとに profile・artifacts・ポートを分離するため並列実行できる。専用サーバーはブリッジ 2 つに加えて Minecraft サーバー用のポートを 1 つ使う。`--profile-dir` / `--artifacts-dir` を明示する場合は衝突しないパスを指定する。`--update-snapshots` の並列実行は不可。
+- 1 回のクライアント起動で複数シナリオを実行するクライアント使い回しは未実装。起動時間の測定結果と、同一フィクスチャ向け suite の設計方針は `docs/stage6/README.md` に記載した。
+- 統合サーバーの `source=new` の UI 自動操作は Minecraft 26.4.1 の CreateWorldScreen / CreateFlatWorldScreen / PresetFlatWorldScreen のウィジェット構成と profile の `en_us` に依存する。Minecraft の UI 変更でパスやラベルが変わった場合は追従が必要。専用サーバーの `source=new` は `server.properties` を使う。
 - `titleFadeComplete` / `firstPersonSettled` / `notificationsClear` は Minecraft 26.4.1 クライアント内部のフィールド（TitleScreen.fading、FirstPersonHandsAndItems の高さ、ToastManager のキュー）を reflection で読む。バージョン変更時は追従が必要。
-- `source=existing` はコピーイン／コピーバック方式。正常終了時に変更を元のワールドへ書き戻すが、クラッシュや強制終了では失われる。同じ既存ワールドを並列実行しない。
+- `source=existing` はコピーイン／コピーバック方式。準備時にバックアップとジャーナルを作り、コピーバック中のクラッシュは次回の準備時に復元する。実行中のクラッシュでは元ワールドを変更せず、プロファイル側の変更をリカバリディレクトリへ退避する。同じ既存ワールドを並列実行しない。
 - データパック／リソースパックの適用は未実装（設計のみ README に記載）。
-- `--template-output` は `source=new` のフィクスチャ専用。テンプレートは `scenario/fixtures/templates/<name>/` に保存される。
+- `--template-output` は `source=new` のフィクスチャ専用。テンプレートは `packages/scenario/fixtures/templates/<name>/` に保存される。
 - ランナーは Java 25 を要求する。Windows 11 で検証済み。Linux / macOS は未検証。
-- 起動方法は開発用 `runClient` 前提。本番ランチャーへの jar 配置での起動は未検証。
+- 起動方法は開発用 `runClient` / `runServer` 前提。本番ランチャーへの jar 配置での起動は未検証。
 - サンプルのワールド撮影は、チャンク端の描画タイミング差を避けるため、低ビューディスタンス・低 FPS・固定プラットフォームを見下ろす構図にしている。一般的なワールドの見た目を評価する用途ではない。
 - snapshot 比較は画像全体のピクセル比較のみで、比較領域のマスクやテキスト／画像の意味比較はない。
 - `settleFrames` は 0〜120。サンプルは条件待ちの後に 2 フレームだけ待つ。
@@ -908,7 +951,9 @@ Stage 2 の実レスポンスは `docs/stage2/` に保存している（トー�
 - ウィンドウサイズは開発用 `runClient` のプログラム引数で固定している。`options.txt` の `overrideWidth` / `overrideHeight` は dev 起動では効かなかった。
 - サーバーの `dimension` / `time` / `weather` / `seed` は overworld 基準。プレイヤーごとのディメンションは `players` に含む。
 - 発見用ファイルのパーミッション制限はベストエフォート。Windows の ACL を厳密に保証するものではない。
-- 環境変数によるポート／トークン上書きは、ランナー経由の実プロセス（クライアント＋統合サーバー）で確認した。専用 `runServer` をランナーが起動する経路は未実装。
+- 環境変数によるポート／トークン上書きは、ランナー経由の実プロセス（クライアント＋統合サーバー、クライアント＋専用サーバー）で確認した。
+- `docs/` の実レポートは相対パス化し、ランナーも今後のレポート生成で Windows 絶対パスを `[absolute-path]` に置換する。
+- CI 組み込みは行っていない（Public Repo 化する段階で行う方針）。
 - 検証環境は Windows 11 + NVIDIA GeForce RTX 3060（Vulkan）のみ。Linux / macOS や他 GPU バックエンドは未検証。
 - NeoForge 26.4.1.5-beta は beta 版。Gradle は公式 MDK 固定の 9.2.1 のまま（公式の現行版は 9.9.4）。
 - JUnit XML はランナーが `artifacts/runs/<run-id>/<scenario>/junit.xml` に出す外部レポートで、Gradle の `test` タスクには統合していない。
