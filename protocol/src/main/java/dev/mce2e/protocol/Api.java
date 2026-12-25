@@ -1,0 +1,66 @@
+package dev.mce2e.protocol;
+
+import java.util.List;
+import java.util.Map;
+
+public final class Api {
+    private Api() {}
+
+    public record Success(boolean ok, Object data) {}
+
+    public record Failure(boolean ok, Error error) {}
+
+    public record Error(String code, String message, Map<String, Object> details) {}
+
+    public record Health(String status, String protocolVersion, String side, String modId, String modVersion) {}
+
+    public record ClientState(
+            boolean inWorld,
+            String screen,
+            String screenTitle,
+            String player,
+            String dimension,
+            boolean integratedServer
+    ) {}
+
+    public record ScreenSnapshot(String screen, String title, int width, int height, UiNode root) {}
+
+    public record UiNode(
+            String path,
+            String type,
+            String kind,
+            String label,
+            int x,
+            int y,
+            int width,
+            int height,
+            boolean enabled,
+            boolean visible,
+            boolean focused,
+            String value,
+            List<UiNode> children
+    ) {}
+
+    public record ClickResult(String path, String type, String label, String screenAfter) {}
+
+    public record TextResult(String path, String type, String value) {}
+
+    public record KeyResult(String key, boolean handled, String screenAfter) {}
+
+    public record ServerState(
+            int tick,
+            String dimension,
+            List<String> dimensions,
+            List<PlayerInfo> players,
+            TimeInfo time,
+            WeatherInfo weather
+    ) {}
+
+    public record PlayerInfo(String name, String uuid, String dimension, double x, double y, double z) {}
+
+    public record TimeInfo(long gameTime, long dayTime) {}
+
+    public record WeatherInfo(boolean raining, boolean thundering, float rainLevel, float thunderLevel) {}
+
+    public record CommandResult(boolean success, int result, List<String> output) {}
+}

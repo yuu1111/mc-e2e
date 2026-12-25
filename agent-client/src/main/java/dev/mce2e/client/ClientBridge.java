@@ -1,0 +1,204 @@
+package dev.mce2e.client;
+
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonPrimitive;
+import dev.mce2e.protocol.Api;
+import dev.mce2e.protocol.BridgeException;
+import dev.mce2e.protocol.BridgeHttpServer;
+import dev.mce2e.protocol.MainThreadExecutor;
+import dev.mce2e.protocol.Protocol;
+import com.mojang.blaze3d.platform.InputConstants;
+import java.util.Locale;
+import net.minecraft.client.InputType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.components.events.GuiEventListener;
+import net.minecraft.client.gui.navigation.ScreenRectangle;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.input.MouseButtonInfo;
+
+final class ClientBridge {
+    private ClientBridge() {}
+
+    static void registerRoutes(BridgeHttpServer server) {
+        Minecraft minecraft = Minecraft.getInstance();
+        MainThreadExecutor mainThread = new MainThreadExecutor(minecraft::execute, Protocol.CLIENT_TIMEOUT_MS);
+        server.register("GET", "/state", request -> state(mainThread));
+        server.register("GET", "/screen", request -> screen(mainThread));
+        server.register("POST", "/click", request -> click(mainThread, request));
+        server.register("POST", "/text", request -> text(mainThread, request));
+        server.register("POST", "/key", request -> key(mainThread, request));
+    }
+
+    private static Api.ClientState state(MainThreadExecutor mainThread) {
+        return mainThread.call(() -> {
+            Minecraft minecraft = Minecraft.getInstance();
+            Screen screen = minecraft.gui.screen();
+            return new Api.ClientState(
+                    minecraft.level != null,
+                    screen == null ? null : screen.getClass().getSimpleName(),
+                    screen == null ? null : screen.getTitle().getString(),
+                    minecraft.player == null ? null : minecraft.player.getName().getString(),
+                    minecraft.level == null ? null : minecraft.level.dimension().identifier().toString(),
+                    minecraft.getSingleplayerServer() != null
+            );
+        });
+    }
+
+    private static Api.ScreenSnapshot screen(MainThreadExecutor mainThread) {
+        return mainThread.call(() -> {
+            Screen screen = currentScreen();
+            return ClientUiTree.snapshot(screen);
+        });
+    }
+
+    private static Api.ClickResult click(MainThreadExecutor mainThread, JsonObject request) {
+        TargetSelector selector = TargetSelector.parse(request);
+        return mainThread.call(() -> {
+            Minecraft minecraft = Minecraft.getInstance();
+            Screen screen = currentScreen();
+            ClientUiTree.ElementRef target = ClientUiTree.resolve(screen, selector.path(), selector.label());
+            GuiEventListener element = target.element();
+            if (element == screen) {
+                throw BridgeException.unprocessable(Protocol.NOT_CLICKABLE, "Target is not a clickable element");
+            }
+            if (element instanceof AbstractWidget widget && !widget.isActive()) {
+                throw BridgeException.unprocessable(Protocol.ELEMENT_DISABLED, "Target element is disabled or not visible");
+            }
+            ScreenRectangle rectangle = element.getRectangle();
+            if (rectangle.width() <= 0 || rectangle.height() <= 0) {
+                throw BridgeException.unprocessable(Protocol.NOT_CLICKABLE, "Target element has no clickable area");
+            }
+            double x = rectangle.left() + rectangle.width() / 2.0;
+            double y = rectangle.top() + rectangle.height() / 2.0;
+            MouseButtonEvent event = new MouseButtonEvent(x, y, new MouseButtonInfo(1, 0));
+            minecraft.setLastInputType(InputType.MOUSE);
+            boolean handled = element.mouseClicked(event, false);
+            if (!handled) {
+                throw BridgeException.unprocessable(Protocol.NOT_CLICKABLE, "Target element did not handle the click");
+            }
+            if (minecraft.gui.screen() == screen) {
+                if (element.shouldTakeFocusAfterInteraction()) {
+                    screen.setFocused(element);
+                }
+                element.mouseReleased(event);
+            }
+            return new Api.ClickResult(target.path(), target.type(), target.label(), currentScreenName());
+        });
+    }
+
+    private static Api.TextResult text(MainThreadExecutor mainThread, JsonObject request) {
+        TargetSelector selector = TargetSelector.parse(request);
+        String text = requiredString(request, "text");
+        return mainThread.call(() -> {
+            Screen screen = currentScreen();
+            ClientUiTree.ElementRef target = ClientUiTree.resolve(screen, selector.path(), selector.label());
+            if (!(target.element() instanceof EditBox editBox)) {
+                throw BridgeException.unprocessable(Protocol.NOT_TEXT_INPUT, "Target element is not a text input");
+            }
+            if (!editBox.isActive()) {
+                throw BridgeException.unprocessable(Protocol.ELEMENT_DISABLED, "Target element is disabled or not visible");
+            }
+            screen.setFocused(editBox);
+            editBox.setValue(text);
+            return new Api.TextResult(target.path(), target.type(), editBox.getValue());
+        });
+    }
+
+    private static Api.KeyResult key(MainThreadExecutor mainThread, JsonObject request) {
+        String keyName = requiredString(request, "key");
+        ClientKeys.KeyInput key = ClientKeys.resolve(keyName);
+        int modifiers = parseModifiers(request);
+        boolean repeat = optionalBoolean(request, "repeat", false);
+        return mainThread.call(() -> {
+            Screen screen = currentScreen();
+            KeyEvent event = new KeyEvent(key.scancode(), key.keycode(), modifiers, repeat);
+            boolean handled = screen.keyPressed(event);
+            return new Api.KeyResult(keyName, handled, currentScreenName());
+        });
+    }
+
+    private static Screen currentScreen() {
+        Screen screen = Minecraft.getInstance().gui.screen();
+        if (screen == null) {
+            throw BridgeException.conflict(Protocol.NO_SCREEN, "No screen is currently open");
+        }
+        return screen;
+    }
+
+    private static String currentScreenName() {
+        Screen screen = Minecraft.getInstance().gui.screen();
+        return screen == null ? null : screen.getClass().getSimpleName();
+    }
+
+    private static int parseModifiers(JsonObject request) {
+        JsonElement element = request.get("modifiers");
+        if (element == null || element.isJsonNull()) {
+            return 0;
+        }
+        if (!element.isJsonArray()) {
+            throw BridgeException.badRequest(Protocol.INVALID_REQUEST, "'modifiers' must be an array of strings");
+        }
+        int mask = 0;
+        JsonArray array = element.getAsJsonArray();
+        for (JsonElement item : array) {
+            if (!item.isJsonPrimitive() || !item.getAsJsonPrimitive().isString()) {
+                throw BridgeException.badRequest(Protocol.INVALID_REQUEST, "'modifiers' must be an array of strings");
+            }
+            mask |= switch (item.getAsString().toLowerCase(Locale.ROOT)) {
+                case "shift" -> InputConstants.MOD_SHIFT;
+                case "ctrl", "control" -> InputConstants.MOD_CONTROL;
+                case "alt" -> InputConstants.MOD_ALT;
+                case "super", "meta" -> InputConstants.MOD_SUPER;
+                default -> throw BridgeException.badRequest(Protocol.INVALID_REQUEST, "Unknown modifier: " + item.getAsString());
+            };
+        }
+        return mask;
+    }
+
+    private static String requiredString(JsonObject request, String name) {
+        String value = optionalString(request, name);
+        if (value == null) {
+            throw BridgeException.badRequest(Protocol.INVALID_REQUEST, "Missing required string field '" + name + "'");
+        }
+        return value;
+    }
+
+    private static String optionalString(JsonObject request, String name) {
+        JsonElement element = request.get(name);
+        if (element == null || element.isJsonNull()) {
+            return null;
+        }
+        if (!element.isJsonPrimitive() || !element.getAsJsonPrimitive().isString()) {
+            throw BridgeException.badRequest(Protocol.INVALID_REQUEST, "Field '" + name + "' must be a string");
+        }
+        return element.getAsString();
+    }
+
+    private static boolean optionalBoolean(JsonObject request, String name, boolean defaultValue) {
+        JsonElement element = request.get(name);
+        if (element == null || element.isJsonNull()) {
+            return defaultValue;
+        }
+        if (!element.isJsonPrimitive() || !element.getAsJsonPrimitive().isBoolean()) {
+            throw BridgeException.badRequest(Protocol.INVALID_REQUEST, "Field '" + name + "' must be a boolean");
+        }
+        return element.getAsBoolean();
+    }
+
+    private record TargetSelector(String path, String label) {
+        static TargetSelector parse(JsonObject request) {
+            String path = optionalString(request, "path");
+            String label = optionalString(request, "label");
+            if ((path == null) == (label == null)) {
+                throw BridgeException.badRequest(Protocol.INVALID_REQUEST, "Specify exactly one of 'path' or 'label'");
+            }
+            return new TargetSelector(path, label);
+        }
+    }
+}

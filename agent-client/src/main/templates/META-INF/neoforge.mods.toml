@@ -6,7 +6,7 @@ version="${mod_version}"
 displayName="${mod_name}"
 authors="yuu1111"
 description='''
-Minecraft Java Edition E2E/agent testing platform.
+Client-side loopback bridge for mc-e2e.
 '''
 
 [[dependencies.${mod_id}]]
