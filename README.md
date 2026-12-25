@@ -76,4 +76,4 @@ mc-e2e/
 
 ## ライセンス
 
-Mod 本体のライセンスは `All Rights Reserved`（`gradle.properties`）。Gradle Wrapper とビルド設定の雛形は公式 [NeoForge MDK](https://github.com/NeoForgeMDKs/MDK-26.4.1-ModDevGradle) を基にしており、その MIT ライセンスは `TEMPLATE_LICENSE.txt` に含む。
+本プロジェクトは MIT License（[LICENSE](LICENSE)）。Gradle Wrapper とビルド設定の雛形は公式 [NeoForge MDK](https://github.com/NeoForgeMDKs/MDK-26.4.1-ModDevGradle) を基にしており、その MIT ライセンスは `TEMPLATE_LICENSE.txt` に含む。
