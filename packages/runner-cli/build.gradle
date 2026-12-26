@@ -24,6 +24,8 @@ test {
     useJUnitPlatform()
 }
 
+apply from: rootProject.file('gradle/freshness.gradle')
+
 tasks.register('runnerJar', Jar) {
     dependsOn ':packages:agent-client:prepareDirectLaunch', ':packages:agent-server:prepareDirectLaunch'
     archiveClassifier = 'all'
@@ -31,6 +33,7 @@ tasks.register('runnerJar', Jar) {
         attributes 'Main-Class': 'dev.mce2e.runner.Main'
     }
     from sourceSets.main.output
+    from(tasks.named('recordRunnerInputs')) { into 'META-INF/mce2e' }
     dependsOn configurations.runtimeClasspath
     from { configurations.runtimeClasspath.collect { it.isDirectory() ? it : zipTree(it) } }
     duplicatesStrategy = DuplicatesStrategy.EXCLUDE

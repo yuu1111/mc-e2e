@@ -29,7 +29,6 @@ import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.player.FirstPersonHandsAndItems;
-import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.input.MouseButtonInfo;
 
@@ -43,7 +42,19 @@ final class ClientBridge {
         server.register("GET", "/screen", request -> screen(mainThread));
         server.register("POST", "/click", request -> click(mainThread, request));
         server.register("POST", "/text", request -> text(mainThread, request));
-        server.register("POST", "/key", request -> key(mainThread, request));
+        server.register("POST", "/key", request -> input("key", request));
+        server.register("POST", "/mouse", request -> input("mouse", request));
+        server.register("POST", "/gameplay", request -> {
+            String action = requiredString(request, "action");
+            return switch (action) {
+                case "give", "teleport" -> ServerActions.send(request, mainThread);
+                case "look", "move", "interact", "place", "dig", "attack" -> Gameplay.execute(request);
+                default -> throw BridgeException.badRequest(Protocol.INVALID_REQUEST, "Unknown gameplay action");
+            };
+        });
+        server.register("POST", "/observe", Gameplay::observe);
+        server.register("GET", "/packs", request -> mainThread.call(() -> ClientPacks.loaded(minecraft)));
+        Observation.register(server);
         server.register("POST", "/screenshot", request -> screenshot(screenshotService, request));
         server.register("POST", "/quit", request -> quit(mainThread));
         server.register("POST", "/world/create", new IntegratedWorldCreator(minecraft)::create);
@@ -259,17 +270,9 @@ final class ClientBridge {
         });
     }
 
-    private static Api.KeyResult key(MainThreadExecutor mainThread, JsonObject request) {
-        String keyName = requiredString(request, "key");
-        ClientKeys.KeyInput key = ClientKeys.resolve(keyName);
-        int modifiers = parseModifiers(request);
-        boolean repeat = optionalBoolean(request, "repeat", false);
-        return mainThread.call(() -> {
-            Screen screen = currentScreen();
-            KeyEvent event = new KeyEvent(key.scancode(), key.keycode(), modifiers, repeat);
-            boolean handled = screen.keyPressed(event);
-            return new Api.KeyResult(keyName, handled, currentScreenName());
-        });
+    private static JsonObject input(String action, JsonObject request) {
+        request.addProperty("action", action);
+        return GameInput.execute(request);
     }
 
     private static void focusWithAncestors(Screen screen, String path, GuiEventListener element) {
@@ -303,7 +306,7 @@ final class ClientBridge {
         return screen == null ? null : screen.getClass().getSimpleName();
     }
 
-    private static int parseModifiers(JsonObject request) {
+    static int parseModifiers(JsonObject request) {
         JsonElement element = request.get("modifiers");
         if (element == null || element.isJsonNull()) {
             return 0;

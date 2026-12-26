@@ -1,0 +1,20 @@
+{
+  "name": "survival-dig",
+  "fixture": "packages/scenario/fixtures/survival-dig.json",
+  "steps": [
+    {"action":"dig", "x":2, "y":100, "z":4, "expect":{"block":"minecraft:air"}},
+    {"action":"command", "command":"execute if block 2 100 4 minecraft:air"},
+    {"action":"give", "item":"minecraft:bucket", "slot":0},
+    {"action":"observe", "target":"hand", "expect":{"item":"minecraft:bucket"}},
+    {"action":"interact", "target":"entity", "entity":"minecraft:cow"},
+    {"action":"observe", "target":"hand", "expect":{"item":"minecraft:milk_bucket"}},
+    {"action":"waitForState", "server":{"players":[{"inventory":{"hotbar.0":"minecraft:milk_bucket"}}]}, "timeoutMs":5000},
+    {"action":"dig", "x":9, "y":99, "z":2, "expect":{"success":false,"reason":"out_of_reach"}},
+    {"action":"move", "direction":"forward", "distance":10, "ticks":3, "expect":{"success":false,"reason":"distance_not_reached"}},
+    {"action":"key", "key":"e", "mode":"hold", "ticks":2},
+    {"action":"waitForScreen", "screen":"InventoryScreen", "timeoutMs":5000},
+    {"action":"look", "yaw":10, "pitch":0, "expect":{"success":false,"reason":"screen_open"}},
+    {"action":"key", "key":"escape"},
+    {"action":"waitForState", "client":{"screen":null}}
+  ]
+}

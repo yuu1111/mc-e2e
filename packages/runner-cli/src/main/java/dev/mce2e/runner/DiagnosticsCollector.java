@@ -23,6 +23,7 @@ public final class DiagnosticsCollector {
             JsonObject clientState,
             JsonObject serverState,
             JsonObject screenTree,
+            JsonObject clientLogs,
             String recentClientLog,
             String recentClientGradleLog,
             String recentServerLog,
@@ -49,6 +50,7 @@ public final class DiagnosticsCollector {
             map.put("currentScreen", currentScreen);
             map.put("clientState", clientState);
             map.put("serverState", serverState);
+            map.put("clientLogs", clientLogs);
             map.put("recentClientLog", recentClientLog);
             map.put("recentClientGradleLog", recentClientGradleLog);
             map.put("recentServerLog", recentServerLog);
@@ -67,6 +69,7 @@ public final class DiagnosticsCollector {
         JsonObject clientState = null;
         JsonObject screenTree = null;
         JsonObject serverState = null;
+        JsonObject clientLogs = null;
         if (client != null) {
             try {
                 clientState = client.getState();
@@ -74,6 +77,14 @@ public final class DiagnosticsCollector {
             }
             try {
                 screenTree = client.getScreen();
+            } catch (Exception ignored) {
+            }
+            try {
+                JsonObject request = new JsonObject();
+                request.addProperty("action", "logs");
+                request.addProperty("level", "WARN");
+                request.addProperty("limit", LOG_TAIL_LINES);
+                clientLogs = client.postData("/logs", request, 2_000);
             } catch (Exception ignored) {
             }
         }
@@ -105,7 +116,8 @@ public final class DiagnosticsCollector {
                 serverGradleLog = ReportSanitizer.sanitize(BridgeClient.tail(profile.serverGradleLog(), LOG_TAIL_LINES), repoRoot);
             }
         }
-        return new Diagnostics(currentScreen, clientState, serverState, screenTree, latestLog, gradleLog, serverLog, serverGradleLog);
+        return new Diagnostics(currentScreen, clientState, serverState, screenTree, clientLogs,
+                latestLog, gradleLog, serverLog, serverGradleLog);
     }
 
     public static void writeFailureArtifacts(
@@ -148,14 +160,8 @@ public final class DiagnosticsCollector {
         diagnosticsMap.put("error", ReportSanitizer.sanitize(failure == null ? null : failure.getMessage(), repoRoot));
         diagnosticsMap.put("stepIndex", failure == null ? null : failure.stepIndex());
         diagnosticsMap.put("action", failure == null ? null : failure.action());
-        diagnosticsMap.put("currentScreen", diagnostics.currentScreen());
-        diagnosticsMap.put("clientState", diagnostics.clientState());
-        diagnosticsMap.put("serverState", diagnostics.serverState());
+        diagnosticsMap.putAll(diagnostics.toMap());
         diagnosticsMap.put("hasScreenshot", hasScreenshot);
-        diagnosticsMap.put("recentClientLog", diagnostics.recentClientLog());
-        diagnosticsMap.put("recentClientGradleLog", diagnostics.recentClientGradleLog());
-        diagnosticsMap.put("recentServerLog", diagnostics.recentServerLog());
-        diagnosticsMap.put("recentServerGradleLog", diagnostics.recentServerGradleLog());
         Files.writeString(artifactsDir.resolve("diagnostics.json"), PRETTY.toJson(diagnosticsMap) + System.lineSeparator(), StandardCharsets.UTF_8);
     }
 

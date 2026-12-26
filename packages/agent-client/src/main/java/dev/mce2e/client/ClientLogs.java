@@ -1,0 +1,102 @@
+package dev.mce2e.client;
+
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import dev.mce2e.protocol.BridgeException;
+import dev.mce2e.protocol.Protocol;
+import java.io.IOException;
+import java.nio.ByteBuffer;
+import java.nio.channels.FileChannel;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
+import java.util.ArrayDeque;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import net.neoforged.fml.ModList;
+
+final class ClientLogs {
+    private static final int MAX_BYTES = 1 << 20;
+    private static final List<String> LEVELS = List.of("TRACE", "DEBUG", "INFO", "WARN", "ERROR", "FATAL");
+    private static final Pattern ENTRY = Pattern.compile(
+            "^\\[([^]]+)] \\[[^]]+/([A-Z]+)] \\[([^]/]+)(?:/([^]]*))?]: (.*)$");
+    private static final Pattern SENSITIVE = Pattern.compile(
+            "(?i)token|bearer|authorization|password|secret|api[-_]?key|cookie|session id|private key");
+    private static final Pattern PATH = Pattern.compile("[A-Za-z]:[/\\\\]|\\\\\\\\|(?:^|[\\s=:(\"\'])/");
+
+    private ClientLogs() {}
+
+    static JsonObject read(Path path, JsonObject request) {
+        int limit = Observation.positiveInt(request, "limit", 40, 200);
+        String level = option(request, "level", "TRACE").toUpperCase(Locale.ROOT);
+        int minimum = LEVELS.indexOf(level);
+        if (minimum < 0) throw BridgeException.badRequest(Protocol.INVALID_REQUEST, "Unknown log level");
+        String mod = option(request, "mod", "").toLowerCase(Locale.ROOT);
+        Set<String> classes = modClasses(mod);
+        ArrayDeque<JsonObject> matches = new ArrayDeque<>();
+        boolean truncated;
+        try (FileChannel file = FileChannel.open(path)) {
+            long size = file.size();
+            truncated = size > MAX_BYTES;
+            ByteBuffer bytes = ByteBuffer.allocate((int) Math.min(size, MAX_BYTES));
+            file.position(size - bytes.capacity());
+            while (bytes.hasRemaining() && file.read(bytes) > 0) {}
+            String tail = StandardCharsets.UTF_8.decode(bytes.flip()).toString();
+            tail.lines().skip(truncated ? 1 : 0).forEach(line -> {
+                Matcher entry = ENTRY.matcher(line);
+                if (!entry.matches() || LEVELS.indexOf(entry.group(2)) < minimum) return;
+                String logger = entry.group(3);
+                String marker = entry.group(4);
+                if (!classes.contains(logger) && !logger.toLowerCase(Locale.ROOT).contains(mod)
+                        && (marker == null || !marker.equalsIgnoreCase(mod))) return;
+                JsonObject item = new JsonObject();
+                item.addProperty("time", safe(entry.group(1)));
+                item.addProperty("level", entry.group(2));
+                item.addProperty("logger", safe(logger));
+                if (marker != null && !marker.isEmpty()) item.addProperty("marker", safe(marker));
+                item.addProperty("message", safe(entry.group(5)));
+                if (matches.size() == limit) matches.removeFirst();
+                matches.addLast(item);
+            });
+        } catch (IOException e) {
+            return Observation.result(false, "client log unavailable");
+        }
+        JsonObject response = Observation.result(true, "ok");
+        JsonArray entries = new JsonArray();
+        matches.forEach(entries::add);
+        response.add("entries", entries);
+        response.addProperty("count", entries.size());
+        response.addProperty("tailOnly", truncated);
+        return response;
+    }
+
+    private static Set<String> modClasses(String mod) {
+        if (mod.isEmpty()) return Set.of();
+        var info = ModList.get().getModFileById(mod);
+        if (info == null) return Set.of();
+        Set<String> classes = new HashSet<>();
+        for (var data : info.getFile().getScanResult().getClasses()) {
+            classes.add(data.clazz().getClassName());
+        }
+        return classes;
+    }
+
+    private static String option(JsonObject request, String name, String fallback) {
+        JsonElement value = request.get(name);
+        if (value == null) return fallback;
+        if (!value.isJsonPrimitive() || !value.getAsJsonPrimitive().isString()
+                || value.getAsString().isBlank() || value.getAsString().length() > 128) {
+            throw BridgeException.badRequest(Protocol.INVALID_REQUEST, name + " must contain 1..128 characters");
+        }
+        return value.getAsString();
+    }
+
+    private static String safe(String value) {
+        if (SENSITIVE.matcher(value).find() || PATH.matcher(value).find()) return "[redacted]";
+        return value.length() <= 1024 ? value : value.substring(0, 1024) + "…";
+    }
+}

@@ -1,0 +1,15 @@
+def runner = project.name == 'runner-cli'
+def target = runner ? 'runner' : project.name.substring('agent-'.length())
+def stamp = layout.buildDirectory.file(runner ? 'generated/freshness/runner.sha256' : 'direct/inputs.sha256')
+def source = rootProject.file('packages/runner-cli/src/main/java/dev/mce2e/runner/BuildFreshness.java')
+def toolchainLauncher = javaToolchains.launcherFor(java.toolchain)
+
+tasks.register(runner ? 'recordRunnerInputs' : 'prepareDirectLaunch', JavaExec) {
+    dependsOn(runner ? 'classes' : 'writeDirectLaunchArgs')
+    javaLauncher = toolchainLauncher
+    // Mod 単体の準備で CLI 全体のコンパイルを要求しない。
+    mainClass = source.absolutePath
+    args rootProject.projectDir.absolutePath, target, stamp.get().asFile.absolutePath
+    outputs.file(stamp)
+    outputs.upToDateWhen { false }
+}

@@ -1,0 +1,49 @@
+[
+  {
+    "runId": "s9-ppi",
+    "loadedPacks": {
+      "dataPacks": [
+        "vanilla",
+        "mod_data",
+        "mod/mce2e_server",
+        "mod/mce2e_client",
+        "mod/neoforge",
+        "file/mce2e-data"
+      ],
+      "resourcePacks": [
+        "vanilla",
+        "vanilla",
+        "file/mce2e-resources",
+        "mod_resources",
+        "mod/mce2e_server",
+        "mod/mce2e_client",
+        "mod/neoforge"
+      ]
+    },
+    "serverMode": "integrated",
+    "keep_inventory": "true"
+  },
+  {
+    "runId": "s9-ppd",
+    "loadedPacks": {
+      "dataPacks": [
+        "vanilla",
+        "file/mce2e-data",
+        "mod_data",
+        "mod/mce2e_server",
+        "mod/neoforge"
+      ],
+      "resourcePacks": [
+        "vanilla",
+        "vanilla",
+        "file/mce2e-resources",
+        "mod_resources",
+        "mod/mce2e_server",
+        "mod/mce2e_client",
+        "mod/neoforge"
+      ]
+    },
+    "serverMode": "dedicated",
+    "keep_inventory": "true"
+  }
+]

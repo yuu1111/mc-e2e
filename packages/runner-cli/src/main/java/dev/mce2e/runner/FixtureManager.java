@@ -86,6 +86,7 @@ final class FixtureManager {
                 copyDirectory(existingSource, target, VOLATILE_TOP_LEVEL);
             }
         }
+        FixturePacks.prepare(fixture, options.repoRoot(), profile, target, serverMode);
         return new PreparedFixture(fixture, target, existingSource, existingBackup, existingJournal, templateOutputDir, serverMode, options.repoRoot());
     }
 

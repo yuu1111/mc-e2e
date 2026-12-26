@@ -62,6 +62,7 @@ public final class StepExecutor {
                 case ScenarioStep.Click s -> click(s);
                 case ScenarioStep.TypeText s -> typeText(s);
                 case ScenarioStep.Key s -> key(s);
+                case ScenarioStep.Operation s -> operation(s);
                 case ScenarioStep.Command s -> command(s);
                 case ScenarioStep.AssertState s -> assertState(s);
                 case ScenarioStep.ExpectScreenshot s -> expectScreenshot(s);
@@ -159,9 +160,40 @@ public final class StepExecutor {
             request.addProperty("repeat", true);
         }
         JsonObject result = client.postData("/key", request, step.timeoutMs());
+        if (result.has("success") && !result.get("success").getAsBoolean()) {
+            throw new StepFailure("Key rejected: " + string(result, "reason"), null, null, Map.of("result", result));
+        }
         Map<String, Object> details = new LinkedHashMap<>();
         details.put("result", result);
         return new Outcome("key=" + step.key(), details);
+    }
+
+    private Outcome operation(ScenarioStep.Operation step) {
+        String path = switch (step.action()) {
+            case "look", "move", "interact", "place", "dig", "attack", "give", "teleport" -> "/gameplay";
+            case "key", "mouse", "observe", "waitFrames", "logs", "bench" -> "/" + step.action();
+            default -> throw new IllegalArgumentException("Unknown operation: " + step.action());
+        };
+        Map<String, Object> details = new LinkedHashMap<>();
+        if (step.action().equals("observe")) {
+            try {
+                ConditionPoller.await("observation " + step.expect(), step.timeoutMs(), () -> {
+                    JsonObject actual = client.postData(path, step.request(), step.timeoutMs());
+                    details.put("result", actual);
+                    return JsonMatcher.matches(step.expect(), actual);
+                });
+            } catch (StepFailure e) {
+                throw new StepFailure(e.getMessage() + "; last=" + details.get("result"), null, null, details);
+            }
+        } else {
+            JsonObject result = client.postData(path, step.request(), step.timeoutMs() + 2_000);
+            details.put("result", result);
+            if (!JsonMatcher.matches(step.expect(), result)) {
+                throw new StepFailure(step.action() + " expected=" + step.expect() + " reason=" + string(result, "reason"),
+                        null, null, details);
+            }
+        }
+        return new Outcome(step.action() + " response matched", details);
     }
 
     private Outcome command(ScenarioStep.Command step) {
@@ -225,6 +257,15 @@ public final class StepExecutor {
         details.put("windowHeight", intHeader(screenshot, "x-mce2e-window-height"));
         details.put("guiScale", intHeader(screenshot, "x-mce2e-gui-scale"));
         details.put("language", screenshot.header("x-mce2e-language"));
+        SnapshotDiff.Options options = new SnapshotDiff.Options(step.channelThreshold(), step.maxDiffPixelRatio(),
+                step.region(), step.masks());
+        if (step.region() != null) details.put("region", step.region());
+        if (!step.masks().isEmpty()) details.put("masks", step.masks());
+        try {
+            options.validateDimensions(intHeader(screenshot, "x-mce2e-width"), intHeader(screenshot, "x-mce2e-height"));
+        } catch (IllegalArgumentException e) {
+            throw new StepFailure("Invalid comparison area: " + e.getMessage(), actualPath, null, details);
+        }
         if (updateSnapshots) {
             try {
                 Files.createDirectories(snapshotDir);
@@ -239,19 +280,20 @@ public final class StepExecutor {
         if (!Files.isRegularFile(snapshotPath)) {
             throw new StepFailure("Snapshot not found: " + snapshotPath + ". Run with --update-snapshots to create it.", actualPath, null, details);
         }
-        SnapshotDiff.Options options = new SnapshotDiff.Options(step.channelThreshold(), step.maxDiffPixelRatio());
         SnapshotDiff.Result result;
         try {
             result = SnapshotDiff.compare(snapshotPath, actualPath, options);
-        } catch (IOException e) {
+        } catch (IOException | IllegalArgumentException e) {
             throw new StepFailure("Could not compare snapshot: " + e.getMessage(), actualPath, null, details);
         }
         details.put("result", result);
         if (!result.match()) {
             Path diffPath = null;
             try {
-                diffPath = Files.createTempFile("mce2e-diff-", ".png");
-                SnapshotDiff.writeDiffImage(snapshotPath, actualPath, options, diffPath);
+                if (result.sameDimensions()) {
+                    diffPath = Files.createTempFile("mce2e-diff-", ".png");
+                    SnapshotDiff.writeDiffImage(snapshotPath, actualPath, options, diffPath);
+                }
             } catch (IOException e) {
                 diffPath = null;
             }

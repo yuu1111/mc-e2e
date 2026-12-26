@@ -85,7 +85,7 @@ public final class SuiteRunner {
         report.put("serverMode", suite.groups().stream().allMatch(g -> g.serverMode() == first.serverMode())
                 ? mode(first) : "mixed");
         report.put("headless", options.headless());
-        report.put("launchMode", options.gradleLaunch() ? "gradle" : "direct");
+        report.put("launchMode", options.launchMode());
         report.put("continueOnFailure", options.continueOnFailure());
         report.put("success", success);
         report.put("error", error);
@@ -368,7 +368,7 @@ public final class SuiteRunner {
         Map<String, Long> scenarioTimings = new LinkedHashMap<>();
         scenarioTimings.put("scenarioStepsMs", scenarioStepsMs);
         scenarioTimings.put("scenarioDurationMs", scenarioDurationMs);
-        ScenarioRunner.writeTimings(artifactsDir, scenarioTimings, dedicated, options.gradleLaunch());
+        ScenarioRunner.writeTimings(artifactsDir, scenarioTimings, dedicated, options.launchMode());
         int exitCode = failure == null ? 0 : 1;
         try {
             ArtifactWriter.writeResult(artifactsDir, scenario.name(), failure == null, exitCode, scenarioDurationMs,

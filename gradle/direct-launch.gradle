@@ -7,7 +7,7 @@ def runtime = runTask.classpathProvider
 def main = runTask.mainClass
 def modArgs = runTask.jvmArgumentProviders.collectMany { it.asArguments() as List }
 
-tasks.register('prepareDirectLaunch') {
+tasks.register('writeDirectLaunchArgs') {
     dependsOn 'classes', "prepare${side.capitalize()}Run"
     if (side == 'client') dependsOn ':packages:agent-server:classes'
     inputs.files(runtime)
@@ -34,4 +34,5 @@ tasks.register('prepareDirectLaunch') {
     }
 }
 
+apply from: rootProject.file('gradle/freshness.gradle')
 tasks.named('assemble') { dependsOn 'prepareDirectLaunch' }

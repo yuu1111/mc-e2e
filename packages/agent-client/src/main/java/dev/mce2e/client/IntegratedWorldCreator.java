@@ -1,5 +1,6 @@
 package dev.mce2e.client;
 
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonPrimitive;
 import dev.mce2e.protocol.BridgeException;
@@ -9,6 +10,7 @@ import java.io.IOException;
 import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.TitleScreen;
@@ -16,6 +18,7 @@ import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.Difficulty;
+import net.minecraft.world.level.DataPackConfig;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.LevelSettings;
 import net.minecraft.world.level.WorldDataConfiguration;
@@ -74,9 +77,6 @@ final class IntegratedWorldCreator {
                     || minecraft.getSingleplayerServer() != null) {
                 throw BridgeException.conflict("WORLD_NOT_IDLE", "World creation requires an idle title screen");
             }
-            LevelSettings settings = new LevelSettings(name, gameType,
-                    new LevelSettings.DifficultySettings(hardcore ? Difficulty.HARD : difficulty, hardcore, false),
-                    allowCheats, WorldDataConfiguration.DEFAULT);
             WorldOptions options = new WorldOptions(seed, structures, bonusChest);
             Path saves = minecraft.getLevelSource().getBaseDir();
             if (Files.isSymbolicLink(saves)) {
@@ -90,6 +90,10 @@ final class IntegratedWorldCreator {
             } catch (IOException e) {
                 throw BridgeException.internal("Cannot reserve a new world directory");
             }
+            WorldDataConfiguration config = installDataPacks(request, saves.resolve(name));
+            LevelSettings settings = new LevelSettings(name, gameType,
+                    new LevelSettings.DifficultySettings(hardcore ? Difficulty.HARD : difficulty, hardcore, false),
+                    allowCheats, config);
             minecraft.createWorldOpenFlows().createFreshLevel(name, settings, options,
                     registries -> dimensions(registries, preset, type.equals("VOID")), title);
             if (minecraft.getSingleplayerServer() == null) {
@@ -99,6 +103,35 @@ final class IntegratedWorldCreator {
             result.addProperty("created", true);
             return result;
         });
+    }
+
+    private WorldDataConfiguration installDataPacks(JsonObject request, Path world) {
+        WorldDataConfiguration defaults = WorldDataConfiguration.DEFAULT;
+        if (!request.has("dataPacks")) {
+            return defaults;
+        }
+        if (!request.get("dataPacks").isJsonArray()) {
+            throw invalid("dataPacks");
+        }
+        Path staged = minecraft.gameDirectory.toPath().resolve("datapacks");
+        List<String> enabled = new ArrayList<>(defaults.dataPacks().getEnabled());
+        for (JsonElement entry : request.getAsJsonArray("dataPacks")) {
+            if (!(entry instanceof JsonPrimitive id) || !id.isString()
+                    || !id.getAsString().matches("file/[A-Za-z0-9._-]+") || id.getAsString().endsWith(".")) {
+                throw invalid("dataPacks");
+            }
+            enabled.add(id.getAsString());
+        }
+        try {
+            if (Files.isSymbolicLink(staged) || !Files.isDirectory(staged)) {
+                throw invalid("dataPacks");
+            }
+            Files.move(staged, world.resolve("datapacks"));
+        } catch (IOException e) {
+            throw BridgeException.internal("Could not install staged data packs");
+        }
+        return new WorldDataConfiguration(new DataPackConfig(enabled, defaults.dataPacks().getDisabled()),
+                defaults.enabledFeatures());
     }
 
     private static WorldDimensions dimensions(HolderLookup.Provider registries, ResourceKey<WorldPreset> preset, boolean empty) {

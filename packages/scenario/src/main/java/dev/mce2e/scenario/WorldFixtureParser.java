@@ -11,8 +11,10 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.regex.Pattern;
 
@@ -164,7 +166,38 @@ public final class WorldFixtureParser {
         }
         String defaultGameModeText = optionalString(object, "defaultGameMode", context);
         WorldFixture.PlayerGameMode defaultGameMode = defaultGameModeText == null ? null : parsePlayerGameMode(defaultGameModeText, context);
-        return new WorldFixture.Runtime(gamerules, commands, time, weather, tickFreeze, spawnPoint, player, difficulty, allowCommands, defaultGameMode);
+        return new WorldFixture.Runtime(gamerules, commands, time, weather, tickFreeze, spawnPoint, player,
+                difficulty, allowCommands, defaultGameMode, packPaths(object, "dataPacks"), packPaths(object, "resourcePacks"));
+    }
+
+    private static List<String> packPaths(JsonObject runtime, String key) {
+        if (!runtime.has(key)) {
+            return List.of();
+        }
+        String context = "fixture.runtime." + key;
+        if (!runtime.get(key).isJsonArray()) {
+            throw new FixtureFormatException(context + " must be an array");
+        }
+        List<String> paths = new ArrayList<>();
+        var names = new HashSet<String>();
+        for (JsonElement element : runtime.getAsJsonArray(key)) {
+            String field = context + "[" + paths.size() + "]";
+            if (!element.isJsonPrimitive() || !element.getAsJsonPrimitive().isString()) {
+                throw new FixtureFormatException(field + " must be a relative path string");
+            }
+            String path = element.getAsString();
+            String[] parts = path.split("/", -1);
+            for (String part : parts) {
+                if (!SAFE_NAME.matcher(part).matches() || part.endsWith(".")) {
+                    throw new FixtureFormatException(field + " must be a safe repository-relative path");
+                }
+            }
+            if (!names.add(parts[parts.length - 1].toLowerCase(Locale.ROOT))) {
+                throw new FixtureFormatException(field + " has a duplicate pack name");
+            }
+            paths.add(path);
+        }
+        return paths;
     }
 
     private static WorldFixture.SpawnPoint parseSpawnPoint(JsonObject object) {

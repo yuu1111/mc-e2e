@@ -31,6 +31,9 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.levelgen.FlatLevelSource;
+import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
+import net.minecraft.world.level.levelgen.NoiseGeneratorSettings;
 import net.minecraft.world.level.saveddata.WeatherData;
 import net.minecraft.world.level.storage.LevelData;
 
@@ -40,6 +43,8 @@ final class ServerBridge {
     static void registerRoutes(BridgeHttpServer bridge, MinecraftServer server) {
         MainThreadExecutor mainThread = new MainThreadExecutor(server::execute, Protocol.SERVER_TIMEOUT_MS);
         bridge.register("GET", "/state", request -> state(mainThread, server));
+        bridge.register("GET", "/packs", request -> mainThread.call(() -> ServerPacks.loaded(server)));
+        bridge.register("POST", "/gameplay", request -> mainThread.call(() -> gameplay(server, request)));
         bridge.register("POST", "/command", request -> command(mainThread, server, request));
         bridge.register("POST", "/fixture/apply", request -> fixture(mainThread, server, request));
         bridge.register("POST", "/save", request -> save(mainThread, server));
@@ -73,6 +78,7 @@ final class ServerBridge {
                             overworld.getThunderLevel(1.0F)
                     ),
                     overworld.getSeed(),
+                    worldType(overworld),
                     server.getWorldGenSettings().options().generateStructures(),
                     server.getWorldGenSettings().options().generateBonusChest(),
                     server.getWorldData().getDifficulty().getSerializedName(),
@@ -84,6 +90,19 @@ final class ServerBridge {
                     new Api.SpawnPoint(spawnPos.getX(), spawnPos.getY(), spawnPos.getZ(), respawn.yaw(), respawn.pitch())
             );
         });
+    }
+
+    private static String worldType(ServerLevel level) {
+        var generator = level.getChunkSource().getGenerator();
+        if (generator instanceof FlatLevelSource flat) {
+            return flat.settings().getBiome().is(net.minecraft.world.level.biome.Biomes.THE_VOID) ? "void" : "flat";
+        }
+        if (generator instanceof NoiseBasedChunkGenerator noise) {
+            if (noise.stable(NoiseGeneratorSettings.OVERWORLD)) return "normal";
+            if (noise.stable(NoiseGeneratorSettings.LARGE_BIOMES)) return "large_biomes";
+            if (noise.stable(NoiseGeneratorSettings.AMPLIFIED)) return "amplified";
+        }
+        return "custom";
     }
 
     private static Api.PlayerInfo playerInfo(ServerPlayer player) {
@@ -115,6 +134,76 @@ final class ServerBridge {
                 inventory.getSelectedSlot(),
                 Map.copyOf(items)
         );
+    }
+
+    private static Map<String, Object> gameplay(MinecraftServer server, JsonObject request) {
+        List<ServerPlayer> players = server.getPlayerList().getPlayers();
+        if (players.size() != 1) {
+            return Map.of("success", false, "reason", players.isEmpty() ? "no_player" : "multiple_players");
+        }
+        ServerPlayer player = players.getFirst();
+        return switch (requiredString(request, "action")) {
+            case "give" -> give(player, request);
+            case "teleport" -> teleport(player, request);
+            default -> throw BridgeException.badRequest(Protocol.INVALID_REQUEST, "Expected give or teleport");
+        };
+    }
+
+    private static Map<String, Object> give(ServerPlayer player, JsonObject request) {
+        Identifier id = Identifier.tryParse(requiredString(request, "item"));
+        if (id == null || !BuiltInRegistries.ITEM.containsKey(id)) {
+            return Map.of("success", false, "reason", "unknown_item");
+        }
+        ItemStack stack = new ItemStack(BuiltInRegistries.ITEM.getValue(id));
+        if (stack.isEmpty()) {
+            return Map.of("success", false, "reason", "empty_item");
+        }
+        int count = request.has("count") ? requiredInt(request, "count") : 1;
+        if (count < 1 || count > stack.getMaxStackSize()) {
+            return Map.of("success", false, "reason", "invalid_count");
+        }
+        Inventory inventory = player.getInventory();
+        int slot;
+        if (request.has("slot")) {
+            slot = requiredInt(request, "slot");
+            if (slot < 0 || slot >= Inventory.INVENTORY_SIZE) {
+                return Map.of("success", false, "reason", "invalid_slot");
+            }
+        } else {
+            slot = inventory.getFreeSlot();
+            if (slot < 0) {
+                return Map.of("success", false, "reason", "inventory_full");
+            }
+        }
+        ItemStack existing = inventory.getItem(slot);
+        if (!existing.isEmpty() && (!ItemStack.isSameItemSameComponents(stack, existing)
+                || existing.getCount() > stack.getMaxStackSize() - count)) {
+            return Map.of("success", false, "reason", "slot_occupied");
+        }
+        stack.setCount(existing.getCount() + count);
+        inventory.setItem(slot, stack);
+        inventory.setChanged();
+        player.containerMenu.broadcastChanges();
+        return Map.of("success", true, "reason", "ok", "item", id.toString(), "count", count, "slot", slot);
+    }
+
+    private static Map<String, Object> teleport(ServerPlayer player, JsonObject request) {
+        double x = requiredDouble(request, "x");
+        double y = requiredDouble(request, "y");
+        double z = requiredDouble(request, "z");
+        float yaw = optionalFloat(request, "yaw", player.getYRot());
+        float pitch = optionalFloat(request, "pitch", player.getXRot());
+        ServerLevel level = player.level();
+        if (!Double.isFinite(x) || !Double.isFinite(y) || !Double.isFinite(z)
+                || !Float.isFinite(yaw) || !Float.isFinite(pitch) || Math.abs(pitch) > 90
+                || !level.isInWorldBounds(BlockPos.containing(x, y, z))) {
+            return Map.of("success", false, "reason", "invalid_destination");
+        }
+        if (!player.teleportTo(level, x, y, z, Set.of(), yaw, pitch, true)) {
+            return Map.of("success", false, "reason", "teleport_failed");
+        }
+        return Map.of("success", true, "reason", "ok", "x", player.getX(), "y", player.getY(), "z", player.getZ(),
+                "yaw", player.getYRot(), "pitch", player.getXRot());
     }
 
     private static Api.CommandResult command(MainThreadExecutor mainThread, MinecraftServer server, JsonObject request) {

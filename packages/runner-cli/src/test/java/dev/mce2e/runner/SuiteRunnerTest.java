@@ -56,7 +56,7 @@ class SuiteRunnerTest {
         Path artifacts = repo.resolve("artifacts");
         Path profile = repo.resolve("profile");
         RunnerOptions options = new RunnerOptions(repo, null, profile, artifacts, "test", null,
-                false, 1000, true, repo.resolve("suite.json"), proceed, false);
+                false, 1000, true, repo.resolve("suite.json"), proceed, false, null);
 
         assertEquals(1, new SuiteRunner(options).run(suite));
 

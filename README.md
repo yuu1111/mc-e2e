@@ -2,7 +2,20 @@
 
 Minecraft Java Edition 向け E2E / agent テスト基盤（開発中）。
 
-## Stage 8：起動とフィクスチャの安定化
+## Stage 9：ワールド操作と観測
+
+最初に Java 25 で `./gradlew build :packages:runner-cli:runnerJar` を実行する。次の例は統合サーバーでプレイヤーを動かし、レバーや設置したブロックの状態を検査する。
+
+```powershell
+java -jar packages/runner-cli/build/libs/runner-cli-0.2.0-all.jar run `
+  --scenario packages/scenario/examples/gameplay-integrated.json --headless
+```
+
+- [操作と応答](#ワールド操作と応答)・[入力と観測](#入力とフレーム観測)・[画像比較](#snapshot)・[パック](docs/stage9/pack.md)
+- [起動前の確認](#起動前の確認)・[配布用 jar](#配布用-jar-での起動)・[状態の書き換え](#撮影と再現性のための状態変更)
+- [Stage 9 の検証結果と実レポート](docs/stage9/README.md)
+
+## Stage 8：起動とフィクスチャの安定化（履歴）
 
 既定の起動方法は Java 25 からの直接起動。最初に `./gradlew build :packages:runner-cli:runnerJar` を実行する。Gradle 経由で比較するには `--gradle-launch` を付ける。統合ワールドはゲームの生成 API で作成し、suite は fixture または server mode が変わるたびに再起動する。
 
@@ -66,6 +79,7 @@ mc-e2e/
 ├─ docs/stage6/    # Stage 6 の実レポート／検証サンプル（JSON/XML/Markdown、画像なし）
 ├─ docs/stage7/    # Stage 7 の実レポート／検証サンプル（JSON/XML/Markdown、画像なし）
 ├─ docs/stage8/    # 起動時間、HUD、混在 suite の検証記録
+├─ docs/stage9/    # 操作・パック・起動の検証記録
 ├─ gradlew / gradlew.bat / gradle/wrapper/
 ├─ build.gradle / settings.gradle / gradle.properties
 ├─ LICENSE
@@ -211,6 +225,7 @@ runner-cli run-suite --suite <file> [options]
 | `--continue-on-failure` | false | suite で失敗後も後続シナリオを実行する |
 | `--headless` | false | クライアントを headless 実行する |
 | `--gradle-launch` | false | 直接起動の代わりに Gradle Wrapper の開発用タスクを使う |
+| `--production-client <file>` | なし | 配布用クライアントの Java 引数ファイル。`--gradle-launch` とは併用不可 |
 | `--update-snapshots` | false | 欠落または不一致の snapshot を作成・上書きする（suite では読み取り専用比較のみ推奨） |
 | `--repo-root <dir>` | 現在のディレクトリ | `settings.gradle`、`packages/agent-client/`、Gradle Wrapper があるリポジトリルート |
 | `--profile-dir <dir>` | `<repo>/profile/runs/<run-id>` | 生成する profile。相対パスはリポジトリルート基準 |
@@ -278,6 +293,24 @@ suite は入力順を保つ。全シナリオと fixture を起動前に解析�
 - `timings.json` の `launchMode` は `direct` または `gradle`。JVM 起動・Mod 初期化・ブリッジ開始時刻は各子プロセスの起動要求が基準。
 - 統合サーバーでは、`source=template` / `source=existing` は `--quickPlaySingleplayer <worldName>` でワールドに直接入り、`source=new` はタイトル画面で `/world/create` を呼び出す。専用サーバーではクライアントを `--quickPlayMultiplayer 127.0.0.1:<minecraftServerPort>` で接続し、`source=new` はサーバー側の `server.properties` で生成する。
 - ランナーは Java 25 が必要。Windows 11 で検証済み（Linux / macOS は未検証）。
+
+### 起動前の確認
+
+直接起動は前回のビルドを再利用する。ソース、Gradle 設定、起動引数、依存 jar のサイズ・更新日時などを照合し、古い可能性がある場合は標準エラーに `[WARN] stale` または `[WARN] possibly stale` を出す。警告が出た結果は変更後の検証に使わず、再ビルドして再実行する。同時実行中のプロセスが読み込むクラスを壊さないよう、自動再ビルドは行わない。[検出範囲と限界](docs/stage9/stale.md)
+
+### 配布用 jar での起動
+
+Windows x64、PowerShell 7.4 以上、Java 25 で、リポジトリルートから次を実行する。初回は公式 NeoForge インストーラと依存ライブラリをダウンロードする。
+
+```powershell
+.\gradlew.bat build :packages:runner-cli:runnerJar
+.\scripts\stage9\prepare-production.ps1
+java -jar packages/runner-cli/build/libs/runner-cli-0.2.0-all.jar run `
+  --scenario packages/scenario/examples/title-smoke.json --headless `
+  --production-client artifacts/production9/client.args
+```
+
+ランナーはプロファイルの `client/mods/` に両 Mod の jar をコピーし、NeoForge の配布用クライアントを起動する。DevLaunch や Mod のクラスディレクトリを使わない。アセットのみ開発環境のキャッシュを再利用する。指定ファイルは Java の起動オプションを含むため、自分で生成したものだけを使う。公式ランチャーの GUI、アカウント認証、オンライン接続は検証しない。専用サーバー側は従来の直接起動になる。[配布版の準備と確認](docs/stage9/prod.md)
 
 ### 環境変数でポートとトークンを渡す
 
@@ -381,15 +414,62 @@ suite の共通情報と区間別成果物は [suite 実行](#suite-実行) を�
 | `waitForElement` | selector, 任意 `timeoutMs`（30000） | `/screen` に要素が現れ、enabled になるまで待つ |
 | `click` | selector, 任意 `timeoutMs`（10000） | 要素を待ってから `/click` を呼ぶ |
 | `type` | selector, `text`, 任意 `timeoutMs`（10000） | テキスト入力欄を待ってから `/text` を呼ぶ。`text` は空文字可 |
-| `key` | `key`, 任意 `modifiers`（文字列配列）, `repeat`（false）, `timeoutMs`（10000） | `/key` を呼ぶ |
+| `key` / `mouse` | `key` / `button`、任意 `mode`, `ticks`（長押し時は必須） | 画面または HUD へ入力 |
+| `look` / `move` / `interact` / `place` / `dig` / `attack` / `give` / `teleport` | 下表の引数、任意 `expect` | ワールドを操作し、応答を検査 |
+| `observe` | `target` と必要な引数、任意 `expect` | ブロック、個体、手持ちの状態を待つ |
+| `waitFrames` / `bench` | `frames` | 描画の完了を待つ／描画間隔を測る |
+| `logs` | 任意 `level`, `mod`, `limit` | クライアントログを抽出する |
 | `command` | `command`, 任意 `timeoutMs`（15000）, `allowFailure`（false） | サーバーブリッジを待ってから `/command` を呼ぶ |
 | `assertState` | `client` / `server` の少なくとも一方 | 現在の state を即時検査する。不一致なら失敗 |
-| `expectScreenshot` | `name`, `settleFrames`, `freezePanorama`, 任意 `channelThreshold`（8）, `maxDiffPixelRatio`（0.001） | 撮影して snapshot と比較する。`settleFrames` は 0〜120 |
+| `expectScreenshot` | `name`, `settleFrames`, `freezePanorama`, 任意 `channelThreshold`（8）, `maxDiffPixelRatio`（0.001）, `region`, `masks` | 撮影して snapshot と比較する。`settleFrames` は 0〜120 |
 
 - `timeoutMs` は 1 以上。`timeoutMs` を省略した場合の既定値は上表のとおり。
 - `expectScreenshot` の `settleFrames` と `freezePanorama` は省略不可（シナリオ側で明示する）。
 - 未知の `action` は読み込みエラー。未知のフィールドは無視する。
 - `assertState` / `waitForState` の `client` / `server` は JSON オブジェクト。部分一致で、配列は長さも一致している必要がある。数値は値で比較する。
+
+### ワールド操作と応答
+
+[統合](packages/scenario/examples/gameplay-integrated.json) と [専用](packages/scenario/examples/gameplay-dedicated.json) の例は同じ操作列を使う。操作用フィクスチャは `tickFreeze: false` とする。プレイヤーの移動や攻撃の結果はゲームの更新に依存するため、描画だけ進んでも成立しない。
+
+```json
+[
+  {"action":"look","yaw":0,"pitch":0},
+  {"action":"move","direction":"back","distance":1},
+  {"action":"give","item":"minecraft:stone","count":2,"slot":0},
+  {"action":"give","item":"minecraft:dirt","slot":0,"expect":{"success":false,"reason":"slot_occupied"}}
+]
+```
+
+クライアントの `POST /gameplay` に `action` と引数を送る。ランナーは `expect` を送信せず、応答の `data` と部分一致で照合する。`success` の期待値は既定で `true`。拒否を確認する場合は例のように `false` と理由を指定する。入力形式や認証に問題がある場合は通常の HTTP エラーになる。
+
+```json
+{"ok":true,"data":{"success":false,"reason":"slot_occupied"}}
+```
+
+| 操作 | 主な引数 | 判定 |
+| --- | --- | --- |
+| `look` | `yaw`, `pitch` | 適用後の角度を読み直す。上下は −90〜90 度 |
+| `move` | `direction`: `forward` / `back` / `left` / `right`、`distance` または `ticks` | 開始時の向きに沿った実移動量を測る。上限 60 tick、10 ブロック。未達は `distance_not_reached`。経路探索はしない |
+| `place` | 設置先 `x,y,z`、支持面 `face`、任意 `block` | メインハンドのブロックを設置し、対象セルの ID を確認 |
+| `dig` | `x,y,z`、任意 `face` | 破壊後の空気を確認。連続採掘は最大 70 tick |
+| `interact` | `target: block` と座標、または `target: entity` と `entity` / `entityId` | 右クリックをゲームが受け付けた後、対象を読み直す。目的の変化は `observe` で検査する |
+| `attack` | 種類 `entity` または個体 `entityId` | 体力減少または死亡を最大 30 tick 待つ |
+| `give` | `item`、任意 `count`, `slot` | サーバーで所持品を更新する。別のアイテムが入ったスロットは拒否 |
+| `teleport` | `x,y,z`、任意 `yaw`, `pitch` | サーバーで同じディメンション内に移動し、移動後の座標を返す |
+
+操作は再送しない。`POST /observe` だけは期待した状態になるまでランナーが再取得する。ブロックの `properties` は文字列。例ではレバーの切替を観測し、設置・採掘をサーバーの `execute if block` でも照合する。クライアントの予測状態だけではサーバー上の確定を保証できない。`give` と `teleport` はランナーが設定したローカルのサーバーブリッジに中継し、接続プレイヤーが 1 人の場合だけ実行する。外部のサーバーを操作する仕組みではない。
+
+`observe` の `target: hand` でクライアントの手持ち（`item`, `count`）が同期するまで待てる。サバイバルでの採掘、牛の搾乳、キーによるインベントリ表示は [survival-dig](packages/scenario/examples/survival-dig.json) を参照。
+
+[操作の詳細](docs/stage9/play.md)・[サーバー操作](docs/stage9/server.md)
+
+### 入力とフレーム観測
+
+- `key` は `mode: press`（既定）/ `release` / `hold`、`mouse` はこれらに加え `click`（既定）に対応する。`hold` は `ticks: 1..120` を指定し、解放後に応答する。GUI のマウスには GUI 座標 `x,y`、HUD には照準を使う。`button` は `left` / `right` / `middle`。HUD のキーは `KeyboardHandler`、マウスは OS のグラブを避けるため `KeyMapping` の経路を使う。`handled` は入力受付であり、結果は画面や対象の状態で確認する。[入力の例と制限](docs/stage9/input.md)
+- `waitFrames` は `RenderFrameEvent.Post` の回数で待つ。`bench` は最初の描画を起点に次の `frames` 回の間隔を測り、平均、最小、最大、p95（ms）と FPS を返す。どちらも `frames: 1..10000`。ゲーム tick や GPU 単体の処理時間とは異なる。
+- `logs` はクライアントログ末尾 1 MiB から `level` 以上、`mod` に該当する最新 `limit` 件（既定 40、最大 200）を取り出す。Mod のクラス名、ロガー名、マーカーで照合するため、共有ロガーでは帰属を断定できない。失敗時は取得可能な WARN 以上を `diagnostics.json` の `clientLogs` に記録する。[観測 API の仕様](docs/stage9/observe.md)
+- 新しい操作の `timeoutMs` は既定 10000、上限 120000。ゲーム側にも個別の上限がある。ステップごとの応答は `result.json` の `steps[].details.result` に残す。
 
 ### 要素 selector
 
@@ -405,7 +485,8 @@ suite の共通情報と区間別成果物は [suite 実行](#suite-実行) を�
 
 - 保存先: シナリオファイルと同じディレクトリの `<scenario-basename>-snapshots/`。
 - ファイル名: `<name>.png`。`name` は `[A-Za-z0-9._-]+`、`.` / `..` 不可。
-- サンプルの snapshot はコミットする。現在は `title-screen-snapshots/title.png`、`title-smoke-snapshots/world.png`、`fixture-template-void-snapshots/world.png`、`dedicated-title-smoke-snapshots/world.png`。Stage 7 の HUD 補正（トーストクリア・vignette の即時収束・ツールチップ待ち）に合わせて、`title-screen` 以外の 3 個を再生成した。
+- サンプルの基準画像はシナリオの隣に置く。`title-mask` は `title-screen` と同じ基準画像を使用する。
+- `expectScreenshot` の `region` は比較する矩形、`masks` は除外矩形の配列。矩形は左上を原点とする PNG の画素単位で `{"x":0,"y":0,"width":320,"height":180}` のように指定する。GUI 座標とは異なる。範囲外・空の矩形、全画素の除外はエラー。省略時は画像全体を比較する。[領域比較の例](docs/stage9/mask.md)
 - `--update-snapshots` で作成・上書き。snapshot が無い場合は、フラグなしでは失敗する。並列実行中に `--update-snapshots` を使わない。
 - 比較は `SnapshotDiff`。既定は `channelThreshold = 8`、`maxDiffPixelRatio = 0.001`（0.1%）。
 - 不一致時は actual を `screenshot.png`、差分画像を `diff.png` として `artifacts/runs/<run-id>/<scenario>/` に保存する。
@@ -586,9 +667,11 @@ java -jar packages/runner-cli\build\libs\runner-cli-0.2.0-all.jar run `
 
 保存時に `players`、`logs`、`crash-reports`、`session.lock` などはテンプレートから除外する。ワールド本体（`level.dat`、`dimensions/`、`data/`）と `commands` で作った足場が残る。
 
-### データパック／リソースパック（設計のみ）
+### データパック／リソースパック
 
-Stage 6 でも未実装。将来は `runtime.dataPacks` / `runtime.resourcePacks` にリポジトリ内のパスを書き、profile の `client/datapacks` / `client/resourcepacks` へコピーして有効化する設計にする。テンプレート側に `datapacks/` を含める方法も考えられるが、生成・コピー・有効化の責務を分けるため、フィクスチャ定義から明示的に指定する方を優先する。
+フィクスチャの `runtime.dataPacks` と `runtime.resourcePacks` に、リポジトリ内のディレクトリまたは ZIP の相対パスを配列で指定する。ルートに `pack.mcmeta` が必要。新規の統合ワールドでは生成時に、専用サーバーでは `initial-enabled-packs` でデータパックを選択する。リソースパックは起動前に `options.txt` で選択する。
+
+両側の `GET /packs` で実際の読み込みを確認し、要求した ID がなければステップ開始前に失敗する。`fixture.json` の `loadedPacks` が確認結果。既存ワールドに追加したデータパックも書き戻しの対象になる。[指定例・制約・検証方法](docs/stage9/pack.md)
 
 ## 再現性プロファイル
 
@@ -618,6 +701,21 @@ Stage 6 でも未実装。将来は `runtime.dataPacks` / `runtime.resourcePacks
 ウィンドウサイズは クライアントの起動引数で固定する。Gradle 経由では `-Pmce2eWindowWidth` / `-Pmce2eWindowHeight` を渡す。`options.txt` の `overrideWidth` / `overrideHeight` は dev 起動では効かなかったため、引数を使う。
 
 スクリーンショットのレスポンスヘッダー（protocol version、window width/height、gui scale、language）が profile と一致しない場合は、ランナーはそのステップを失敗にする。
+
+### 撮影と再現性のための状態変更
+
+| 場面 | 変更内容 |
+| --- | --- |
+| 起動時 | 上表のプロファイルとオプションを再生成し、指定したパックを有効化。フォーカス喪失時の一時停止を無効化 |
+| フィクスチャ | 指定に応じてシード・難易度・ゲームモード・ゲームルール・時刻・天候・tick 凍結・スポーン地点・ブロック・プレイヤー位置、向き、体力、食料、所持品を設定。任意のセットアップコマンドも実行 |
+| HUD 補正 ON | トーストを消し、周辺減光を即時収束。OFF でも通知や選択アイテム名が消えるまで状態を確認する |
+| マウス | 通常時はグラブを毎 tick 解除。画面の撮影時は OS カーソルを左上に移す。headless 時は OS を動かさず `MouseHandler` 内の座標を (1, 1) に変更 |
+| 操作中 | 移動キーや長押ししたキーを完了時に解放する。連続採掘中だけ照準に対する通常の攻撃処理を止め、指定位置への採掘を続ける |
+| タイトル撮影 | `freezePanorama` が true の場合は回転を止める。撮影後に回転やマウス位置を元に戻さない |
+| headless | 非表示・フォーカス不可・非フルスクリーンに設定し、マウスグラブと相対モード、音声、クリップボード、URL とダイアログを抑止。配布版では初期ウィンドウも無効化 |
+
+フレーム待ちと状態照合、画像のマスク自体はゲーム状態を書き換えない。
+
 
 ## ブリッジ共通仕様
 
@@ -689,7 +787,10 @@ Stage 6 でも未実装。将来は `runtime.dataPacks` / `runtime.resourcePacks
 | GET | `/screen` | 現在の画面の UI ツリー。画面がなければ `409 NO_SCREEN` |
 | POST | `/click` | 要素を指定してクリック |
 | POST | `/text` | テキスト入力欄の値を設定 |
-| POST | `/key` | 現在の画面にキー入力を送る |
+| POST | `/key` / `/mouse` | GUI / HUD への入力 |
+| POST | `/gameplay` / `/observe` | ワールド操作／対象の状態取得 |
+| POST | `/waitFrames` / `/bench` / `/logs` | 描画待ち、フレーム時間計測、ログ取得 |
+| GET | `/packs` | 読み込んだリソースパックの ID |
 | POST | `/screenshot` | 現在の画面／HUD を実描画で撮影し、PNG バイナリを返す |
 | POST | `/world/create` | 未参加のタイトル画面で統合ワールドを新規生成。ゲームスレッドの上限は 120 秒 |
 | POST | `/toasts/clear` / `/hud/vignette/settle` | 通知のクリア／周辺減光の即時収束 |
@@ -730,9 +831,9 @@ Stage 6 でも未実装。将来は `runtime.dataPacks` / `runtime.resourcePacks
 { "key": "tab", "modifiers": ["shift"], "repeat": false }
 ```
 
-`/key` の `key` は `escape`, `tab`, `enter`/`return`, `space`, `backspace`, `delete`, `up`, `down`, `left`, `right`, `home`, `end`, `page_up`/`pageup`, `page_down`/`pagedown`, `insert`, `a`-`z`, `0`-`9`。`modifiers` は `shift`, `ctrl`/`control`, `alt`, `super`/`meta`。
+`/key` の `key` は `escape`, `tab`, `enter`/`return`, `space`, `backspace`, `delete`, `up`, `down`, `left`, `right`, `home`, `end`, `page_up`/`pageup`, `page_down`/`pagedown`, `insert`, `a`-`z`, `0`-`9`, `shift`, `ctrl`, `alt`, `f1`, `f5`。`modifiers` は `shift`, `ctrl`/`control`, `alt`, `super`/`meta`。
 
-`/click` は対象の中心座標で左クリックを合成する（`InputType.MOUSE` に切り替え、`mouseClicked` を呼ぶ）。画面が変わらなかった場合だけ、対象の祖先コンテナへフォーカスを伝播し、`mouseReleased` を行う。`/key` は `Screen.keyPressed` を呼ぶ。キーリリースと画面外（HUD）への生入力は未実装。
+`/click` は対象の中心座標で左クリックを合成する（`InputType.MOUSE` に切り替え、`mouseClicked` を呼ぶ）。画面が変わらなかった場合だけ、対象の祖先コンテナへフォーカスを伝播し、`mouseReleased` を行う。
 
 #### `/state` の例
 
@@ -774,6 +875,8 @@ Stage 6 でも未実装。将来は `runtime.dataPacks` / `runtime.resourcePacks
 | --- | --- | --- |
 | GET | `/health` | プロトコルバージョン、side、Mod 情報 |
 | GET | `/state` | tick、ディメンション、プレイヤー一覧、時刻、天候、seed、難易度、ゲームモード、gamerule、スポーン地点 |
+| POST | `/gameplay` | プレイヤー 1 人に対する `give` / `teleport` |
+| GET | `/packs` | 読み込んだデータパックの ID |
 | POST | `/command` | サーバーコンソールとしてコマンドを実行し、出力を返す |
 | POST | `/fixture/apply` | フィクスチャの実行時オプションを適用する |
 | POST | `/save` | `saveEverything` でワールドを保存する（統合サーバーには `save-all` が登録されないため） |
@@ -885,10 +988,10 @@ Stage 6 でも未実装。将来は `runtime.dataPacks` / `runtime.resourcePacks
 ### 比較方式と既定値
 
 - 画像サイズが違う場合は即不一致（`match:false`, `sameDimensions:false`, `diffPixels = snapshot の全画素`, `diffPixelRatio = 1.0`, `maxChannelDelta = 255`）。
-- 同じサイズなら全画素を比較し、ARGB 各チャンネルの絶対差の最大値 `delta` を求める。
+- 同じサイズなら指定領域からマスクを除いた画素を比較し、ARGB 各チャンネルの絶対差の最大値 `delta` を求める。
 - `delta > channelThreshold` の画素を差分画素として数える。
 - `diffPixelRatio = diffPixels / totalPixels`、`match = diffPixelRatio <= maxDiffPixelRatio`。
-- `maxChannelDelta` は閾値以下でも含めた全画素の最大チャンネル差。
+- `maxChannelDelta` は閾値以下でも含めた比較対象画素の最大チャンネル差。
 - 既定値: `channelThreshold = 8`、`maxDiffPixelRatio = 0.001`（0.1%）。シナリオの `expectScreenshot` で上書きできる。
 - 結果は JSON で `match`, `sameDimensions`, 各画像サイズ, `totalPixels`, `diffPixels`, `diffPixelRatio`, `maxChannelDelta`, 使用した閾値を返す。
 - `--diff-out <path>` を指定すると差分画像（一致画素はグレースケール、差分画素は赤）を書き出す。出力先はリポジトリ外にする。
@@ -969,7 +1072,11 @@ curl -X POST -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/jso
 
 ## 検証結果（2026-12-26）
 
-### Stage 8 の検証
+### Stage 9 の検証
+
+[実機・単体テストの結果と再現手順](docs/stage9/README.md) を参照。
+
+### Stage 8 の検証（履歴）
 
 [実測と結果一覧](docs/stage8/README.md) を参照。以下は各 Stage 当時の記録。
 
@@ -1071,15 +1178,15 @@ Stage 2 の実レスポンスは `docs/stage2/` に保存している（トー�
 - 統合の新規生成はゲーム内 API に依存する。専用の新規生成には `server.properties` を使う。
 - `titleFadeComplete` / `firstPersonSettled` / `notificationsClear` は Minecraft 26.4.1 クライアント内部のフィールド（TitleScreen.fading、FirstPersonHandsAndItems の高さ、ToastManager のキュー）を reflection で読む。バージョン変更時は追従が必要。
 - `source=existing` はコピーイン／コピーバック方式。準備時にバックアップとジャーナルを作り、コピーバック中のクラッシュは次回の準備時に復元する。実行中のクラッシュでは元ワールドを変更せず、プロファイル側の変更をリカバリディレクトリへ退避する。同じ既存ワールドを並列実行しない。
-- データパック／リソースパックの適用は未実装（設計のみ README に記載）。
+- パックの互換性はゲーム側で判定する。サンプルはパック ID とゲームルールを検査する。
 - `--template-output` は `source=new` のフィクスチャ専用。テンプレートは `packages/scenario/fixtures/templates/<name>/` に保存される。
 - ランナーは Java 25 を要求する。Windows 11 で検証済み。Linux / macOS は未検証。
 - headless は SDL ウィンドウを生成して非表示・非フォーカス化する方式で、完全なオフスクリーン描画ではない。GPU / Vulkan が必要。`Window.show` の抑止と OS 連携の抑止は Minecraft 26.4.1 / NeoForge 26.4.1.5-beta のクラス・メソッドに依存する。javaagent や専用の仮想ディスプレイ分離は使っていないため、OS 全体のフォーカスや他プロセスへの影響を完全に遮断するものではない。
-- 開発用の DevLaunch 環境が必要。本番ランチャーへの jar 配置は未検証。
+- 配布用 jar の起動は隔離したクライアントで検証する。公式アカウントでのログインは行わない。
 - サンプルのワールド撮影は、チャンク端の描画タイミング差を避けるため、低ビューディスタンス・低 FPS・固定プラットフォームを見下ろす構図にしている。一般的なワールドの見た目を評価する用途ではない。
-- snapshot 比較は画像全体のピクセル比較のみで、比較領域のマスクやテキスト／画像の意味比較はない。
+- snapshot 比較は矩形領域と除外マスクに対応する。テキストや画像の意味比較はない。
 - `settleFrames` は 0〜120。サンプルは条件待ちの後に 2 フレームだけ待つ。
-- `/key` は現在の `Screen` に対する `keyPressed` のみ。キーリリース、マウス移動・スクロール、画面のない HUD 状態でのゲーム入力は未実装。
+- HUD へのキー・マウス操作はゲーム内入力を使い、OS の物理デバイスは操作しない。経路探索やマウスのドラッグ、スクロールは対象外。
 - UI ツリーは `Screen.children()` のインタラクティブ要素が対象で、装飾用の描画要素は含まない。`labelKey` は翻訳コンテンツを持つ要素にのみ付き、リテラル文字列には付かない。`labelKey` は一意とは限らないため、必要なら `path` を使う。
 - スクリーンショットはウィンドウ全体のフレームバッファ（ワールド＋HUD＋Screen）を対象とし、クロップや GUI 非表示のオプションはない。
 - `freezePanorama:true` はタイトル画面のパノラマ回転を止めたままにする。実行間の固定には profile の `panoramaScrollSpeed:0.0` も使う。

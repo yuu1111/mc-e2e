@@ -8,6 +8,7 @@
     "Blaze3DMixin",
     "MessageBoxMixin",
     "ClipboardManagerMixin",
+    "MiningMixin",
     "MouseHandlerMixin"
   ],
   "mixins": [],

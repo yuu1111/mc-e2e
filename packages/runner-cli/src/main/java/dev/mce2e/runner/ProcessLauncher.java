@@ -27,7 +27,9 @@ public final class ProcessLauncher {
             builder = new ProcessBuilder(clientCommand(options, profile, isWindows(), quickPlayWorld, quickPlayMultiplayer))
                     .directory(options.repoRoot().toFile());
         } else {
-            builder = direct(options.repoRoot(), "client", profile.clientGameDir());
+            builder = options.productionClient() == null
+                    ? direct(options.repoRoot(), "client", profile.clientGameDir())
+                    : productionClient(options, profile.clientGameDir());
             builder.command().addAll(List.of("--width", Integer.toString(profile.profile().windowWidth()),
                     "--height", Integer.toString(profile.profile().windowHeight())));
             if (quickPlayWorld != null && !quickPlayWorld.isBlank()) {
@@ -85,6 +87,29 @@ public final class ProcessLauncher {
         if (!Files.isRegularFile(args) || Files.size(args) == 0) {
             throw new IOException("Missing " + side + " launch arguments. Run ./gradlew prepareDirectLaunch or use --gradle-launch");
         }
+        BuildFreshness.check(root, side, System.err);
+        return javaProcess(args, directory);
+    }
+
+    private static ProcessBuilder productionClient(RunnerOptions options, Path directory) throws IOException {
+        Path mods = Files.createDirectories(directory.resolve("mods"));
+        if (options.headless()) {
+            Path config = Files.createDirectories(directory.resolve("config"));
+            Files.writeString(config.resolve("fml.toml"), "earlyWindowControl = false\n");
+        }
+        java.util.Properties properties = new java.util.Properties();
+        try (var stream = Files.newInputStream(options.repoRoot().resolve("gradle.properties"))) {
+            properties.load(stream);
+        }
+        for (String side : List.of("client", "server")) {
+            String file = "mce2e-" + side + "-" + properties.getProperty("mod_version") + ".jar";
+            Path jar = options.repoRoot().resolve("packages/agent-" + side + "/build/libs").resolve(file);
+            Files.copy(jar, mods.resolve(file));
+        }
+        return javaProcess(options.productionClient(), directory);
+    }
+
+    private static ProcessBuilder javaProcess(Path args, Path directory) {
         Path java = Path.of(System.getProperty("java.home"), "bin", isWindows() ? "java.exe" : "java");
         return new ProcessBuilder(java.toString(), "@" + args.toAbsolutePath()).directory(directory.toFile());
     }

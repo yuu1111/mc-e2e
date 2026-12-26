@@ -1,0 +1,47 @@
+[
+  {
+    "scenario": "flat-survival",
+    "success": true,
+    "worldType": "flat",
+    "defaultGameMode": "survival",
+    "gameMode": "survival",
+    "hardcore": false,
+    "difficulty": "normal"
+  },
+  {
+    "scenario": "normal-creative",
+    "success": true,
+    "worldType": "normal",
+    "defaultGameMode": "creative",
+    "gameMode": "creative",
+    "hardcore": false,
+    "difficulty": "normal"
+  },
+  {
+    "scenario": "void-spectator",
+    "success": true,
+    "worldType": "void",
+    "defaultGameMode": "spectator",
+    "gameMode": "spectator",
+    "hardcore": false,
+    "difficulty": "normal"
+  },
+  {
+    "scenario": "large_biomes-hardcore",
+    "success": true,
+    "worldType": "large_biomes",
+    "defaultGameMode": "survival",
+    "gameMode": "survival",
+    "hardcore": true,
+    "difficulty": "hard"
+  },
+  {
+    "scenario": "amplified-adventure",
+    "success": true,
+    "worldType": "amplified",
+    "defaultGameMode": "adventure",
+    "gameMode": "adventure",
+    "hardcore": false,
+    "difficulty": "normal"
+  }
+]

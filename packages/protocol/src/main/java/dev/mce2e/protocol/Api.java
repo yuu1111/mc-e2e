@@ -78,6 +78,7 @@ public final class Api {
             TimeInfo time,
             WeatherInfo weather,
             long seed,
+            String worldType,
             boolean generateStructures,
             boolean bonusChest,
             String difficulty,

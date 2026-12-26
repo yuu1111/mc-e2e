@@ -12,6 +12,7 @@ import dev.mce2e.protocol.BridgeHttpServer;
 import dev.mce2e.protocol.BridgeSettings;
 import dev.mce2e.protocol.snapshot.SnapshotDiff;
 import dev.mce2e.scenario.ElementSelector;
+import dev.mce2e.scenario.ScenarioParser;
 import dev.mce2e.scenario.ScenarioStep;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
@@ -48,6 +49,11 @@ class StepExecutorTest {
         screenshotLanguage.set("en_us");
         server = new BridgeHttpServer(new BridgeSettings("client", 0, TOKEN, discoveryFile), "fake_mod", "0.0.0");
         server.register("GET", "/state", request -> state.get());
+        server.register("POST", "/gameplay", request -> {
+            state.set(request);
+            return Map.of("success", false, "reason", "out_of_reach");
+        });
+        server.register("POST", "/waitFrames", request -> Map.of("success", true, "frames", 4));
         server.register("GET", "/screen", request -> screenTree());
         server.register("POST", "/click", request -> {
             state.set(json("{\"inWorld\":false,\"screen\":\"SelectWorldScreen\"}"));
@@ -87,6 +93,38 @@ class StepExecutorTest {
         assertTrue(executor.execute(new ScenarioStep.AssertState(json("{\"screen\":\"SelectWorldScreen\"}"), null), 3).success());
         assertTrue(executor.execute(new ScenarioStep.TypeText(new ElementSelector("screen/0", null, null), "abc", 1000), 4).success());
         assertTrue(executor.execute(new ScenarioStep.Key("escape", List.of(), false, 1000), 5).success());
+    }
+
+    @Test
+    void requiresSuccessUnlessAnExplicitRejectionIsExpected() {
+        var steps = ScenarioParser.parse("""
+                {"steps":[
+                  {"action":"dig","x":7,"y":8,"z":9,"expect":{"success":false,"reason":"out_of_reach"}},
+                  {"action":"dig","x":7,"y":8,"z":9},
+                  {"action":"waitFrames","frames":5,"expect":{"frames":5}}
+                ]}
+                """, "actions").steps();
+        StepExecutor executor = new StepExecutor(client, null, tempDir.resolve("scenario.json"), profile, false);
+        assertTrue(executor.execute(steps.getFirst(), 0).success());
+        assertEquals("dig", state.get().get("action").getAsString());
+        assertEquals(7, state.get().get("x").getAsInt());
+        assertTrue(!state.get().has("expect"));
+        StepFailure failure = assertThrows(StepFailure.class, () -> executor.execute(steps.get(1), 1));
+        assertTrue(failure.getMessage().contains("out_of_reach"));
+        assertThrows(StepFailure.class, () -> executor.execute(steps.get(2), 2));
+    }
+
+    @Test
+    void countsPixelsInTheScenarioRegionMinusMasks() {
+        Path path = tempDir.resolve("regions.json");
+        var step = ScenarioParser.parse("""
+                {"steps":[{"action":"expectScreenshot","name":"area","freezePanorama":false,"settleFrames":0,
+                  "region":{"x":1,"y":1,"width":3,"height":2},
+                  "masks":[{"x":0,"y":0,"width":2,"height":2}]}]}
+                """, "regions").steps().getFirst();
+        new StepExecutor(client, null, path, profile, true).execute(step, 0);
+        var result = new StepExecutor(client, null, path, profile, false).execute(step, 0);
+        assertEquals(5, ((SnapshotDiff.Result) result.details().get("result")).totalPixels());
     }
 
     @Test

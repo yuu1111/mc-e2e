@@ -1,0 +1,212 @@
+{
+  "scenario": "survival-dig",
+  "success": true,
+  "exitCode": 0,
+  "durationMs": 28509,
+  "updateSnapshots": false,
+  "steps": [
+    {
+      "index": 0,
+      "action": "dig",
+      "success": true,
+      "durationMs": 920,
+      "message": "dig response matched",
+      "details": {
+        "result": {
+          "success": true,
+          "reason": "ok",
+          "x": 2,
+          "y": 100,
+          "z": 4,
+          "block": "minecraft:air",
+          "properties": {}
+        }
+      }
+    },
+    {
+      "index": 1,
+      "action": "command",
+      "success": true,
+      "durationMs": 11,
+      "message": "command=execute if block 2 100 4 minecraft:air",
+      "details": {
+        "result": {
+          "success": true,
+          "result": 1,
+          "output": [
+            "Test passed"
+          ]
+        }
+      }
+    },
+    {
+      "index": 2,
+      "action": "give",
+      "success": true,
+      "durationMs": 119,
+      "message": "give response matched",
+      "details": {
+        "result": {
+          "count": 1,
+          "item": "minecraft:bucket",
+          "reason": "ok",
+          "success": true,
+          "slot": 0
+        }
+      }
+    },
+    {
+      "index": 3,
+      "action": "observe",
+      "success": true,
+      "durationMs": 20,
+      "message": "observe response matched",
+      "details": {
+        "result": {
+          "success": true,
+          "reason": "ok",
+          "item": "minecraft:bucket",
+          "count": 1
+        }
+      }
+    },
+    {
+      "index": 4,
+      "action": "interact",
+      "success": true,
+      "durationMs": 138,
+      "message": "interact response matched",
+      "details": {
+        "result": {
+          "success": true,
+          "reason": "ok",
+          "x": 4.5,
+          "y": 100,
+          "z": 1.5,
+          "entity": "minecraft:cow",
+          "entityId": 2,
+          "alive": true,
+          "health": 10
+        }
+      }
+    },
+    {
+      "index": 5,
+      "action": "observe",
+      "success": true,
+      "durationMs": 30,
+      "message": "observe response matched",
+      "details": {
+        "result": {
+          "success": true,
+          "reason": "ok",
+          "item": "minecraft:milk_bucket",
+          "count": 1
+        }
+      }
+    },
+    {
+      "index": 6,
+      "action": "waitForState",
+      "success": true,
+      "durationMs": 13,
+      "message": "state matched",
+      "details": {}
+    },
+    {
+      "index": 7,
+      "action": "dig",
+      "success": true,
+      "durationMs": 30,
+      "message": "dig response matched",
+      "details": {
+        "result": {
+          "success": false,
+          "reason": "out_of_reach"
+        }
+      }
+    },
+    {
+      "index": 8,
+      "action": "move",
+      "success": true,
+      "durationMs": 126,
+      "message": "move response matched",
+      "details": {
+        "result": {
+          "success": false,
+          "reason": "distance_not_reached",
+          "x": 2.5,
+          "y": 100,
+          "z": 1.9302314020015052,
+          "distance": 0.4302314020015052,
+          "ticks": 3
+        }
+      }
+    },
+    {
+      "index": 9,
+      "action": "key",
+      "success": true,
+      "durationMs": 119,
+      "message": "key response matched",
+      "details": {
+        "result": {
+          "mode": "hold",
+          "key": "e",
+          "ticks": 2,
+          "handled": true,
+          "screenAfter": "InventoryScreen",
+          "success": true,
+          "reason": "ok"
+        }
+      }
+    },
+    {
+      "index": 10,
+      "action": "waitForScreen",
+      "success": true,
+      "durationMs": 37,
+      "message": "screen=InventoryScreen",
+      "details": {}
+    },
+    {
+      "index": 11,
+      "action": "look",
+      "success": true,
+      "durationMs": 32,
+      "message": "look response matched",
+      "details": {
+        "result": {
+          "success": false,
+          "reason": "screen_open"
+        }
+      }
+    },
+    {
+      "index": 12,
+      "action": "key",
+      "success": true,
+      "durationMs": 47,
+      "message": "key=escape",
+      "details": {
+        "result": {
+          "mode": "press",
+          "key": "escape",
+          "ticks": 0,
+          "handled": true,
+          "success": true,
+          "reason": "ok"
+        }
+      }
+    },
+    {
+      "index": 13,
+      "action": "waitForState",
+      "success": true,
+      "durationMs": 31,
+      "message": "state matched",
+      "details": {}
+    }
+  ]
+}

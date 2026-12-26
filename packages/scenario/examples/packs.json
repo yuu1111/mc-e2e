@@ -1,0 +1,20 @@
+{
+  "name": "packs",
+  "server": "integrated",
+  "fixture": "packages/scenario/fixtures/packs.json",
+  "steps": [
+    {
+      "action": "waitForState",
+      "client": {
+        "inWorld": true,
+        "integratedServer": true
+      },
+      "server": {
+        "gameRules": {
+          "keep_inventory": "true"
+        }
+      },
+      "timeoutMs": 10000
+    }
+  ]
+}

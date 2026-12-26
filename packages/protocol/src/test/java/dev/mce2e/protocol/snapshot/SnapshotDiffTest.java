@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.awt.image.BufferedImage;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import javax.imageio.ImageIO;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -75,6 +76,64 @@ class SnapshotDiffTest {
         assertEquals(16, result.totalPixels());
         assertEquals(16, result.diffPixels());
         assertEquals(1.0, result.diffPixelRatio());
+    }
+
+    @Test
+    void masksIgnoreOnlyCoveredDifferencesAndLeaveLegacyComparisonUnchanged() {
+        BufferedImage snapshot = solid(4, 2, 0xFF000000);
+        BufferedImage actual = solid(4, 2, 0xFF000000);
+        actual.setRGB(1, 0, 0xFFFFFFFF);
+        var masked = new SnapshotDiff.Options(8, 0.0, null, List.of(new SnapshotDiff.Rect(1, 0, 2, 1)));
+        SnapshotDiff.Result result = SnapshotDiff.compare(snapshot, actual, masked);
+        assertTrue(result.match());
+        assertEquals(6, result.totalPixels());
+        assertEquals(0, result.maxChannelDelta());
+
+        SnapshotDiff.Result unmasked = SnapshotDiff.compare(snapshot, actual, DEFAULTS);
+        assertFalse(unmasked.match());
+        assertEquals(0.125, unmasked.diffPixelRatio());
+    }
+
+    @Test
+    void regionAndOverlappingMasksSelectTheSamePixelsForRatioAndDiffImage() throws Exception {
+        BufferedImage snapshot = solid(6, 4, 0xFF000000);
+        BufferedImage actual = solid(6, 4, 0xFF000000);
+        actual.setRGB(0, 1, 0xFFFFFFFF);
+        actual.setRGB(1, 1, 0xFFFFFFFF);
+        actual.setRGB(3, 1, 0xFFFFFFFF);
+        actual.setRGB(4, 1, 0xFF100000);
+        var options = new SnapshotDiff.Options(8, 0.19, new SnapshotDiff.Rect(1, 1, 4, 2),
+                List.of(new SnapshotDiff.Rect(0, 1, 3, 1), new SnapshotDiff.Rect(2, 1, 2, 1)));
+
+        SnapshotDiff.Result result = SnapshotDiff.compare(snapshot, actual, options);
+        assertFalse(result.match());
+        assertEquals(5, result.totalPixels());
+        assertEquals(1, result.diffPixels());
+        assertEquals(0.2, result.diffPixelRatio());
+        assertEquals(16, result.maxChannelDelta());
+
+        Path output = tempDir.resolve("diff.png");
+        SnapshotDiff.writeDiffImage(snapshot, actual, options, output);
+        BufferedImage diff = ImageIO.read(output.toFile());
+        assertEquals(0, diff.getRGB(0, 1));
+        assertEquals(0, diff.getRGB(3, 1));
+        assertEquals(0xFFFF0000, diff.getRGB(4, 1));
+        assertEquals(0xFF000000, diff.getRGB(4, 2));
+    }
+
+    @Test
+    void invalidRectanglesAndEmptyComparisonsAreRejected() {
+        assertThrows(IllegalArgumentException.class, () -> new SnapshotDiff.Rect(-1, 0, 1, 1));
+        assertThrows(IllegalArgumentException.class, () -> new SnapshotDiff.Rect(0, 0, 1, 0));
+        assertThrows(IllegalArgumentException.class, () -> new SnapshotDiff.Rect(Integer.MAX_VALUE, 0, 1, 1));
+        BufferedImage image = solid(2, 1, 0xFF000000);
+        var outside = new SnapshotDiff.Rect(1, 0, 2, 1);
+        var covered = List.of(new SnapshotDiff.Rect(1, 0, 1, 1), new SnapshotDiff.Rect(0, 0, 1, 1));
+        for (var options : List.of(new SnapshotDiff.Options(8, 0, outside, List.of()),
+                new SnapshotDiff.Options(8, 0, null, List.of(outside)),
+                new SnapshotDiff.Options(8, 0, null, covered))) {
+            assertThrows(IllegalArgumentException.class, () -> SnapshotDiff.compare(image, image, options));
+        }
     }
 
     @Test

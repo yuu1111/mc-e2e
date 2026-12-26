@@ -45,6 +45,9 @@ final class DedicatedServerManager {
         lines.add("simulation-distance=4");
         lines.add("level-name=" + fixture.worldName());
         if (generation != null) {
+            if (fixture.runtime() != null && !fixture.runtime().dataPacks().isEmpty()) {
+                lines.add("initial-enabled-packs=vanilla," + String.join(",", FixturePacks.ids(fixture.runtime().dataPacks())));
+            }
             lines.add("level-seed=" + generation.seed());
             lines.add("level-type=" + levelType(worldType));
             lines.add("generator-settings=" + generatorSettings(worldType));

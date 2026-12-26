@@ -1,0 +1,113 @@
+package dev.mce2e.runner;
+
+import static java.nio.charset.StandardCharsets.UTF_8;
+
+import java.io.File;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.PrintStream;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
+import java.nio.file.Path;
+import java.nio.file.attribute.BasicFileAttributes;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.HexFormat;
+import java.util.List;
+import java.util.regex.Pattern;
+
+final class BuildFreshness {
+    private static final String REBUILD = "Run ./gradlew build :packages:runner-cli:runnerJar";
+
+    private BuildFreshness() {}
+
+    public static void main(String[] args) throws IOException {
+        Path output = Path.of(args[2]);
+        Files.createDirectories(output.getParent());
+        Files.writeString(output, fingerprint(Path.of(args[0]), args[1]));
+    }
+
+    static void check(Path root, String side, PrintStream err) {
+        verify(root, side, err);
+        verify(root, "runner", err);
+    }
+
+    static void verify(Path root, String target, PrintStream err) {
+        try (InputStream stamp = target.equals("runner")
+                ? BuildFreshness.class.getResourceAsStream("/META-INF/mce2e/runner.sha256")
+                : Files.newInputStream(direct(root, target).resolve("inputs.sha256"))) {
+            if (stamp == null || !new String(stamp.readNBytes(65), UTF_8).equals(fingerprint(root, target))) {
+                err.println("[WARN] stale " + target + " artifacts or missing build record. " + REBUILD);
+            }
+        } catch (IOException | UncheckedIOException | InvalidPathException | SecurityException e) {
+            err.println("[WARN] possibly stale " + target + " artifacts: cannot verify build inputs. " + REBUILD);
+        }
+    }
+
+    private static Path direct(Path root, String side) {
+        return root.resolve("packages/agent-" + side + "/build/direct");
+    }
+
+    private static String fingerprint(Path root, String target) throws IOException {
+        List<String> modules = switch (target) {
+            case "client" -> List.of("protocol", "agent-server", "agent-client");
+            case "server" -> List.of("protocol", "agent-server");
+            case "runner" -> List.of("protocol", "scenario", "runner-cli");
+            default -> throw new IllegalArgumentException("Unknown build target");
+        };
+        MessageDigest digest = sha256();
+        for (String file : List.of("build.gradle", "settings.gradle", "gradle.properties", "gradle.lockfile", "gradle")) {
+            include(digest, root, file);
+        }
+        for (String module : modules) {
+            String base = "packages/" + module + "/";
+            for (String file : List.of("build.gradle", "gradle.properties", "gradle.lockfile", "src/main")) {
+                include(digest, root, base + file);
+            }
+        }
+        if (!target.equals("runner")) {
+            digest.update(root.toRealPath().toString().getBytes(UTF_8));
+            Path args = direct(root, target).resolve("launch.args");
+            digest.update(Files.readAllBytes(args));
+            includeClasspath(digest, Files.readAllLines(args));
+        }
+        return HexFormat.of().formatHex(digest.digest());
+    }
+
+    private static void include(MessageDigest digest, Path root, String relative) throws IOException {
+        Path input = root.resolve(relative);
+        if (Files.notExists(input)) return;
+        try (var files = Files.walk(input)) {
+            for (Path path : files.filter(Files::isRegularFile).sorted().toList()) {
+                digest.update(root.relativize(path).toString().replace(File.separatorChar, '/').getBytes(UTF_8));
+                digest.update((byte) 0);
+                digest.update(sha256().digest(Files.readAllBytes(path)));
+            }
+        }
+    }
+
+    private static void includeClasspath(MessageDigest digest, List<String> args) throws IOException {
+        int index = args.indexOf("-classpath");
+        if (index < 0 || index + 1 >= args.size()) throw new IOException("Missing classpath");
+        String quoted = args.get(index + 1);
+        if (quoted.length() < 2 || !quoted.startsWith("\"") || !quoted.endsWith("\"")) {
+            throw new IOException("Unquoted classpath");
+        }
+        String classpath = quoted.substring(1, quoted.length() - 1).replace("\\\\", "\\");
+        for (String entry : classpath.split(Pattern.quote(File.pathSeparator))) {
+            if (!entry.endsWith(".jar")) continue;
+            // 起動ごとに Minecraft 本体を含む全 jar を読み直さない。
+            var attrs = Files.readAttributes(Path.of(entry), BasicFileAttributes.class);
+            digest.update((attrs.size() + ":" + attrs.lastModifiedTime() + "\n").getBytes(UTF_8));
+        }
+    }
+
+    private static MessageDigest sha256() {
+        try {
+            return MessageDigest.getInstance("SHA-256");
+        } catch (NoSuchAlgorithmException e) {
+            throw new AssertionError(e);
+        }
+    }
+}

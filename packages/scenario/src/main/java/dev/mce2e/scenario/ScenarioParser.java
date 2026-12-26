@@ -103,11 +103,17 @@ public final class ScenarioParser {
                     selector(step, context),
                     requiredStringAllowEmpty(step, "text", context),
                     timeout(step, DEFAULT_ACTION_TIMEOUT_MS, context));
-            case "key" -> new ScenarioStep.Key(
-                    requiredString(step, "key", context),
-                    stringArray(step, "modifiers", context),
-                    optionalBoolean(step, "repeat", false, context),
-                    timeout(step, DEFAULT_ACTION_TIMEOUT_MS, context));
+            case "key" -> {
+                String key = requiredString(step, "key", context);
+                List<String> modifiers = stringArray(step, "modifiers", context);
+                boolean repeat = optionalBoolean(step, "repeat", false, context);
+                if (step.has("mode") || step.has("ticks") || step.has("expect")) {
+                    yield operation(step, action, context);
+                }
+                yield new ScenarioStep.Key(key, modifiers, repeat, timeout(step, DEFAULT_ACTION_TIMEOUT_MS, context));
+            }
+            case "look", "move", "interact", "place", "dig", "attack", "give", "teleport", "observe",
+                    "mouse", "waitFrames", "logs", "bench" -> operation(step, action, context);
             case "command" -> new ScenarioStep.Command(
                     requiredString(step, "command", context),
                     timeout(step, DEFAULT_COMMAND_TIMEOUT_MS, context),
@@ -123,6 +129,33 @@ public final class ScenarioParser {
         };
     }
 
+    private static ScenarioStep.Operation operation(JsonObject step, String action, String context) {
+        long timeout = timeout(step, DEFAULT_ACTION_TIMEOUT_MS, context);
+        if (timeout > 120_000) {
+            throw new ScenarioFormatException(context + ": timeoutMs exceeds 120000");
+        }
+        if (action.equals("waitFrames") || action.equals("bench")) {
+            int frames = requiredInt(step, "frames", context);
+            if (frames < 1 || frames > 10_000) {
+                throw new ScenarioFormatException(context + ": frames must be 1..10000");
+            }
+        }
+        JsonObject request = step.deepCopy();
+        request.remove("expect");
+        request.addProperty("timeoutMs", timeout);
+        JsonObject expected = optionalObject(step, "expect", context);
+        if (expected == null) expected = new JsonObject();
+        if (!expected.has("success")) expected.addProperty("success", true);
+        return new ScenarioStep.Operation(action, request, expected, timeout);
+    }
+
+    private static SnapshotDiff.Rect rectangle(JsonElement value, String context) {
+        if (!value.isJsonObject()) throw new ScenarioFormatException(context + " must be a rectangle");
+        JsonObject rect = value.getAsJsonObject();
+        return new SnapshotDiff.Rect(requiredInt(rect, "x", context), requiredInt(rect, "y", context),
+                requiredInt(rect, "width", context), requiredInt(rect, "height", context));
+    }
+
     private static ScenarioStep.ExpectScreenshot parseExpectScreenshot(JsonObject step, String context) {
         String name = requiredString(step, "name", context);
         if (!SAFE_NAME.matcher(name).matches() || name.equals(".") || name.equals("..")) {
@@ -136,11 +169,20 @@ public final class ScenarioParser {
         int channelThreshold = optionalInt(step, "channelThreshold", SnapshotDiff.DEFAULT_CHANNEL_THRESHOLD, context);
         double maxDiffPixelRatio = optionalDouble(step, "maxDiffPixelRatio", SnapshotDiff.DEFAULT_MAX_DIFF_PIXEL_RATIO, context);
         try {
-            new SnapshotDiff.Options(channelThreshold, maxDiffPixelRatio);
+            SnapshotDiff.Rect region = step.has("region") ? rectangle(step.get("region"), context + ".region") : null;
+            List<SnapshotDiff.Rect> masks = new ArrayList<>();
+            if (step.has("masks")) {
+                if (!step.get("masks").isJsonArray()) throw new ScenarioFormatException(context + ".masks must be an array");
+                for (JsonElement value : step.getAsJsonArray("masks")) {
+                    masks.add(rectangle(value, context + ".masks[" + masks.size() + "]"));
+                }
+            }
+            SnapshotDiff.Options options = new SnapshotDiff.Options(channelThreshold, maxDiffPixelRatio, region, masks);
+            return new ScenarioStep.ExpectScreenshot(name, settleFrames, freezePanorama, channelThreshold,
+                    maxDiffPixelRatio, options.region(), options.masks());
         } catch (IllegalArgumentException e) {
             throw new ScenarioFormatException(context + ": " + e.getMessage(), e);
         }
-        return new ScenarioStep.ExpectScreenshot(name, settleFrames, freezePanorama, channelThreshold, maxDiffPixelRatio);
     }
 
     private static ElementSelector selector(JsonObject step, String context) {
@@ -251,6 +293,9 @@ public final class ScenarioParser {
             double value = element.getAsDouble();
             if (Double.isNaN(value) || Double.isInfinite(value) || value != Math.rint(value)) {
                 throw new ScenarioFormatException(context + ": '" + name + "' must be an integer");
+            }
+            if (value < Integer.MIN_VALUE || value > Integer.MAX_VALUE) {
+                throw new ScenarioFormatException(context + ": " + name + " outside integer range");
             }
             return (int) value;
         } catch (NumberFormatException e) {

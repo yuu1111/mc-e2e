@@ -1,0 +1,82 @@
+{
+  "scenario": {
+    "name": "observe-failure",
+    "steps": [
+      {
+        "action": "waitForScreen",
+        "screen": "TitleScreen"
+      },
+      {
+        "action": "look",
+        "yaw": 0,
+        "pitch": 0
+      }
+    ]
+  },
+  "exitCode": 1,
+  "failedStep": {
+    "index": 1,
+    "action": "look",
+    "success": false,
+    "durationMs": 14,
+    "message": "look expected={\"success\":true} reason=not_in_world",
+    "details": {
+      "result": {
+        "success": false,
+        "reason": "not_in_world"
+      }
+    }
+  },
+  "clientLogs": {
+    "success": true,
+    "reason": "ok",
+    "entries": [
+      {
+        "level": "WARN",
+        "logger": "net.minecraft.commands.ParseBox"
+      },
+      {
+        "level": "WARN",
+        "logger": "net.minecraft.commands.ParseBox"
+      },
+      {
+        "level": "WARN",
+        "logger": "net.minecraft.commands.ParseBox"
+      },
+      {
+        "level": "WARN",
+        "logger": "net.minecraft.commands.ParseBox"
+      },
+      {
+        "level": "WARN",
+        "logger": "net.minecraft.commands.ParseBox"
+      },
+      {
+        "level": "WARN",
+        "logger": "net.minecraft.commands.ParseBox"
+      },
+      {
+        "level": "WARN",
+        "logger": "net.minecraft.commands.ParseBox"
+      },
+      {
+        "level": "WARN",
+        "logger": "net.minecraft.commands.ParseBox"
+      },
+      {
+        "level": "WARN",
+        "logger": "net.minecraft.commands.ParseBox"
+      },
+      {
+        "level": "ERROR",
+        "logger": "com.mojang.renderpearl.backend.vulkan.VulkanDebug$Enabled"
+      },
+      {
+        "level": "WARN",
+        "logger": "com.mojang.renderpearl.backend.vulkan.VulkanBackend"
+      }
+    ],
+    "count": 11,
+    "tailOnly": false
+  }
+}

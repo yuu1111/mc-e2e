@@ -1,6 +1,7 @@
 package dev.mce2e.scenario;
 
 import com.google.gson.JsonObject;
+import dev.mce2e.protocol.snapshot.SnapshotDiff;
 import java.util.List;
 
 public sealed interface ScenarioStep permits
@@ -10,6 +11,7 @@ public sealed interface ScenarioStep permits
         ScenarioStep.Click,
         ScenarioStep.TypeText,
         ScenarioStep.Key,
+        ScenarioStep.Operation,
         ScenarioStep.Command,
         ScenarioStep.AssertState,
         ScenarioStep.ExpectScreenshot {
@@ -57,6 +59,8 @@ public sealed interface ScenarioStep permits
         }
     }
 
+    record Operation(String action, JsonObject request, JsonObject expect, long timeoutMs) implements ScenarioStep {}
+
     record Command(String command, long timeoutMs, boolean allowFailure) implements ScenarioStep {
         @Override
         public String action() {
@@ -76,8 +80,14 @@ public sealed interface ScenarioStep permits
             int settleFrames,
             boolean freezePanorama,
             int channelThreshold,
-            double maxDiffPixelRatio
+            double maxDiffPixelRatio,
+            SnapshotDiff.Rect region,
+            List<SnapshotDiff.Rect> masks
     ) implements ScenarioStep {
+        public ExpectScreenshot(String name, int settleFrames, boolean freezePanorama, int channelThreshold, double ratio) {
+            this(name, settleFrames, freezePanorama, channelThreshold, ratio, null, List.of());
+        }
+
         @Override
         public String action() {
             return "expectScreenshot";

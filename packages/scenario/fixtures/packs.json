@@ -1,0 +1,22 @@
+{
+  "name": "packs",
+  "source": "new",
+  "worldName": "mce2e-packs",
+  "generation": {
+    "seed": 1234567890,
+    "worldType": "flat",
+    "structures": false,
+    "bonusChest": false,
+    "gameMode": "creative",
+    "difficulty": "normal",
+    "allowCheats": true
+  },
+  "runtime": {
+    "dataPacks": [
+      "packages/scenario/fixtures/packs/mce2e-data"
+    ],
+    "resourcePacks": [
+      "packages/scenario/fixtures/packs/mce2e-resources"
+    ]
+  }
+}

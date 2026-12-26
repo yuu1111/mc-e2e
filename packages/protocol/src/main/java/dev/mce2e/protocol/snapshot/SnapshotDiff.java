@@ -3,6 +3,7 @@ package dev.mce2e.protocol.snapshot;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.nio.file.Path;
+import java.util.List;
 import javax.imageio.ImageIO;
 
 public final class SnapshotDiff {
@@ -11,7 +12,26 @@ public final class SnapshotDiff {
 
     private SnapshotDiff() {}
 
-    public record Options(int channelThreshold, double maxDiffPixelRatio) {
+    public record Rect(int x, int y, int width, int height) {
+        public Rect {
+            if (x < 0 || y < 0 || width <= 0 || height <= 0
+                    || x > Integer.MAX_VALUE - width || y > Integer.MAX_VALUE - height) {
+                throw new IllegalArgumentException("Expected non-negative x/y, positive width/height and edges within int range");
+            }
+        }
+
+        private void requireInside(int imageWidth, int imageHeight, String field) {
+            if (x + width > imageWidth || y + height > imageHeight) {
+                throw new IllegalArgumentException(field + " outside " + imageWidth + "x" + imageHeight + ": " + this);
+            }
+        }
+    }
+
+    public record Options(int channelThreshold, double maxDiffPixelRatio, Rect region, List<Rect> masks) {
+        public Options(int channelThreshold, double maxDiffPixelRatio) {
+            this(channelThreshold, maxDiffPixelRatio, null, List.of());
+        }
+
         public Options {
             if (channelThreshold < 0 || channelThreshold > 255) {
                 throw new IllegalArgumentException("channelThreshold must be between 0 and 255");
@@ -19,6 +39,37 @@ public final class SnapshotDiff {
             if (!(maxDiffPixelRatio >= 0.0 && maxDiffPixelRatio <= 1.0)) {
                 throw new IllegalArgumentException("maxDiffPixelRatio must be between 0.0 and 1.0");
             }
+            masks = List.copyOf(masks);
+        }
+
+        public void validateDimensions(int width, int height) {
+            Rect area = area(width, height);
+            area.requireInside(width, height, "region");
+            for (Rect mask : masks) {
+                mask.requireInside(width, height, "mask");
+            }
+            for (int y = area.y(); y < area.y() + area.height(); y++) {
+                if (nextUnmasked(area.x(), y) < area.x() + area.width()) {
+                    return;
+                }
+            }
+            throw new IllegalArgumentException("masks exclude all pixels in the comparison region");
+        }
+
+        private Rect area(int width, int height) {
+            return region == null ? new Rect(0, 0, width, height) : region;
+        }
+
+        private int nextUnmasked(int x, int y) {
+            for (int i = 0; i < masks.size(); i++) {
+                Rect mask = masks.get(i);
+                if (y >= mask.y() && y < mask.y() + mask.height()
+                        && x >= mask.x() && x < mask.x() + mask.width()) {
+                    x = mask.x() + mask.width();
+                    i = -1;
+                }
+            }
+            return x;
         }
 
         public static Options defaults() {
@@ -48,6 +99,10 @@ public final class SnapshotDiff {
     }
 
     public static Result compare(BufferedImage snapshot, BufferedImage actual, Options options) {
+        return compare(snapshot, actual, options, null);
+    }
+
+    private static Result compare(BufferedImage snapshot, BufferedImage actual, Options options, BufferedImage diff) {
         if (snapshot == null || actual == null || options == null) {
             throw new NullPointerException("snapshot, actual, and options are required");
         }
@@ -61,23 +116,30 @@ public final class SnapshotDiff {
                     totalPixels, totalPixels, totalPixels == 0 ? 0.0 : 1.0, 255,
                     options.channelThreshold(), options.maxDiffPixelRatio());
         }
-        long totalPixels = (long) snapshotWidth * snapshotHeight;
+        options.validateDimensions(snapshotWidth, snapshotHeight);
+        Rect area = options.area(snapshotWidth, snapshotHeight);
+        long totalPixels = 0;
         long diffPixels = 0;
         int maxChannelDelta = 0;
-        for (int y = 0; y < snapshotHeight; y++) {
-            for (int x = 0; x < snapshotWidth; x++) {
+        for (int y = area.y(); y < area.y() + area.height(); y++) {
+            for (int x = options.nextUnmasked(area.x(), y); x < area.x() + area.width(); x = options.nextUnmasked(x + 1, y)) {
+                totalPixels++;
                 int snapshotPixel = snapshot.getRGB(x, y);
                 int actualPixel = actual.getRGB(x, y);
                 int delta = maxChannelDelta(snapshotPixel, actualPixel);
                 if (delta > maxChannelDelta) {
                     maxChannelDelta = delta;
                 }
-                if (delta > options.channelThreshold()) {
+                boolean changed = delta > options.channelThreshold();
+                if (changed) {
                     diffPixels++;
+                }
+                if (diff != null) {
+                    diff.setRGB(x, y, changed ? 0xFFFF0000 : grayscale(actualPixel));
                 }
             }
         }
-        double diffPixelRatio = totalPixels == 0 ? 0.0 : (double) diffPixels / totalPixels;
+        double diffPixelRatio = (double) diffPixels / totalPixels;
         boolean match = diffPixelRatio <= options.maxDiffPixelRatio();
         return new Result(match, true, snapshotWidth, snapshotHeight, actualWidth, actualHeight,
                 totalPixels, diffPixels, diffPixelRatio, maxChannelDelta,
@@ -95,21 +157,15 @@ public final class SnapshotDiff {
             throw new IllegalArgumentException("Cannot create a diff image for different dimensions");
         }
         BufferedImage diff = new BufferedImage(snapshot.getWidth(), snapshot.getHeight(), BufferedImage.TYPE_INT_ARGB);
-        for (int y = 0; y < snapshot.getHeight(); y++) {
-            for (int x = 0; x < snapshot.getWidth(); x++) {
-                int actualPixel = actual.getRGB(x, y);
-                int delta = maxChannelDelta(snapshot.getRGB(x, y), actualPixel);
-                if (delta > options.channelThreshold()) {
-                    diff.setRGB(x, y, 0xFFFF0000);
-                } else {
-                    int gray = (((actualPixel >> 16) & 0xFF) + ((actualPixel >> 8) & 0xFF) + (actualPixel & 0xFF)) / 3;
-                    diff.setRGB(x, y, 0xFF000000 | (gray << 16) | (gray << 8) | gray);
-                }
-            }
-        }
+        compare(snapshot, actual, options, diff);
         if (!ImageIO.write(diff, "png", outputPath.toFile())) {
             throw new IOException("No PNG writer available");
         }
+    }
+
+    private static int grayscale(int pixel) {
+        int gray = (((pixel >> 16) & 0xFF) + ((pixel >> 8) & 0xFF) + (pixel & 0xFF)) / 3;
+        return 0xFF000000 | (gray << 16) | (gray << 8) | gray;
     }
 
     private static BufferedImage readImage(Path path) throws IOException {

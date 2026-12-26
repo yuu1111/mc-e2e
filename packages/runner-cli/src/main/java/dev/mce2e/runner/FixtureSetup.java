@@ -60,6 +60,11 @@ final class FixtureSetup {
         long serverStart = System.nanoTime();
         waitForServerReady(timings);
         timings.put("fixtureServerReadyMs", elapsedMs(serverStart));
+        JsonObject packs = new JsonObject();
+        if (fixture.runtime() != null) {
+            verifyPacks(packs, "dataPacks", server, fixture.runtime().dataPacks());
+            verifyPacks(packs, "resourcePacks", client, fixture.runtime().resourcePacks());
+        }
         JsonObject request = buildApplyRequest();
         JsonObject hudCalls = new JsonObject();
         if (!request.isEmpty()) {
@@ -89,7 +94,7 @@ final class FixtureSetup {
             timings.put("fixtureClientVerifyMs", elapsedMs(clientVerifyStart));
         }
         long reportStart = System.nanoTime();
-        writeFixtureReport(artifactsDir, request, hudCalls);
+        writeFixtureReport(artifactsDir, request, hudCalls, packs);
         timings.put("fixtureReportMs", elapsedMs(reportStart));
     }
 
@@ -111,6 +116,9 @@ final class FixtureSetup {
         request.addProperty("structures", generation.structures());
         request.addProperty("bonusChest", generation.bonusChest());
         request.addProperty("allowCheats", generation.allowCheats());
+        if (fixture.runtime() != null && !fixture.runtime().dataPacks().isEmpty()) {
+            request.add("dataPacks", PRETTY.toJsonTree(FixturePacks.ids(fixture.runtime().dataPacks())));
+        }
         JsonObject response = client.postData("/world/create", request, 135_000L);
         if (!response.has("created") || !response.get("created").getAsBoolean()) {
             throw new StepFailure("Integrated world creation failed", null, null, null);
@@ -403,8 +411,24 @@ final class FixtureSetup {
         }
     }
 
-    private void writeFixtureReport(Path artifactsDir, JsonObject request, JsonObject hudCalls) {
+    private static void verifyPacks(JsonObject packs, String key, BridgeClient bridge, List<String> paths) {
+        if (paths.isEmpty()) {
+            return;
+        }
+        JsonArray loaded = bridge.getData("/packs", 10_000L).getAsJsonArray("ids");
+        for (String id : FixturePacks.ids(paths)) {
+            if (loaded == null || !loaded.contains(new com.google.gson.JsonPrimitive(id))) {
+                throw new StepFailure("Fixture " + key + " not loaded: " + id + "; loaded=" + loaded, null, null, null);
+            }
+        }
+        packs.add(key, loaded);
+    }
+
+    private void writeFixtureReport(Path artifactsDir, JsonObject request, JsonObject hudCalls, JsonObject packs) {
         Map<String, Object> report = new LinkedHashMap<>();
+        if (!packs.isEmpty()) {
+            report.put("loadedPacks", packs);
+        }
         report.put("runId", options.runId());
         report.put("serverMode", serverMode == Scenario.ServerMode.DEDICATED ? "dedicated" : "integrated");
         report.put("fixture", fixture);

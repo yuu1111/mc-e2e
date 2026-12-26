@@ -177,11 +177,15 @@ public record WorldFixture(
             PlayerOptions player,
             Difficulty difficulty,
             Boolean allowCommands,
-            PlayerGameMode defaultGameMode
+            PlayerGameMode defaultGameMode,
+            List<String> dataPacks,
+            List<String> resourcePacks
     ) {
         public Runtime {
             gamerules = gamerules == null ? Map.of() : Map.copyOf(gamerules);
             commands = commands == null ? List.of() : List.copyOf(commands);
+            dataPacks = List.copyOf(dataPacks);
+            resourcePacks = List.copyOf(resourcePacks);
         }
     }
 

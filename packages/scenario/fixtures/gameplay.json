@@ -1,0 +1,31 @@
+{
+  "name": "gameplay",
+  "description": "Creative test platform with a lever and a stationary cow",
+  "source": "new",
+  "worldName": "mce2e-gameplay",
+  "generation": {
+    "seed": 1234567890,
+    "worldType": "flat",
+    "structures": false,
+    "bonusChest": false,
+    "gameMode": "creative",
+    "difficulty": "normal",
+    "allowCheats": true
+  },
+  "runtime": {
+    "tickFreeze": false,
+    "gamerules": { "spawn_mobs": false, "advance_weather": false },
+    "commands": [
+      "fill -5 99 -5 9 99 9 minecraft:stone",
+      "setblock 2 100 4 minecraft:lever[face=floor,facing=north,powered=false]",
+      "summon minecraft:cow 4.5 100 2.5 {NoAI:1b,PersistenceRequired:1b}"
+    ],
+    "player": {
+      "position": { "x": 2.5, "y": 100, "z": 1.5 },
+      "rotation": { "yaw": 0, "pitch": 0 },
+      "gameMode": "creative",
+      "clearInventory": true,
+      "selectedSlot": 0
+    }
+  }
+}

@@ -11,6 +11,7 @@ import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.RenderFrameEvent;
 import net.neoforged.neoforge.client.event.lifecycle.ClientStartedEvent;
 import net.neoforged.neoforge.client.event.lifecycle.ClientStoppingEvent;
 import net.neoforged.neoforge.common.NeoForge;
@@ -46,6 +47,7 @@ public final class McE2EClient {
             server = new BridgeHttpServer(settings, MOD_ID, modVersion());
             ScreenshotService screenshotService = new ScreenshotService(event.getClient());
             NeoForge.EVENT_BUS.addListener(screenshotService::onRenderFramePost);
+            NeoForge.EVENT_BUS.addListener((RenderFrameEvent.Post frame) -> Observation.frame());
             ClientBridge.registerRoutes(server, screenshotService);
             int port = server.start();
             bridge = server;
@@ -61,6 +63,8 @@ public final class McE2EClient {
     private void onClientTick(ClientTickEvent.Post event) {
         Minecraft minecraft = Minecraft.getInstance();
         HeadlessMode.guard(minecraft);
+        GameInput.tick(minecraft);
+        Gameplay.tick(minecraft);
         if (minecraft.mouseHandler.isMouseGrabbed()) {
             minecraft.mouseHandler.releaseMouse();
         }

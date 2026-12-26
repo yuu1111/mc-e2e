@@ -56,6 +56,25 @@ class ScenarioParserTest {
     }
 
     @Test
+    void rejectsInvalidFrameCountsAndRectanglesBeforeLaunching() {
+        for (String operation : java.util.List.of(
+                "{\"action\":\"waitFrames\",\"frames\":0}",
+                "{\"action\":\"bench\",\"frames\":10001}",
+                "{\"action\":\"bench\",\"frames\":1.5}",
+                """
+                {"action":"expectScreenshot","name":"area","freezePanorama":false,"settleFrames":0,
+                 "region":{"x":0,"y":0,"width":2147483648,"height":1}}
+                """,
+                """
+                {"action":"expectScreenshot","name":"area","freezePanorama":false,"settleFrames":0,
+                 "masks":[{"x":0,"y":0,"width":0,"height":2}]}
+                """)) {
+            assertThrows(ScenarioFormatException.class,
+                    () -> ScenarioParser.parse("{\"steps\":[" + operation + "]}", "invalid"));
+        }
+    }
+
+    @Test
     void appliesDefaults() {
         Scenario scenario = ScenarioParser.parse("""
                 {
