@@ -23,7 +23,8 @@ public record RunnerOptions(
         Path suitePath,
         boolean continueOnFailure,
         boolean gradleLaunch,
-        Path productionClient
+        Path productionClient,
+        boolean testMod
 ) {
     public RunnerOptions(
             Path repoRoot,
@@ -35,7 +36,7 @@ public record RunnerOptions(
             boolean updateSnapshots,
             long startupTimeoutMs
     ) {
-        this(repoRoot, scenarioPath, profileDir, artifactsDir, runId, templateOutput, updateSnapshots, startupTimeoutMs, false, null, false, false, null);
+        this(repoRoot, scenarioPath, profileDir, artifactsDir, runId, templateOutput, updateSnapshots, startupTimeoutMs, false, null, false, false, null, false);
     }
 
     public RunnerOptions(
@@ -49,7 +50,7 @@ public record RunnerOptions(
             long startupTimeoutMs,
             boolean headless
     ) {
-        this(repoRoot, scenarioPath, profileDir, artifactsDir, runId, templateOutput, updateSnapshots, startupTimeoutMs, headless, null, false, false, null);
+        this(repoRoot, scenarioPath, profileDir, artifactsDir, runId, templateOutput, updateSnapshots, startupTimeoutMs, headless, null, false, false, null, false);
     }
 
     public static final long DEFAULT_STARTUP_TIMEOUT_MS = 180_000L;
@@ -75,6 +76,7 @@ public record RunnerOptions(
         boolean headless = false;
         boolean continueOnFailure = false;
         boolean gradleLaunch = false;
+        boolean testMod = false;
         Path productionClient = null;
         long startupTimeoutMs = DEFAULT_STARTUP_TIMEOUT_MS;
         for (int i = 0; i < args.size(); i++) {
@@ -91,6 +93,7 @@ public record RunnerOptions(
                 case "--update-snapshots" -> updateSnapshots = true;
                 case "--headless" -> headless = true;
                 case "--gradle-launch" -> gradleLaunch = true;
+                case "--test-mod" -> testMod = true;
                 case "--production-client" -> productionClient = Path.of(requireValue(args, ++i, arg)).toAbsolutePath().normalize();
                 case "--startup-timeout-ms" -> {
                     String value = requireValue(args, ++i, arg);
@@ -160,7 +163,7 @@ public record RunnerOptions(
             throw new IllegalArgumentException("--production-client requires a Java argument file and excludes --gradle-launch");
         }
         return new RunnerOptions(repoRoot, scenarioPath, profileDir, artifactsDir, runId, templateOutput,
-                updateSnapshots, startupTimeoutMs, headless, suitePath, continueOnFailure, gradleLaunch, productionClient);
+                updateSnapshots, startupTimeoutMs, headless, suitePath, continueOnFailure, gradleLaunch, productionClient, testMod);
     }
 
     String launchMode() {
@@ -179,6 +182,7 @@ public record RunnerOptions(
                 "  --gradle-launch           Use Gradle run tasks instead of direct Java launch",
                 "  --continue-on-failure       Continue remaining suite scenarios after a failure",
                 "  --update-snapshots        Create or overwrite missing/mismatched snapshots",
+                "  --test-mod                Install the example console mod in the launch profile",
                 "  --headless                Hide the client window and disable focus, mouse warp, and audio",
                 "  --repo-root <dir>         Repository root (default: current directory)",
                 "  --profile-dir <dir>       Generated profile directory (default: <repo>/profile/runs/<run-id>)",

@@ -44,6 +44,11 @@ public final class ProcessLauncher {
         Map<String, String> environment = builder.environment();
         environment.put("MCE2E_LAUNCH_EPOCH_MS", Long.toString(System.currentTimeMillis()));
         environment.put("MCE2E_CLIENT_PORT", Integer.toString(clientPort));
+        Path artifacts = options.repoRoot().resolve("artifacts");
+        Path output = options.artifactsDir().startsWith(artifacts) ? options.artifactsDir()
+                : artifacts.resolve("recordings").resolve(options.runId());
+        environment.put("MCE2E_VIDEO_DIR", output.resolve("video").toAbsolutePath().normalize().toString());
+        installTestMod(options, profile.clientGameDir());
         environment.put("MCE2E_CLIENT_TOKEN", clientToken);
         environment.put("MCE2E_SERVER_PORT", Integer.toString(serverPort));
         environment.put("MCE2E_SERVER_TOKEN", serverToken);
@@ -79,7 +84,21 @@ public final class ProcessLauncher {
         environment.put("MCE2E_LAUNCH_EPOCH_MS", Long.toString(System.currentTimeMillis()));
         environment.put("MCE2E_SERVER_PORT", Integer.toString(serverPort));
         environment.put("MCE2E_SERVER_TOKEN", serverToken);
+        installTestMod(options, profile.serverGameDir());
         return builder.start();
+    }
+
+    private static void installTestMod(RunnerOptions options, Path gameDir) throws IOException {
+        if (!options.testMod()) {
+            if (Files.exists(gameDir.resolve("mods/mce2e-test.jar"))) {
+                throw new IOException("Profile contains test mod; select --test-mod or use a fresh profile");
+            }
+            return;
+        }
+        Path jar = options.repoRoot().resolve("packages/test-mod/build/libs/mce2e-test.jar");
+        Path target = Files.createDirectories(gameDir.resolve("mods")).resolve(jar.getFileName());
+        if (!Files.exists(target)) Files.copy(jar, target);
+        else if (Files.mismatch(jar, target) != -1) throw new IOException("Test mod differs; use a fresh profile");
     }
 
     private static ProcessBuilder direct(Path root, String side, Path directory) throws IOException {

@@ -19,6 +19,8 @@ final class DriveActions {
 
     static Map<String, String> usage() {
         Map<String, String> usage = new LinkedHashMap<>();
+        usage.put("semantic", "Mod の意味情報を ID で読む。`drive semantic --id power`。操作は `drive click --id power`。");
+        usage.put("record", "`drive record --mode start --name demo --fps 10` → `drive record --mode frames --frames 5` → `drive record --mode stop`。各 frames でのみ録画する。");
         usage.put("events", "連番の差分を取得。`drive events --side server --after 0 --type block_place --limit 50`。次回は next を after に渡す。dropped > 0 は欠落。直近は `drive events --tail --limit 10`。");
         usage.put("goto", "足元の整数座標まで歩き、サーバーで着地を確認。例: `drive goto --x 6 --y 100 --z 1 --timeout-ms 15000`。画面を閉じて使う。失敗時は data.reason を確認。");
         usage.put("state", "状態を取得する。例: `drive state` / `drive state --side server`");
@@ -50,6 +52,7 @@ final class DriveActions {
         JsonObject body = args.deepCopy();
         int timeout = switch (verb) {
             case "wait", "fixture" -> 30_000;
+            case "record" -> 60_000;
             case "shot" -> 20_000;
             case "command", "goto" -> 15_000;
             default -> 10_000;
@@ -59,6 +62,27 @@ final class DriveActions {
             body.remove("timeoutMs");
         }
         switch (verb) {
+            case "semantic" -> {
+                only(body, "id");
+                string(body, "id");
+                return require(client, "client").postData("/semantic", body, timeout);
+            }
+            case "record" -> {
+                switch (string(body, "mode")) {
+                    case "start" -> {
+                        only(body, "mode", "name", "fps");
+                        if (!string(body, "name").matches("[a-zA-Z0-9_-]{1,64}")) throw new IllegalArgumentException("Invalid recording name");
+                        if (body.has("fps")) integer(body, "fps", 1, 60);
+                    }
+                    case "frames" -> {
+                        only(body, "mode", "frames", "settleFrames", "freezePanorama");
+                        integer(body, "frames", 1, 120);
+                    }
+                    case "stop" -> only(body, "mode");
+                    default -> throw new IllegalArgumentException("Expected start, frames or stop");
+                }
+                return require(client, "client").postData("/record", body, timeout);
+            }
             case "events" -> {
                 only(body, "side", "after", "type", "limit", "tail");
                 String side = body.has("side") ? body.remove("side").getAsString() : client == null ? "server" : "client";
@@ -139,6 +163,11 @@ final class DriveActions {
                 if (body.has("limit")) integer(body, "limit", 1, 200);
             }
             case "click", "text" -> {
+                if (verb.equals("click") && body.has("id")) {
+                    only(body, "id");
+                    string(body, "id");
+                    return require(client, "client").postData("/click", body, timeout);
+                }
                 if (verb.equals("text")) {
                     only(body, "path", "label", "labelKey", "text");
                     if (!body.has("text")) throw new IllegalArgumentException("Missing --text");

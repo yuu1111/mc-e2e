@@ -45,14 +45,24 @@ class ScenarioParserTest {
     void parsesTitleScreenScenario() throws Exception {
         Scenario scenario = ScenarioParser.parse(Path.of("examples/title-screen.json"));
         assertNull(scenario.fixture());
-        assertEquals(3, scenario.steps().size());
+        assertEquals(4, scenario.steps().size());
         assertInstanceOf(ScenarioStep.WaitForScreen.class, scenario.steps().get(0));
         ScenarioStep.WaitForState titleReady = assertInstanceOf(ScenarioStep.WaitForState.class, scenario.steps().get(1));
         assertTrue(titleReady.client().get("titleFadeComplete").getAsBoolean());
-        ScenarioStep.ExpectScreenshot title = assertInstanceOf(ScenarioStep.ExpectScreenshot.class, scenario.steps().get(2));
-        assertEquals("title", title.name());
-        assertEquals(2, title.settleFrames());
-        assertTrue(title.freezePanorama());
+        var options = assertInstanceOf(ScenarioStep.WaitForElement.class, scenario.steps().get(2));
+        assertEquals("menu.options", options.selector().labelKey());
+        assertInstanceOf(ScenarioStep.AssertState.class, scenario.steps().get(3));
+    }
+
+    @Test
+    void rejectsUnfinishedAndEmptyClipsAndMissingSemanticIdentity() {
+        for (String steps : java.util.List.of(
+                "{\"action\":\"record\",\"mode\":\"start\",\"name\":\"demo\"}",
+                "{\"action\":\"record\",\"mode\":\"frames\",\"frames\":2}",
+                "{\"action\":\"record\",\"mode\":\"stop\"}",
+                "{\"action\":\"assertSemantic\",\"expect\":{}}")) {
+            assertThrows(ScenarioFormatException.class, () -> ScenarioParser.parse("{\"steps\":[" + steps + "]}", "test"));
+        }
     }
 
     @Test

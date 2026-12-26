@@ -1,0 +1,196 @@
+{
+  "tests": {
+    "scenario": {
+      "tests": 21,
+      "skipped": 0,
+      "failures": 0,
+      "errors": 0
+    },
+    "protocol": {
+      "tests": 31,
+      "skipped": 0,
+      "failures": 0,
+      "errors": 0
+    },
+    "runner-cli": {
+      "tests": 68,
+      "skipped": 0,
+      "failures": 0,
+      "errors": 0
+    }
+  },
+  "runs": [
+    {
+      "name": "title-smoke",
+      "headless": false,
+      "success": true,
+      "durationMs": 32076,
+      "steps": 2,
+      "diffPixels": 0
+    },
+    {
+      "name": "dedicated-title-smoke",
+      "headless": false,
+      "success": true,
+      "durationMs": 52827,
+      "steps": 3
+    },
+    {
+      "name": "title-smoke",
+      "headless": true,
+      "success": true,
+      "durationMs": 33036,
+      "steps": 2,
+      "diffPixels": 0
+    },
+    {
+      "name": "dedicated-title-smoke",
+      "headless": true,
+      "success": true,
+      "durationMs": 50312,
+      "steps": 3
+    },
+    {
+      "name": "title-mask",
+      "headless": true,
+      "success": true,
+      "durationMs": 18732,
+      "steps": 3,
+      "diffPixels": 0
+    },
+    {
+      "name": "events-goto-integrated",
+      "headless": true,
+      "success": true,
+      "durationMs": 34355,
+      "steps": 39
+    },
+    {
+      "name": "events-goto-dedicated",
+      "headless": true,
+      "success": true,
+      "durationMs": 48491,
+      "steps": 39
+    },
+    {
+      "name": "gameplay-integrated",
+      "headless": true,
+      "success": true,
+      "durationMs": 26183,
+      "steps": 31
+    },
+    {
+      "name": "gameplay-dedicated",
+      "headless": true,
+      "success": true,
+      "durationMs": 39365,
+      "steps": 31
+    },
+    {
+      "name": "packs",
+      "headless": true,
+      "success": true,
+      "durationMs": 27670,
+      "steps": 1
+    },
+    {
+      "name": "packs-dedicated",
+      "headless": true,
+      "success": true,
+      "durationMs": 31693,
+      "steps": 1
+    },
+    {
+      "name": "survival-dig",
+      "headless": true,
+      "success": true,
+      "durationMs": 23967,
+      "steps": 14
+    },
+    {
+      "name": "hud-off",
+      "headless": true,
+      "success": true,
+      "durationMs": 37705,
+      "steps": 1
+    }
+  ],
+  "suites": [
+    {
+      "name": "title-smoke-suite",
+      "totalMs": 34501,
+      "success": true,
+      "groups": 1,
+      "scenarios": [
+        {
+          "name": "title-smoke",
+          "success": true
+        },
+        {
+          "name": "title-smoke-state",
+          "success": true
+        }
+      ]
+    },
+    {
+      "name": "dedicated-title-smoke-suite",
+      "totalMs": 51830,
+      "success": true,
+      "groups": 1,
+      "scenarios": [
+        {
+          "name": "dedicated-title-smoke",
+          "success": true
+        },
+        {
+          "name": "dedicated-title-smoke-state",
+          "success": true
+        }
+      ]
+    },
+    {
+      "name": "mixed-suite",
+      "totalMs": 141649,
+      "success": true,
+      "groups": 4,
+      "scenarios": [
+        {
+          "name": "title-smoke",
+          "success": true
+        },
+        {
+          "name": "title-smoke-state",
+          "success": true
+        },
+        {
+          "name": "fixture-template-void",
+          "success": true
+        },
+        {
+          "name": "dedicated-title-smoke",
+          "success": true
+        },
+        {
+          "name": "title-screen",
+          "success": true
+        }
+      ]
+    }
+  ],
+  "expectedFailure": {
+    "exit": 1,
+    "error": "Missing semantic \"absent\" matching {}",
+    "decoded": {
+      "codec_name": "mjpeg",
+      "width": 1280,
+      "height": 720,
+      "r_frame_rate": "10/1",
+      "duration": "0.200000",
+      "nb_read_frames": "2",
+      "hashes": [
+        "4f1eb93d12acac24b9ee77f0546ddd5b7905085d8e74ddaa5e480d4e3937afef",
+        "63acaf94ad6bf3578548521007a69d7bf7a29599fb37da1b95240f0b56b28440"
+      ]
+    }
+  }
+}

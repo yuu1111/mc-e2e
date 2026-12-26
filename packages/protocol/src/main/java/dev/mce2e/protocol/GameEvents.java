@@ -27,7 +27,7 @@ public final class GameEvents {
     }
 
     static final class Buffer {
-        private static final int CAPACITY = 512;
+        private static final int CAPACITY = 4096;
         private final ArrayDeque<JsonObject> entries = new ArrayDeque<>();
         private long seq;
 
@@ -50,7 +50,7 @@ public final class GameEvents {
         }
 
         synchronized JsonObject read(JsonObject body) {
-            long limit = number(body, "limit", 100, 1, CAPACITY);
+            long limit = number(body, "limit", 100, 1, 512);
             long after = number(body, "after", 0, 0, Long.MAX_VALUE);
             String type = null;
             if (body.has("type")) {

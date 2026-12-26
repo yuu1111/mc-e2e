@@ -62,14 +62,8 @@
       },
       "timeoutMs": 30000
     },
-    {
-      "action": "expectScreenshot",
-      "name": "world",
-      "settleFrames": 2,
-      "freezePanorama": false,
-      "channelThreshold": 8,
-      "maxDiffPixelRatio": 0.001
-    }
+    { "action": "assertEvent", "side": "client", "type": "world_enter", "expect": { "dimension": "minecraft:overworld" } },
+    { "action": "observe", "target": "block", "x": 7, "y": 99, "z": -6, "expect": { "block": "minecraft:stone" } }
   ],
   "server": "dedicated"
 }

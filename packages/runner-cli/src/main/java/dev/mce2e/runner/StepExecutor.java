@@ -26,6 +26,7 @@ public final class StepExecutor {
     private final boolean updateSnapshots;
     private final Scenario.ServerMode serverMode;
     private final Map<String, Long> marks = new LinkedHashMap<>();
+    private boolean recording;
 
     public StepExecutor(
             BridgeClient client,
@@ -54,6 +55,24 @@ public final class StepExecutor {
     }
 
     public StepResult execute(ScenarioStep step, int index) {
+        try {
+            return perform(step, index);
+        } catch (StepFailure failure) {
+            if (recording) {
+                JsonObject stop = new JsonObject();
+                stop.addProperty("mode", "stop");
+                try {
+                    client.postData("/record", stop, 10000);
+                } catch (RuntimeException cleanup) {
+                    failure.addSuppressed(cleanup);
+                }
+                recording = false;
+            }
+            throw failure;
+        }
+    }
+
+    private StepResult perform(ScenarioStep step, int index) {
         long start = System.nanoTime();
         try {
             Outcome outcome = switch (step) {
@@ -190,17 +209,23 @@ public final class StepExecutor {
         details.put("after", after);
         String description = side + " event " + query.get("type") + " matching " + step.expect();
         java.util.function.BooleanSupplier match = () -> {
-            JsonObject page = bridge.postData("/events", query, step.timeoutMs());
-            if (page.get("dropped").getAsLong() > 0) {
-                throw new StepFailure("Event history lost: " + page.get("dropped"), null, null, details);
-            }
-            for (var entry : page.getAsJsonArray("events")) {
-                if (JsonMatcher.matches(step.expect(), entry.getAsJsonObject().getAsJsonObject("data"))) {
-                    details.put("event", entry);
-                    return true;
+            long end = -1;
+            do {
+                JsonObject page = bridge.postData("/events", query, step.timeoutMs());
+                if (end < 0) end = page.get("latest").getAsLong();
+                if (page.get("dropped").getAsLong() > 0) {
+                    throw new StepFailure("Event history lost: " + page.get("dropped"), null, null, details);
                 }
-            }
-            query.add("after", page.get("next"));
+                for (var entry : page.getAsJsonArray("events")) {
+                    JsonObject event = entry.getAsJsonObject();
+                    if (event.get("seq").getAsLong() > end) break;
+                    if (JsonMatcher.matches(step.expect(), event.get("data"))) {
+                        details.put("event", event);
+                        return true;
+                    }
+                }
+                query.addProperty("after", Math.min(end, page.get("next").getAsLong()));
+            } while (query.get("after").getAsLong() < end);
             return false;
         };
         if (step.action().equals("waitForEvent")) ConditionPoller.await(description, step.timeoutMs(), match);
@@ -208,10 +233,33 @@ public final class StepExecutor {
         return new Outcome(description, details);
     }
 
+    private Outcome semantic(ScenarioStep.Operation step) {
+        JsonObject query = new JsonObject();
+        query.add("id", step.request().get("id"));
+        String description = "semantic " + query.get("id") + " matching " + step.expect();
+        Map<String, Object> details = new LinkedHashMap<>();
+        java.util.function.BooleanSupplier match = () -> {
+            JsonObject result = client.postData("/semantic", query, step.timeoutMs());
+            details.put("result", result);
+            return result.has("semantic") && JsonMatcher.matches(step.expect(), result.get("semantic"));
+        };
+        if (step.action().equals("waitForSemantic")) {
+            ConditionPoller.await(description, step.timeoutMs(), match);
+        } else if (!match.getAsBoolean()) {
+            throw new StepFailure("Missing " + description, null, null, details);
+        }
+        if (step.action().equals("clickSemantic")) {
+            details.put("click", client.postData("/click", query, step.timeoutMs()));
+        }
+        return new Outcome(description, details);
+    }
+
     private Outcome operation(ScenarioStep.Operation step) {
+        if (step.action().endsWith("Semantic")) return semantic(step);
         if (step.action().equals("markEvents") || step.action().endsWith("Event")) return event(step);
         String path = switch (step.action()) {
             case "goto" -> "/goto";
+            case "record" -> "/record";
             case "look", "move", "interact", "place", "dig", "attack", "give", "teleport" -> "/gameplay";
             case "key", "mouse", "observe", "waitFrames", "logs", "bench" -> "/" + step.action();
             default -> throw new IllegalArgumentException("Unknown operation: " + step.action());
@@ -229,7 +277,13 @@ public final class StepExecutor {
             }
         } else {
             long grace = step.action().equals("goto") ? 12_000 : 2_000;
-            JsonObject result = client.postData(path, step.request(), step.timeoutMs() + grace);
+            JsonObject request = step.request().deepCopy();
+            if (step.action().equals("record")) {
+                request.remove("action");
+                request.remove("timeoutMs");
+            }
+            JsonObject result = client.postData(path, request, step.timeoutMs() + grace);
+            if (step.action().equals("record")) recording = !request.get("mode").getAsString().equals("stop");
             details.put("result", result);
             if (!JsonMatcher.matches(step.expect(), result)) {
                 throw new StepFailure(step.action() + " expected=" + step.expect() + " reason=" + string(result, "reason"),

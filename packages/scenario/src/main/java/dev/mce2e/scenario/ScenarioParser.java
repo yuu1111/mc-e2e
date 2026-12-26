@@ -64,14 +64,36 @@ public final class ScenarioParser {
             throw new ScenarioFormatException("'steps' must be a non-empty array");
         }
         List<ScenarioStep> steps = new ArrayList<>(stepsArray.size());
+        int recorded = -1;
         for (int i = 0; i < stepsArray.size(); i++) {
             JsonElement stepElement = stepsArray.get(i);
             String context = "steps[" + i + "]";
             if (!stepElement.isJsonObject()) {
                 throw new ScenarioFormatException(context + " must be a JSON object");
             }
-            steps.add(parseStep(stepElement.getAsJsonObject(), context));
+            JsonObject input = stepElement.getAsJsonObject();
+            ScenarioStep parsed = parseStep(input, context);
+            if (parsed.action().equals("record")) {
+                String mode = requiredString(input, "mode", context);
+                if (mode.equals("start") && recorded < 0) {
+                    int fps = optionalInt(input, "fps", 10, context);
+                    if (!requiredString(input, "name", context).matches("[a-zA-Z0-9_-]{1,64}") || fps < 1 || fps > 60) {
+                        throw new ScenarioFormatException(context + ": invalid recording name or fps");
+                    }
+                    recorded = 0;
+                } else if (mode.equals("frames") && recorded >= 0) {
+                    int frames = requiredInt(input, "frames", context);
+                    if (frames < 1 || frames > 120 || recorded + frames > 600) {
+                        throw new ScenarioFormatException(context + ": invalid recording frame count");
+                    }
+                    recorded += frames;
+                } else if (mode.equals("stop") && recorded > 0) {
+                    recorded = -1;
+                } else throw new ScenarioFormatException(context + ": expected record start, frames, stop in order");
+            }
+            steps.add(parsed);
         }
+        if (recorded >= 0) throw new ScenarioFormatException("Missing record stop");
         return new Scenario(name, description, fixture, steps, serverMode);
     }
 
@@ -112,6 +134,11 @@ public final class ScenarioParser {
                 }
                 yield new ScenarioStep.Key(key, modifiers, repeat, timeout(step, DEFAULT_ACTION_TIMEOUT_MS, context));
             }
+            case "record" -> operation(step, action, context);
+            case "waitForSemantic", "assertSemantic", "clickSemantic" -> {
+                requiredString(step, "id", context);
+                yield operation(step, action, context);
+            }
             case "goto" -> {
                 for (String axis : List.of("x", "y", "z")) requiredInt(step, axis, context);
                 if (timeout(step, 15000, context) > 60000) throw new ScenarioFormatException(context + ": goto timeoutMs exceeds 60000");
@@ -146,7 +173,11 @@ public final class ScenarioParser {
     }
 
     private static ScenarioStep.Operation operation(JsonObject step, String action, String context) {
-        long timeout = timeout(step, action.equals("goto") ? 15000 : DEFAULT_ACTION_TIMEOUT_MS, context);
+        long timeout = timeout(step, switch (action) {
+            case "goto" -> 15000;
+            case "record" -> 60000;
+            default -> DEFAULT_ACTION_TIMEOUT_MS;
+        }, context);
         if (timeout > 120_000) {
             throw new ScenarioFormatException(context + ": timeoutMs exceeds 120000");
         }
@@ -161,7 +192,7 @@ public final class ScenarioParser {
         request.addProperty("timeoutMs", timeout);
         JsonObject expected = optionalObject(step, "expect", context);
         if (expected == null) expected = new JsonObject();
-        if (!action.endsWith("Event") && !expected.has("success")) expected.addProperty("success", true);
+        if (!action.endsWith("Event") && !action.endsWith("Semantic") && !expected.has("success")) expected.addProperty("success", true);
         return new ScenarioStep.Operation(action, request, expected, timeout);
     }
 

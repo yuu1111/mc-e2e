@@ -49,6 +49,17 @@ class StepExecutorTest {
         screenshotLanguage.set("en_us");
         server = new BridgeHttpServer(new BridgeSettings("client", 0, TOKEN, discoveryFile), "fake_mod", "0.0.0");
         server.register("GET", "/state", request -> state.get());
+        server.register("POST", "/record", request -> {
+            state.set(request);
+            return Map.of("success", true);
+        });
+        server.register("POST", "/semantic", request -> Map.of("success", true,
+                "semantic", Map.of("id", "power", "state", Map.of("checked", false))));
+        server.register("POST", "/events", request -> {
+            long offset = request.get("after").getAsLong();
+            return Map.of("dropped", 0, "latest", 513, "next", offset == 0 ? 512 : 513,
+                    "events", List.of(Map.of("seq", offset + 1, "data", Map.of("ready", offset == 512))));
+        });
         server.register("POST", "/gameplay", request -> {
             state.set(request);
             return Map.of("success", false, "reason", "out_of_reach");
@@ -93,6 +104,32 @@ class StepExecutorTest {
         assertTrue(executor.execute(new ScenarioStep.AssertState(json("{\"screen\":\"SelectWorldScreen\"}"), null), 3).success());
         assertTrue(executor.execute(new ScenarioStep.TypeText(new ElementSelector("screen/0", null, null), "abc", 1000), 4).success());
         assertTrue(executor.execute(new ScenarioStep.Key("escape", List.of(), false, 1000), 5).success());
+    }
+
+    @Test
+    void failedSemanticCheckFinalizesTheActiveClip() {
+        var steps = ScenarioParser.parse("""
+                {"steps":[
+                  {"action":"record","mode":"start","name":"test"},
+                  {"action":"record","mode":"frames","frames":1},
+                  {"action":"assertSemantic","id":"power","expect":{"state":{"checked":true}}},
+                  {"action":"record","mode":"stop"}
+                ]}
+                """, "actions").steps();
+        var executor = new StepExecutor(client, null, tempDir.resolve("scenario.json"), profile, false);
+        executor.execute(steps.get(0), 0);
+        executor.execute(steps.get(1), 1);
+        assertThrows(StepFailure.class, () -> executor.execute(steps.get(2), 2));
+        assertEquals("stop", state.get().get("mode").getAsString());
+    }
+
+    @Test
+    void immediateAssertionChecksTheNextPageOfRetainedEvents() {
+        var step = ScenarioParser.parse("""
+                {"steps":[{"action":"assertEvent","side":"client","type":"signal","expect":{"ready":true}}]}
+                """, "actions").steps().getFirst();
+        var executor = new StepExecutor(client, null, tempDir.resolve("scenario.json"), profile, false);
+        assertTrue(executor.execute(step, 0).success());
     }
 
     @Test

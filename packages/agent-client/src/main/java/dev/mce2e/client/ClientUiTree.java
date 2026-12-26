@@ -3,6 +3,7 @@ package dev.mce2e.client;
 import dev.mce2e.protocol.Api;
 import dev.mce2e.protocol.BridgeException;
 import dev.mce2e.protocol.Protocol;
+import dev.mce2e.protocol.SemanticUi;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.IdentityHashMap;
@@ -71,7 +72,23 @@ final class ClientUiTree {
                 visiting.remove(element);
             }
         }
-        return new Api.UiNode(path, type, kind, label, labelKey, labelType, x, y, width, height, enabled, visible, focused, value, children);
+        var info = SemanticUi.read(element);
+        if (info != null && (!enabled || !visible) && info.actionable()) {
+            info = new SemanticUi.Info(info.id(), info.role(), info.name(), info.state(), info.value(), false);
+        }
+        return new Api.UiNode(path, type, kind, label, labelKey, labelType, x, y, width, height, enabled, visible, focused, value, info, children);
+    }
+
+    static Api.UiNode semantic(Screen screen, String id) {
+        List<Api.UiNode> matches = new ArrayList<>();
+        collect(snapshot(screen).root(), id, matches);
+        if (matches.size() > 1) throw BridgeException.unprocessable(Protocol.AMBIGUOUS_TARGET, "Duplicate semantic id: " + id);
+        return matches.isEmpty() ? null : matches.getFirst();
+    }
+
+    private static void collect(Api.UiNode node, String id, List<Api.UiNode> matches) {
+        if (node.semantic() != null && node.semantic().id().equals(id)) matches.add(node);
+        for (var child : node.children()) collect(child, id, matches);
     }
 
     private static String kind(GuiEventListener element) {

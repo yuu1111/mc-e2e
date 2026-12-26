@@ -14,6 +14,7 @@ import com.mojang.blaze3d.platform.InputConstants;
 import java.lang.reflect.Field;
 import java.util.Collection;
 import java.util.Locale;
+import java.util.Map;
 import net.minecraft.client.InputType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientChunkCache;
@@ -42,6 +43,14 @@ final class ClientBridge {
         dev.mce2e.protocol.GameEvents.register(server, true);
         server.register("POST", "/goto", request -> ServerActions.navigate(request, mainThread));
         server.register("GET", "/screen", request -> screen(mainThread));
+        VideoRecorder.register(server, screenshotService);
+        server.register("POST", "/semantic", request -> mainThread.call(() -> {
+            String id = requiredString(request, "id");
+            Screen screen = minecraft.gui.screen();
+            var node = screen == null ? null : ClientUiTree.semantic(screen, id);
+            return node == null ? Map.of("success", false, "reason", "not_found")
+                    : Map.of("success", true, "semantic", node.semantic(), "path", node.path());
+        }));
         server.register("POST", "/click", request -> click(mainThread, request));
         server.register("POST", "/text", request -> text(mainThread, request));
         server.register("POST", "/key", request -> input("key", request));
@@ -220,10 +229,21 @@ final class ClientBridge {
     }
 
     private static Api.ClickResult click(MainThreadExecutor mainThread, JsonObject request) {
-        TargetSelector selector = TargetSelector.parse(request);
         return mainThread.call(() -> {
             Minecraft minecraft = Minecraft.getInstance();
             Screen screen = currentScreen();
+            TargetSelector selector;
+            if (request.has("id")) {
+                if (request.has("path") || request.has("label") || request.has("labelKey")) {
+                    throw BridgeException.badRequest(Protocol.INVALID_REQUEST, "Choose only one selector");
+                }
+                var node = ClientUiTree.semantic(screen, requiredString(request, "id"));
+                if (node == null) throw BridgeException.notFound(Protocol.ELEMENT_NOT_FOUND, "Semantic element not found");
+                if (!node.semantic().actionable()) throw BridgeException.unprocessable(Protocol.ELEMENT_DISABLED, "Not actionable");
+                selector = new TargetSelector(node.path(), null, null);
+            } else {
+                selector = TargetSelector.parse(request);
+            }
             ClientUiTree.ElementRef target = ClientUiTree.resolve(screen, selector.path(), selector.label(), selector.labelKey());
             GuiEventListener element = target.element();
             if (element == screen) {

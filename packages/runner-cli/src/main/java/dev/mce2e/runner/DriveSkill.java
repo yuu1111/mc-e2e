@@ -24,6 +24,10 @@ final class DriveSkill {
                 drive stop
                 ```
 
+                画面確認は意味・状態・イベントを優先する。screen に semantic があれば role、name、state、value、actionable を読み、
+                ID で操作する。なければ labelKey、label、path を使う。画像比較は見た目の検証だけに使う。
+                録画は実描画を指定枚数だけ取り込む。fps は再生速度でゲームの tick は固定しない。操作前後に frames を呼ぶ。
+
                 ## 接続と出力
 
                 - 例は接続先が 1 つのとき。複数なら各動詞の後に --run-id ID または --profile DIR を付ける。
@@ -58,7 +62,7 @@ final class DriveSkill {
                 ```
 
                 - events は client と server で別の連番を持つ。操作前の latest を控え、操作後は --after に渡す。
-                  例: `drive events --side client --type screen --after 0`。512 件を超えると古い順に破棄する。
+                  例: `drive events --side client --type screen --after 0`。4096 件を超えると古い順に破棄する。
                   goto は足元の整数座標を指定する。歩行と 1 段のジャンプのみ。成功時は serverConfirmed が true。
                   --timeout-ms は 1～60000。unreachable、timeout、screen_open などは原因を取り除いて再試行する。
                 - shot は新規 .png にのみ保存する。相対パスは --repo-root 基準。画像は artifacts/ 配下に置く。

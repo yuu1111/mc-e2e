@@ -17,16 +17,16 @@ import java.util.Set;
 final class Drive {
     private static final Gson JSON = new GsonBuilder().disableHtmlEscaping().serializeNulls().create();
     private static final Gson HUMAN = JSON.newBuilder().setPrettyPrinting().create();
-    private static final Set<String> FLAGS = Set.of("json", "headless", "repeat", "freezePanorama", "tail", "force", "gradleLaunch");
+    private static final Set<String> FLAGS = Set.of("json", "headless", "repeat", "freezePanorama", "tail", "force", "gradleLaunch", "testMod");
     private static final Set<String> NUMBERS = Set.of("x", "y", "z", "yaw", "pitch", "distance", "count",
-            "slot", "ticks", "frames", "entityId", "timeoutMs", "limit", "settleFrames", "after");
+            "slot", "ticks", "frames", "entityId", "timeoutMs", "limit", "settleFrames", "after", "fps");
 
     private Drive() {}
 
     static Map<String, String> usage() {
         Map<String, String> verbs = new LinkedHashMap<>();
         verbs.put("skill", "この手順を表示 (help, --help も可)");
-        verbs.put("start", "[--headless] [--server integrated|dedicated] [--fixture FILE] [--run-id ID] [--gradle-launch | --production-client FILE]");
+        verbs.put("start", "[--headless] [--test-mod] [--server integrated|dedicated] [--fixture FILE] [--run-id ID] [--gradle-launch | --production-client FILE]");
         verbs.put("list", "接続可能なプロファイルを列挙");
         verbs.putAll(DriveActions.usage());
         verbs.put("stop", "正常終了を要求する。停止できないときだけ `drive stop --force --run-id ID --side client` または `--side server`。対象 1 JVM のみ。Gradle は対象外。未保存の変更は失われる。");
@@ -88,6 +88,9 @@ final class Drive {
     }
 
     private static void printNode(PrintStream out, JsonObject node, String indent) {
+        if (node.has("semantic") && !node.get("semantic").isJsonNull()) {
+            out.println(indent + "semantic " + node.get("semantic"));
+        }
         out.printf("%s%s  %s  %s  %s%s%s%n", indent, field(node, "path"), field(node, "type"),
                 field(node, "label"), field(node, "labelKey"),
                 "false".equals(field(node, "enabled")) ? " [disabled]" : "",
@@ -140,10 +143,11 @@ final class Drive {
             String file = take(args, "fixture", null);
             boolean headless = args.remove("headless") != null;
             boolean gradle = args.remove("gradleLaunch") != null;
+            boolean testMod = args.remove("testMod") != null;
             String production = take(args, "productionClient", null);
             requireEmpty(args);
             data = DriveLifecycle.start(root, id, mode.equals("dedicated"), headless,
-                    file == null ? null : root.resolve(file), gradle, production == null ? null : root.resolve(production));
+                    file == null ? null : root.resolve(file), gradle, production == null ? null : root.resolve(production), testMod);
             data.addProperty("runId", id);
             return data;
         }

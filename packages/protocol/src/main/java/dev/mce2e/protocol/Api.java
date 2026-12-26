@@ -61,6 +61,7 @@ public final class Api {
             boolean visible,
             boolean focused,
             String value,
+            SemanticUi.Info semantic,
             List<UiNode> children
     ) {}
 

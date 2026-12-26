@@ -1,0 +1,5 @@
+license="All Rights Reserved"
+[[mods]]
+modId="mce2e_test"
+version="1.0.0"
+displayName="mc-e2e test console"

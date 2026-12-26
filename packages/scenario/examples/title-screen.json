@@ -1,6 +1,6 @@
 {
   "name": "title-screen",
-  "description": "Title screen snapshot without a fixture",
+  "description": "Title screen readiness and options button without a fixture",
   "steps": [
     {
       "action": "waitForScreen",
@@ -16,13 +16,7 @@
       },
       "timeoutMs": 60000
     },
-    {
-      "action": "expectScreenshot",
-      "name": "title",
-      "settleFrames": 2,
-      "freezePanorama": true,
-      "channelThreshold": 8,
-      "maxDiffPixelRatio": 0.001
-    }
+    { "action": "waitForElement", "labelKey": "menu.options" },
+    { "action": "assertState", "client": { "screen": "TitleScreen", "inWorld": false } }
   ]
 }
