@@ -6,6 +6,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
 import dev.mce2e.protocol.Protocol;
+import dev.mce2e.scenario.ObservationJson;
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -169,7 +170,7 @@ public final class BridgeClient {
     private JsonObject parseData(int status, String body) {
         JsonObject envelope;
         try {
-            JsonElement element = JsonParser.parseString(body);
+            JsonElement element = ObservationJson.parse(body);
             if (!element.isJsonObject()) {
                 throw errorFromBody(status, body);
             }

@@ -1,0 +1,242 @@
+{
+  "junit": {
+    "scenario": {
+      "tests": 24,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "protocol": {
+      "tests": 32,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "runner-cli": {
+      "tests": 71,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "agent-server": {
+      "tests": 6,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    }
+  },
+  "scenarios": [
+    {
+      "name": "title-smoke",
+      "headless": false,
+      "success": true,
+      "durationMs": 30138,
+      "steps": 2,
+      "diffPixels": 0
+    },
+    {
+      "name": "dedicated-title-smoke",
+      "headless": false,
+      "success": true,
+      "durationMs": 36062,
+      "steps": 3
+    },
+    {
+      "name": "title-smoke",
+      "headless": true,
+      "success": true,
+      "durationMs": 38063,
+      "steps": 2,
+      "diffPixels": 0
+    },
+    {
+      "name": "dedicated-title-smoke",
+      "headless": true,
+      "success": true,
+      "durationMs": 47015,
+      "steps": 3
+    },
+    {
+      "name": "title-mask",
+      "headless": true,
+      "success": true,
+      "durationMs": 23361,
+      "steps": 3,
+      "diffPixels": 0
+    },
+    {
+      "name": "hud-off",
+      "headless": true,
+      "success": true,
+      "durationMs": 37129,
+      "steps": 1
+    },
+    {
+      "name": "gameplay-integrated",
+      "headless": true,
+      "success": true,
+      "durationMs": 29044,
+      "steps": 31
+    },
+    {
+      "name": "gameplay-dedicated",
+      "headless": true,
+      "success": true,
+      "durationMs": 36377,
+      "steps": 31
+    },
+    {
+      "name": "packs",
+      "headless": true,
+      "success": true,
+      "durationMs": 43570,
+      "steps": 1
+    },
+    {
+      "name": "packs-dedicated",
+      "headless": true,
+      "success": true,
+      "durationMs": 40982,
+      "steps": 1
+    },
+    {
+      "name": "events-goto-integrated",
+      "headless": true,
+      "success": true,
+      "durationMs": 30137,
+      "steps": 39
+    },
+    {
+      "name": "events-goto-dedicated",
+      "headless": true,
+      "success": true,
+      "durationMs": 40413,
+      "steps": 39
+    },
+    {
+      "name": "survival-dig",
+      "headless": true,
+      "success": true,
+      "durationMs": 28620,
+      "steps": 14
+    },
+    {
+      "name": "console-integrated",
+      "headless": true,
+      "success": true,
+      "durationMs": 31229,
+      "steps": 24
+    },
+    {
+      "name": "console-dedicated",
+      "headless": true,
+      "success": true,
+      "durationMs": 40917,
+      "steps": 24
+    },
+    {
+      "name": "machine-integrated",
+      "headless": true,
+      "success": true,
+      "durationMs": 44705,
+      "steps": 44
+    },
+    {
+      "name": "machine-dedicated",
+      "headless": true,
+      "success": true,
+      "durationMs": 49536,
+      "steps": 44
+    },
+    {
+      "name": "inferred-integrated",
+      "headless": true,
+      "success": true,
+      "durationMs": 23975,
+      "steps": 23
+    },
+    {
+      "name": "nbt-integrated",
+      "headless": true,
+      "success": true,
+      "durationMs": 24604,
+      "steps": 20
+    },
+    {
+      "name": "inferred-dedicated",
+      "headless": true,
+      "success": true,
+      "durationMs": 34697,
+      "steps": 23
+    },
+    {
+      "name": "nbt-dedicated",
+      "headless": true,
+      "success": true,
+      "durationMs": 34286,
+      "steps": 20
+    }
+  ],
+  "parallel": [
+    {
+      "name": "title-smoke-suite",
+      "totalMs": 45757,
+      "success": true,
+      "groups": 1,
+      "scenarios": [
+        {
+          "name": "title-smoke",
+          "success": true
+        },
+        {
+          "name": "title-smoke-state",
+          "success": true
+        }
+      ]
+    },
+    {
+      "name": "dedicated-title-smoke-suite",
+      "totalMs": 64172,
+      "success": true,
+      "groups": 1,
+      "scenarios": [
+        {
+          "name": "dedicated-title-smoke",
+          "success": true
+        },
+        {
+          "name": "dedicated-title-smoke-state",
+          "success": true
+        }
+      ]
+    },
+    {
+      "name": "mixed-suite",
+      "totalMs": 140661,
+      "success": true,
+      "groups": 4,
+      "scenarios": [
+        {
+          "name": "title-smoke",
+          "success": true
+        },
+        {
+          "name": "title-smoke-state",
+          "success": true
+        },
+        {
+          "name": "fixture-template-void",
+          "success": true
+        },
+        {
+          "name": "dedicated-title-smoke",
+          "success": true
+        },
+        {
+          "name": "title-screen",
+          "success": true
+        }
+      ]
+    }
+  ]
+}

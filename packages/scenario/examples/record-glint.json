@@ -1,0 +1,17 @@
+{
+  "name": "record-glint",
+  "fixture": "packages/scenario/fixtures/gameplay.json",
+  "steps": [
+    {"action":"command","command":"setblock 0 100 2 minecraft:chest"},
+    {"action":"command","command":"item replace block 0 100 2 container.0 with minecraft:diamond_sword[minecraft:enchantment_glint_override=true]"},
+    {"action":"command","command":"item replace block 0 100 2 container.1 with minecraft:diamond_sword"},
+    {"action":"observe","target":"block","x":0,"y":100,"z":2,"expect":{"block":"minecraft:chest"}},
+    {"action":"interact","target":"block","x":0,"y":100,"z":2},
+    {"action":"waitForInferred","kind":"slot","slot":0,"expect":{"element":{"item":"minecraft:diamond_sword"}}},
+    {"action":"waitForState","client":{"notificationsClear":true}},
+    {"action":"waitFrames","frames":12},
+    {"action":"record","mode":"start","name":"glint","fps":10},
+    {"action":"record","mode":"frames","frames":10,"settleFrames":3},
+    {"action":"record","mode":"stop","expect":{"frames":10}}
+  ]
+}

@@ -2,6 +2,36 @@
 
 Minecraft Java Edition 向け E2E / agent テスト基盤（開発中）。
 
+## Stage 15：保存 NBT を全項目読み、ドラッグの途中経過を確かめる
+
+`drive read`、シナリオの `assertServer`、サーバーの `POST /read` は、キー名や文字列の内容で保存データを除外しない。`fields` の指定は不要。古い指定を残しても同じ全項目が対象になる。読み取り方法と上限は[サーバーの保存データを読む](#サーバーの保存データを読む)を参照。
+
+**信頼できるローカルの開発環境でのみ使う。** ループバックとトークン認証は接続を制限するが、取り出したデータを匿名化しない。Mod が保存した秘密情報、プレイヤー識別子、座標などが CLI 出力、結果 JSON、失敗時のログに含まれ得る。テスト専用ワールドを使い、レポート共有時は必要な値だけを抜き出す。
+
+```powershell
+.\gradlew.bat build :packages:runner-cli:runnerJar
+$jar = "packages/runner-cli/build/libs/runner-cli-0.2.0-all.jar"
+foreach ($mode in "integrated", "dedicated") {
+    java -jar $jar run --scenario "packages/scenario/examples/full-read-$mode.json" --headless --test-mod
+}
+```
+
+[統合](packages/scenario/examples/full-read-integrated.json)・[専用](packages/scenario/examples/full-read-dedicated.json) の例では、ワールド、プレイヤー、牛の保存状態を照合する。機械には明示的な `data merge` コマンドで `test:作業メモ.01` を設定し、日本語、記号、引用符を含む値をそのまま読み戻す。`/read` 自体には書き込み操作がない。[実測記録と再現手順](docs/stage15/README.md) を参照。
+
+### GUI でボタンを押したまま複数の座標を通る
+
+```powershell
+java -jar $jar drive mouse --mode drag --x 223 --y 199 --points '[{"x":262,"y":199},{"x":301,"y":199},{"x":339,"y":199}]' --ticks 1
+```
+
+```json
+{"action":"mouse","mode":"drag","x":223,"y":199,"points":[{"x":262,"y":199},{"x":301,"y":199},{"x":339,"y":199}],"ticks":1,"expect":{"handled":true,"points":3,"ticks":3}}
+```
+
+`POST /mouse` の `mode:drag` は始点でボタンを押し、`points` の各点で `mouseDragged` に座標と前の点からの差を渡し、終点で離す。点数は始点を除いて 1～120。`ticks` は点間のクライアント tick 数（既定 1）で、点数との積は 120 以下。全点を押下前に検査する。GUI 座標で指定し、上の例は 1280×720、GUI スケール 2 の機械画面用。画面を切り替えたり、別の入力や撮影を並行させたりしないこと。
+
+間隔と距離を変えて速度依存の挙動を調べられる。指定点の間は補間せず、実時間や OS のマウス状態、デバイスのポーリング周期は再現しない。`handled` は終点の解放イベントへの応答。移動途中の効果は `waitForEvent`、最終状態は `assertServer` などで確認する。`operate --op drag` は従来どおり ID 間の意味上の移動。
+
 ## Stage 14：Mod に手を加えずに画面とサーバーを調べる
 
 まず `drive infer` で画面を調べる。登録がない画面でも、ボタンの翻訳キー、コンテナのスロット、描画された文字を確認できる。次に `drive read` でサーバー側の保存データと照合する。画像比較は配置や色など、見た目を検証するときに使う。
@@ -51,37 +81,51 @@ drive read --target blockEntity --x 0 --y 100 --z 2
 
 `Screen.children()` からたどれる Widget と `SlotWidget` を対象にする。`kind:text` と `kind:tooltip` は直近の画面で標準の文字描画処理を通った行で、座標は変換後の描画原点を GUI 単位で丸めた値。ツールチップは遅延描画された行を区別する。完全にクリップされた行は除くが、後の描画で覆われたかは判定しない。画像化した文字や独自 GPU 描画は読めない。文字の描画位置だけではクリック可能とは判断しない。ログイン画面など入力値や機密情報を含む画面での取得・結果の共有は避ける。
 
+独自描画の画面でも、標準の `GuiTextRenderState` を通った文字と通常の Widget は取得できる。一方、テクスチャ内の文字やシェーダーだけで描いたゲージには文字列や値の情報がない。OCR や色からの数値推定は行わず、Mod が公開できる場合は `SemanticUi`、できない場合は保存 NBT やイベントで状態を確認する。見た目の差だけを snapshot で検証する。
+
 ### サーバーの保存データを読む
 
-`POST /read` は認証済みの読み取り専用 API。接続プレイヤーが 1 人のとき、そのディメンションの状態をサーバースレッドで取得する。チャンクを新たに読み込まず、書き込みやコマンドの実行はしない。任意の Java フィールドや無加工の SNBT を返す機能ではない。
+`POST /read` は認証済みの読み取り専用 API。接続プレイヤーが 1 人のときにサーバースレッドで取得し、未ロードのチャンクを新たに読み込まない。全項目とは Minecraft と Mod が保存 API に出力した内容を指す。任意の Java フィールド、ディスク上のファイル全体、未ロードのエンティティは対象外。
 
 | `target` | 指定 | `state` の内容 |
 | --- | --- | --- |
-| `blockEntity` | `x`, `y`, `z` | 保存 NBT の許可したキー。`Items` や Mod の数値など |
-| `entity` | `entityId` または `entity` | 実行中の ID または指定した種類で最も近い個体。座標、生存、体力などと `nbt` |
-| `player` | なし | 上記に加え、ゲームモード、食料、選択スロット |
-| `world` | なし | ディメンション、難易度、tick の凍結、ゲーム時刻、日内時刻。その他は `GET /state` も参照 |
+| `blockEntity` | `x`, `y`, `z` | 同じディメンションの指定座標にある BlockEntity の保存 NBT を直下に展開 |
+| `entity` | `entityId` または `entity` | 実行時 ID または最寄りの同種個体。種類、座標、生存状態などと `nbt` |
+| `player` | なし | プレイヤーの `nbt` とゲームモード、食料、選択スロットなど |
+| `world` | なし | ワールドの保存メタデータ `nbt`、現在のディメンション、難易度、tick の凍結、時刻。保存時刻などは取得ごとに変わり得る |
 
 ```powershell
 drive read --target entity --entity minecraft:cow
-drive read --target blockEntity --x 0 --y 100 --z 2 --fields "energy,phase,level"
+drive read --target blockEntity --x 0 --y 100 --z 2 --max-bytes 8388608 --max-depth 96 --max-nodes 200000
 ```
 
 ```json
-{"action":"assertServer","target":"blockEntity","x":0,"y":100,"z":2,"fields":["phase","energy"],"expect":{"state":{"phase":10,"energy":40}}}
+{"action":"assertServer","target":"blockEntity","x":0,"y":100,"z":2,"maxDepth":96,"expect":{"truncated":false,"state":{"phase":10,"energy":40}}}
 ```
 
-`assertServer` はサーバーの応答が一致するまで待つ。`drive read` は 1 回だけ読む。登録された意味値は従来の `/inspect` で読める。保存値と異なる計算結果や、NBT に保存されない状態を調べる場合に使う。
+`assertServer` は応答が一致するまで待つ。`drive read` は 1 回だけ読む。`/inspect` は Mod が登録した意味値を読む別の API で、保存値と異なる計算結果の検証などに使える。
 
-[NBT の取得規則](packages/agent-server/src/main/java/dev/mce2e/server/NbtProjection.java) は全階層で同じ。標準キーに `fields` で最大 32 個を追加できる。ネストする場合は親のキーも指定する。キーは `[A-Za-z][A-Za-z_]{0,30}[0-9]?` に限定し、認証情報や個人情報に関係する名前は拒否する。文字列は登録済みアイテム・BlockEntity の `id`（入力 128 文字以内）以外は返さない。数値は有限値のみ。バイナリ配列、任意の数値列、文字列のリストは返さない。例外は座標・速度・回転の数値ベクトル。
+| リクエスト / drive | 既定 | 指定範囲 |
+| --- | ---: | ---: |
+| `maxBytes` / `--max-bytes` | 4,194,304 | 256～67,108,864 |
+| `maxDepth` / `--max-depth` | 64 | 1～256 |
+| `maxNodes` / `--max-nodes` | 100,000 | 1～1,000,000 |
 
-NBT の走査はルートを含む 8 階層、キーの値とリスト要素を合計 1,024 件、1 リスト 128 件まで。上限以降の内容と循環する参照先は展開しない。値が見えなくても元データに存在しないとは限らない。制限は保存 NBT を作った後の走査に対するもので、Mod 自体の保存処理の負荷は制限しない。テスト専用ワールドを使い、機密値を数値フィールドや画面に載せないこと。
+[変換処理](packages/agent-server/src/main/java/dev/mce2e/server/NbtProjection.java) は HTTP 応答の JSON 全体を UTF-8 バイト数で制限する。NBT ルートを深さ 0 とし、ルート以外のキーの値と配列・リストの各要素を数える。キーの形式、文字列、リスト単体の件数には別の制限を設けない。NBT の型幅を保持する SNBT 形式ではなく、数値は JSON 数値、配列は JSON 配列として返す。
+
+PowerShell 7 で機械向け出力を扱う場合は `drive read --target world --json | ConvertFrom-Json -AsHashtable -Depth 280` を使う。通常の `ConvertFrom-Json` は実際のワールドに共存する `version` と `Version` を区別できない。
+
+応答の外枠と切り捨て理由の領域を先に確保するため、実際のサイズは上限より小さくなる場合がある。JSON で表せない非有限数は `"NaN"`、`"Infinity"`、`"-Infinity"`、終端タグは `"END"` の文字列になる。64 ビット整数の精度が必要な場合は、大きな整数を丸めない JSON パーサーを使う。
+
+上限や循環参照に達すると `truncated:true` を返し、`truncationReasons` に `maxBytes`、`maxDepth`、`maxNodes`、`cycle` の該当理由を示す。部分結果では、キーが見えなくても元データにないとは判断できない。完全な取得が必要なら `expect` に `truncated:false` を含める。上限は保存 NBT 生成後の変換に適用され、Mod の保存処理自体の負荷を制限しない。
 
 ### ホバーと録画の比較条件
 
 `hover` でカーソルを移し、`hovered` や実際に描画されたツールチップを待てる。スクリーンショットと録画の撮影時はカーソルを左上に移すため、ホバー判定は撮影前に行う。`operate` の `drag` は引き続き始点と終点の意味上の移動で、押したまま通過した軌跡や速度は検証しない。
 
 録画時のパーティクル一律無効化は見送った。表示量を最小にしてもすべての描画が止まるわけではなく、エフェクトそのものの不具合も見落とすため。比較する場合は、解像度、GUI スケール、言語、リソースをそろえ、通知が消えるのを待つ。同期する整数値から描く不透明な領域を切り出し、同じ進行度どうしで比べる。描画時計、背景の粒子、カーソル点滅などが混ざる場合、全画面のハッシュ一致を合否条件にしない。
+
+[別プロセスでの再測定](docs/stage15/README.md) では、機械の同じ進行度で統合・専用とも全 10 フレームが一致した。チェストに並べた同じ剣の中央を比較すると、光沢なしは 10 枚とも一致し、光沢ありは 1 枚も一致しなかった。炎の粒子を表示した場面でも全画面が一致したフレームはなかった。
 
 ## Stage 13：機械の操作をサーバーと画面の両方で確かめる
 
@@ -124,7 +168,7 @@ java -jar $jar run --scenario packages/scenario/examples/machine-dedicated.json 
 | `power` | `drive click --id power` | 機械を起動 |
 | `gauge` | `drive semantic --id gauge` | 電力・進行度・個数・設定値・ページを表示 |
 
-ドラッグは始点と終点の ID を指定する。マウスの軌跡は生成しない。テスト Mod では手動入力と同じ領域の処理を呼ぶ。バニラの全スロットやスライダーを自動操作する仕組みではない。`not_actionable`、`out_of_range`、`target_not_found`、`invalid_target`、`unsupported_action` などは `success:false` の `reason` に返る。拒否を検証する場合は `expect` で両方を指定する。
+`operate` のドラッグは始点と終点の ID を指定する。マウスの軌跡は生成しない。テスト Mod では手動入力と同じ領域の処理を呼ぶ。バニラの全スロットやスライダーを自動操作する仕組みではない。`not_actionable`、`out_of_range`、`target_not_found`、`invalid_target`、`unsupported_action` などは `success:false` の `reason` に返る。拒否を検証する場合は `expect` で両方を指定する。
 
 ### サーバーを 1 tick ずつ進めて録画する
 
@@ -786,7 +830,7 @@ suite の共通情報と区間別成果物は [suite 実行](#suite-実行) を�
 | `operate` | `id`, `op`, 操作により `amount` / `target` | 仮想要素の操作。拒否の検証には `expect` を指定 |
 | `inspect` | 整数 `x`, `y`, `z`、任意 `expect` / `timeoutMs` | サーバーの公開状態の部分一致を待つ |
 | `waitForInferred` / `assertInferred` / `clickInferred` / `hover` | `kind`, `slot`, `labelKey`, `text`, `id`, `path`, `x` と `y` など。任意 `expect`, `timeoutMs` | 要素の待機 / 即時照合 / クリック / マウス移動 |
-| `assertServer` | `target`, 対象に応じた引数、任意 `fields`, `expect`, `timeoutMs` | `/read` の応答が一致するまで待機 |
+| `assertServer` | `target`, 対象に応じた引数、任意 `maxBytes`, `maxDepth`, `maxNodes`, `expect`, `timeoutMs` | `/read` の応答が一致するまで待機 |
 | `waitForElement` | selector, 任意 `timeoutMs`（30000） | `/screen` に要素が現れ、enabled になるまで待つ |
 | `click` | selector, 任意 `timeoutMs`（10000） | 要素を待ってから `/click` を呼ぶ |
 | `type` | selector, `text`, 任意 `timeoutMs`（10000） | テキスト入力欄を待ってから `/text` を呼ぶ。`text` は空文字可 |
@@ -845,7 +889,7 @@ suite の共通情報と区間別成果物は [suite 実行](#suite-実行) を�
 
 ### 入力とフレーム観測
 
-- `key` は `mode: press`（既定）/ `release` / `hold`、`mouse` はこれらに加え `click`（既定）に対応する。`hold` は `ticks: 1..120` を指定し、解放後に応答する。GUI のマウスには GUI 座標 `x,y`、HUD には照準を使う。`button` は `left` / `right` / `middle`。HUD のキーは `KeyboardHandler`、マウスは OS のグラブを避けるため `KeyMapping` の経路を使う。`handled` は入力受付であり、結果は画面や対象の状態で確認する。[入力の例と制限](docs/stage9/input.md)
+- `key` は `mode: press`（既定）/ `release` / `hold`、`mouse` はこれらに加え `click`（既定）と GUI の `drag`（経路 `points` 必須）に対応する。`hold` は `ticks: 1..120` を指定し、解放後に応答する。GUI のマウスには GUI 座標 `x,y`、HUD には照準を使う。`button` は `left` / `right` / `middle`。HUD のキーは `KeyboardHandler`、マウスは OS のグラブを避けるため `KeyMapping` の経路を使う。`handled` は入力受付であり、結果は画面や対象の状態で確認する。[入力の例と制限](docs/stage9/input.md)
 - `waitFrames` は `RenderFrameEvent.Post` の回数で待つ。`bench` は最初の描画を起点に次の `frames` 回の間隔を測り、平均、最小、最大、p95（ms）と FPS を返す。どちらも `frames: 1..10000`。ゲーム tick や GPU 単体の処理時間とは異なる。
 - `logs` はクライアントログ末尾 1 MiB から `level` 以上、`mod` に該当する最新 `limit` 件（既定 40、最大 200）を取り出す。Mod のクラス名、ロガー名、マーカーで照合するため、共有ロガーでは帰属を断定できない。失敗時は取得可能な WARN 以上を `diagnostics.json` の `clientLogs` に記録する。[観測 API の仕様](docs/stage9/observe.md)
 - 新しい操作の `timeoutMs` は既定 10000、上限 120000。ゲーム側にも個別の上限がある。ステップごとの応答は `result.json` の `steps[].details.result` に残す。

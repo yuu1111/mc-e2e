@@ -9,7 +9,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import net.minecraft.client.InputType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.inventory.SlotWidget;
@@ -164,13 +163,7 @@ final class InferredUi {
         double y = (int) element.get("y") + (double) (height / 2);
         if (x < 0 || y < 0 || x >= screen.width || y >= screen.height) return rejected("out_of_range");
         var mc = Minecraft.getInstance();
-        var window = mc.getWindow();
-        mc.setLastInputType(InputType.MOUSE);
-        mc.mouseHandler.setIgnoreFirstMove();
-        mc.mouseHandler.onMove(window.handle(), x * window.getScreenWidth() / window.getGuiScaledWidth(),
-                y * window.getScreenHeight() / window.getGuiScaledHeight(), 0, 0);
-        screen.mouseMoved(x, y);
-        screen.afterMouseMove();
+        GameInput.moveCursor(mc, screen, x, y);
         if (op.equals("click")) {
             if (mc.gui.screen() != screen) return rejected("screen_changed");
             if (element.containsKey("slot") && screen instanceof AbstractContainerScreen<?> container) {

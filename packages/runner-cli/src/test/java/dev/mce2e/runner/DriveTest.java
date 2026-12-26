@@ -27,6 +27,7 @@ class DriveTest {
         Path file = game.resolve("mce2e-client.json");
         var server = new BridgeHttpServer(new BridgeSettings("client", 0, "private-test-value", file), "test", "1");
         server.register("GET", "/state", request -> Map.of("screen", id));
+        server.register("POST", "/mouse", request -> request);
         server.register("POST", "/gameplay", request -> Map.of("success", false, "reason", "not_in_world"));
         server.start();
         servers.add(server);
@@ -82,17 +83,33 @@ class DriveTest {
     }
 
     @Test
-    void readsSelectedServerFieldsThroughTheIntegratedProfile() throws Exception {
+    void forwardsServerReadLimitsAndLegacyFieldsThroughTheIntegratedProfile() throws Exception {
         Path game = open("world");
         var settings = new BridgeSettings("server", 0, "private-test-value", game.resolve("mce2e-server.json"));
         var server = new BridgeHttpServer(settings, "test", "1");
         server.register("POST", "/read", request -> request);
         server.start();
         servers.add(server);
-        var result = run(0, "read", "--target", "entity", "--entity", "minecraft:cow", "--fields", "type,health");
-        assertEquals(JsonParser.parseString("{target:entity,entity:'minecraft:cow',fields:[type,health]}"), result);
-        run(2, "read", "--target", "world", "--fields", "time,,seed");
+        var result = run(0, "read", "--target", "entity", "--entity", "minecraft:cow",
+                "--max-bytes", "256", "--max-depth", "256", "--max-nodes", "1000000");
+        assertEquals(JsonParser.parseString("{target:entity,entity:'minecraft:cow',maxBytes:256,maxDepth:256,maxNodes:1000000}"), result);
+        var legacy = run(0, "read", "--target", "player", "--fields", "Items.0,mod:key");
+        assertEquals(JsonParser.parseString("['Items.0','mod:key']"), legacy.get("fields"));
+        run(2, "read", "--target", "world", "--max-bytes", "255");
         run(2, "infer", "--op", "hover");
+    }
+
+    @Test
+    void sendsOrderedDragPointsAndRejectsInvalidTimingOrPositions() throws Exception {
+        open("gui");
+        String points = "[{x:262,y:199},{x:301,y:199}]";
+        var result = run(0, "mouse", "--mode", "drag", "--x", "223", "--y", "199", "--points", points, "--ticks", "60");
+        assertEquals(JsonParser.parseString("{mode:drag,x:223,y:199,points:" + points + ",ticks:60}"), result);
+        run(2, "mouse", "--mode", "drag", "--x", "223", "--y", "199", "--points", points, "--ticks", "61");
+        run(2, "mouse", "--mode", "drag", "--points", points);
+        run(2, "mouse", "--mode", "drag", "--x", "0", "--y", "0", "--points", "[{x:1}]");
+        run(2, "mouse", "--mode", "drag", "--x", "0", "--y", "0", "--points", "[]");
+        run(2, "mouse", "--mode", "click", "--points", points);
     }
 
     @Test

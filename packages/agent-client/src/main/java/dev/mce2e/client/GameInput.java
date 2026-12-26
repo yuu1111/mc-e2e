@@ -24,6 +24,7 @@ final class GameInput {
     private GameInput() {}
 
     private static Pending pending;
+    private static Drag drag;
     private static long tick;
 
     private record Pending(long deadline, BooleanSupplier release, JsonObject result, CompletableFuture<JsonObject> done) {}
@@ -56,6 +57,16 @@ final class GameInput {
 
     static void tick(Minecraft mc) {
         tick++;
+        if (drag != null) {
+            var active = drag;
+            try {
+                active.advance(mc);
+            } catch (RuntimeException ex) {
+                drag = null;
+                active.done.completeExceptionally(ex);
+            }
+            return;
+        }
         Pending current = pending;
         if (current == null || (tick < current.deadline && !current.done.isCancelled())) return;
         pending = null;
@@ -68,7 +79,7 @@ final class GameInput {
     }
 
     static boolean busy() {
-        return pending != null;
+        return pending != null || drag != null;
     }
 
     private static void dispatch(Minecraft mc, JsonObject body, CompletableFuture<JsonObject> done) {
@@ -79,6 +90,11 @@ final class GameInput {
             default -> throw invalid("Expected key or mouse");
         };
         String mode = string(body, "mode", mouse ? "click" : "press");
+        if (mouse && mode.equals("drag")) {
+            startDrag(mc, body, done);
+            return;
+        }
+        if (body.has("points")) throw invalid("points requires mouse drag");
         int ticks = switch (mode) {
             case "press", "release" -> 0;
             case "click" -> {
@@ -119,16 +135,105 @@ final class GameInput {
 
     private record Input(BooleanSupplier press, BooleanSupplier release) {}
 
-    private static Input mouse(Minecraft mc, Screen screen, JsonObject body, int modifiers, JsonObject result) {
-        BooleanSupplier press;
-        BooleanSupplier release;
+    static void moveCursor(Minecraft mc, Screen screen, double x, double y) {
+        var window = mc.getWindow();
+        mc.setLastInputType(InputType.MOUSE);
+        mc.mouseHandler.setIgnoreFirstMove();
+        mc.mouseHandler.onMove(window.handle(), x * window.getScreenWidth() / window.getGuiScaledWidth(),
+                y * window.getScreenHeight() / window.getGuiScaledHeight(), 0, 0);
+        screen.mouseMoved(x, y);
+        screen.afterMouseMove();
+    }
+
+    private static MouseButtonEvent point(Screen screen, JsonObject p, MouseButtonInfo info) {
+        double x = number(p, "x");
+        double y = number(p, "y");
+        if (x < 0 || y < 0 || x >= screen.width || y >= screen.height) throw invalid("Outside GUI bounds");
+        return new MouseButtonEvent(x, y, info);
+    }
+
+    private static void startDrag(Minecraft mc, JsonObject body, CompletableFuture<JsonObject> done) {
+        Screen screen = mc.gui.screen();
+        if (screen == null) throw BridgeException.conflict(Protocol.NO_SCREEN, "Drag requires a GUI");
+        var points = body.get("points");
+        if (points == null || !points.isJsonArray() || points.getAsJsonArray().isEmpty()) {
+            throw invalid("Expected drag points");
+        }
+        int count = points.getAsJsonArray().size();
+        double interval = body.has("ticks") ? number(body, "ticks") : 1;
+        if (interval < 1 || interval != (int) interval || interval * count > 120) {
+            throw invalid("Expected whole ticks per point and at most 120 ticks total");
+        }
         String name = string(body, "button", "left");
-        int button = switch (name) {
+        var info = new MouseButtonInfo(button(name), ClientBridge.parseModifiers(body));
+        var path = new MouseButtonEvent[count + 1];
+        path[0] = point(screen, body, info);
+        for (int i = 0; i < count; i++) {
+            var p = points.getAsJsonArray().get(i);
+            if (!p.isJsonObject()) throw invalid("Expected drag point {x,y}");
+            path[i + 1] = point(screen, p.getAsJsonObject(), info);
+        }
+        moveCursor(mc, screen, path[0].x(), path[0].y());
+        if (mc.gui.screen() != screen) throw BridgeException.conflict("DRAG_CANCELLED", "Screen changed before drag");
+        if (!screen.mouseClicked(path[0], false)) {
+            if (mc.gui.screen() == screen) screen.mouseReleased(path[0]);
+            throw BridgeException.unprocessable(Protocol.NOT_CLICKABLE, "Drag start not handled");
+        }
+        drag = new Drag(screen, path, (int) interval, tick, done);
+    }
+
+    private record Drag(Screen screen, MouseButtonEvent[] path, int interval, long start,
+                        CompletableFuture<JsonObject> done) {
+        void advance(Minecraft mc) {
+            int elapsed = (int) (tick - start);
+            int index = elapsed / interval;
+            if (done.isCancelled() || mc.gui.screen() != screen) {
+                drag = null;
+                done.completeExceptionally(BridgeException.conflict("DRAG_CANCELLED", "Screen changed during drag"));
+                if (mc.gui.screen() == screen) screen.mouseReleased(path[(elapsed - 1) / interval]);
+                return;
+            }
+            if (elapsed % interval != 0) return;
+            var current = path[index];
+            var previous = path[index - 1];
+            try {
+                moveCursor(mc, screen, current.x(), current.y());
+                if (mc.gui.screen() == screen) {
+                    screen.mouseDragged(current, current.x() - previous.x(), current.y() - previous.y());
+                }
+                if (mc.gui.screen() != screen) throw BridgeException.conflict("DRAG_CANCELLED", "Screen changed during drag");
+                if (index < path.length - 1) return;
+                drag = null;
+                var result = new JsonObject();
+                result.addProperty("mode", "drag");
+                result.addProperty("points", index);
+                result.addProperty("ticks", elapsed);
+                result.addProperty("handled", screen.mouseReleased(current));
+                finish(mc, result, done);
+            } catch (RuntimeException ex) {
+                done.completeExceptionally(ex);
+                if (drag != null) {
+                    drag = null;
+                    if (mc.gui.screen() == screen) screen.mouseReleased(current);
+                }
+            }
+        }
+    }
+
+    private static int button(String name) {
+        return switch (name) {
             case "left" -> InputConstants.MOUSE_BUTTON_LEFT;
             case "middle" -> InputConstants.MOUSE_BUTTON_MIDDLE;
             case "right" -> InputConstants.MOUSE_BUTTON_RIGHT;
             default -> throw invalid("Expected left, middle or right");
         };
+    }
+
+    private static Input mouse(Minecraft mc, Screen screen, JsonObject body, int modifiers, JsonObject result) {
+        BooleanSupplier press;
+        BooleanSupplier release;
+        String name = string(body, "button", "left");
+        int button = button(name);
         result.addProperty("button", name);
         if (screen != null) {
             double x = number(body, "x");

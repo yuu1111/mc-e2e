@@ -30,8 +30,11 @@ final class DriveSkill {
                 `drive infer --slot 0 --op hover` 後は描画を待ち、再度 infer でツールチップを確認する。
                 `drive infer --label-key menu.options --op click` などで操作し、効果は画面やサーバーで照合する。
                 例: `drive read --target blockEntity --x 0 --y 100 --z 2`。画像比較は見た目の検証だけに使う。
-                Mod の数値キーは `--fields "energy,phase"` で追加する。NBT は深さ 8、合計 1024 件、リスト 128 件まで。
-                任意文字列や秘密名は取得できない。省略は値の不存在を意味しない。画面に機密情報を表示しない。
+                read は信頼できるローカルのテスト環境専用。保存 NBT の任意のキーや文字列も取得する。
+                認証情報や個人情報をテストデータに含めない。出力や実行レポートは確認せずに共有しない。
+                既定の上限は --max-bytes 4194304（256～67108864）、--max-depth 64（1～256）、
+                --max-nodes 100000（1～1000000）。truncated が true なら truncationReasons を確認する。
+                省略された値を「存在しない」と判断しない。独自 GPU 描画や画像内の文字は infer で読めない。
                 fps は再生速度。frames は描画枚数だけを指定する。動的収録は tick freeze 後に録画開始し、
                 `drive record --mode ticks --frames 5 --x 0 --y 100 --z 2 --id gauge --field phase` を使う。
                 inspect と意味情報の整数値が毎 tick 1 増える場面に限る。終了後は録画を止め tick unfreeze する。
@@ -80,6 +83,9 @@ final class DriveSkill {
                   logs は --level TRACE|DEBUG|INFO|WARN|ERROR|FATAL、--mod ID、--limit 1～200。
                 - key / mouse は --mode press|release|hold。hold は --ticks 1～120。mouse の既定は click。
                   --modifiers は JSON 配列。例: --modifiers '["shift"]'。key の繰り返しフラグは --repeat。
+                - GUI 上で押したまま移動する例: `drive mouse --mode drag --x 223 --y 199 --points '[{"x":262,"y":199},{"x":301,"y":199}]' --ticks 2`。
+                  points は始点を除く 1～120 点。点の間隔は正の tick 数（既定 1）。点数との積は 120 以下。
+                  `operate --op drag` は意味上の移動で、マウスの軌跡を再現しない。
                 - move は forward/back/left/right、--distance は 0 超～10、--ticks は 1～60。
                   interact / observe は --target block --x X --y Y --z Z または --target entity と
                   --entity 種類 / --entity-id 整数。give / teleport は接続プレイヤーが 1 人のときだけ使う。

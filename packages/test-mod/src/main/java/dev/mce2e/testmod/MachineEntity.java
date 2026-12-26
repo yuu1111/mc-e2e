@@ -23,6 +23,7 @@ public final class MachineEntity extends BlockEntity implements Inspectable {
     private int setting;
     private int page;
     private boolean running;
+    private String note = "";
     private ItemStack slot = ItemStack.EMPTY;
 
     MachineEntity(BlockPos pos, BlockState state) {
@@ -118,6 +119,7 @@ public final class MachineEntity extends BlockEntity implements Inspectable {
         output.putInt("level", setting);
         output.putInt("page", page);
         output.putBoolean("running", running);
+        output.putString("test:作業メモ.01", note);
         output.store("slot", ItemStack.OPTIONAL_CODEC, slot);
     }
 
@@ -129,6 +131,7 @@ public final class MachineEntity extends BlockEntity implements Inspectable {
         setting = input.getIntOr("level", 0);
         page = input.getIntOr("page", 0);
         running = input.getBooleanOr("running", false);
+        note = input.getStringOr("test:作業メモ.01", "");
         slot = input.read("slot", ItemStack.OPTIONAL_CODEC).orElse(ItemStack.EMPTY);
     }
 }

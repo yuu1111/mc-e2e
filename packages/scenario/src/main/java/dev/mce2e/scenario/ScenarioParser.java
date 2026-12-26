@@ -4,7 +4,6 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
-import com.google.gson.JsonParser;
 import dev.mce2e.protocol.Protocol;
 import dev.mce2e.protocol.snapshot.SnapshotDiff;
 import java.io.IOException;
@@ -31,7 +30,7 @@ public final class ScenarioParser {
     public static Scenario parse(String json, String defaultName) {
         JsonElement rootElement;
         try {
-            rootElement = JsonParser.parseString(json);
+            rootElement = ObservationJson.parse(json);
         } catch (JsonParseException e) {
             throw new ScenarioFormatException("Invalid scenario JSON: " + e.getMessage(), e);
         }
@@ -255,21 +254,20 @@ public final class ScenarioParser {
     }
 
     public static void validateRead(JsonObject body, String context) {
-        if (body.has("fields")) {
-            List<String> fields = stringArray(body, "fields", context);
-            if (!body.get("fields").isJsonArray() || fields.size() > 32
-                    || fields.stream().anyMatch(key -> !key.matches("[A-Za-z][A-Za-z_]{0,30}[0-9]?"))) {
-                throw new ScenarioFormatException(context + ": fields must be an array of up to 32 simple keys");
-            }
+        if (body.has("fields") && !body.get("fields").isJsonArray()) {
+            throw new ScenarioFormatException(context + ": fields must be an array");
         }
+        readLimit(body, context, "maxBytes", 256, 67_108_864);
+        readLimit(body, context, "maxDepth", 1, 256);
+        readLimit(body, context, "maxNodes", 1, 1_000_000);
         switch (requiredString(body, "target", context)) {
-            case "player", "world" -> only(body, context, "target", "fields");
+            case "player", "world" -> only(body, context, "target", "fields", "maxBytes", "maxDepth", "maxNodes");
             case "blockEntity" -> {
-                only(body, context, "target", "fields", "x", "y", "z");
+                only(body, context, "target", "fields", "maxBytes", "maxDepth", "maxNodes", "x", "y", "z");
                 for (String axis : List.of("x", "y", "z")) requiredInt(body, axis, context);
             }
             case "entity" -> {
-                only(body, context, "target", "fields", "entity", "entityId");
+                only(body, context, "target", "fields", "maxBytes", "maxDepth", "maxNodes", "entity", "entityId");
                 if (body.has("entity") == body.has("entityId")) {
                     throw new ScenarioFormatException(context + ": specify exactly one of entity and entityId");
                 }
@@ -277,6 +275,14 @@ public final class ScenarioParser {
                 else requiredInt(body, "entityId", context);
             }
             default -> throw new ScenarioFormatException(context + ": unknown server read target");
+        }
+    }
+
+    private static void readLimit(JsonObject body, String context, String key, int min, int max) {
+        if (!body.has(key)) return;
+        int value = requiredInt(body, key, context);
+        if (value < min || value > max) {
+            throw new ScenarioFormatException(context + ": " + key + " must be " + min + ".." + max);
         }
     }
 

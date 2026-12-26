@@ -19,7 +19,8 @@ final class Drive {
     private static final Gson HUMAN = JSON.newBuilder().setPrettyPrinting().create();
     private static final Set<String> FLAGS = Set.of("json", "headless", "repeat", "freezePanorama", "tail", "force", "gradleLaunch", "testMod");
     private static final Set<String> NUMBERS = Set.of("x", "y", "z", "yaw", "pitch", "distance", "count",
-            "slot", "ticks", "frames", "entityId", "timeoutMs", "limit", "settleFrames", "after", "fps", "amount");
+            "slot", "ticks", "frames", "entityId", "timeoutMs", "limit", "settleFrames", "after", "fps", "amount",
+            "maxBytes", "maxDepth", "maxNodes");
 
     private Drive() {}
 
@@ -203,9 +204,11 @@ final class Drive {
                     args.addProperty(key, number);
                 } else if (verb.equals("read") && key.equals("fields")) {
                     args.add(key, JSON.toJsonTree(value.split(",", -1)));
-                } else if (key.equals("modifiers") || (verb.equals("wait") && (key.equals("client") || key.equals("server")))) {
+                } else if (key.equals("modifiers") || key.equals("points")
+                        || (verb.equals("wait") && (key.equals("client") || key.equals("server")))) {
                     var json = JsonParser.parseString(value);
-                    if (key.equals("modifiers") ? !json.isJsonArray() : !json.isJsonObject()) throw new IllegalArgumentException();
+                    boolean array = key.equals("modifiers") || key.equals("points");
+                    if (array ? !json.isJsonArray() : !json.isJsonObject()) throw new IllegalArgumentException();
                     args.add(key, json);
                 } else args.addProperty(key, value);
             } catch (RuntimeException e) {

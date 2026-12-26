@@ -19,9 +19,26 @@ class ScenarioParserTest {
                 "{action:hover,x:8}",
                 "{action:assertServer,target:entity,entityId:2,entity:'minecraft:cow'}",
                 "{action:assertServer,target:blockEntity,x:0,y:1}",
-                "{action:assertServer,target:player,fields:['Items.0']}")) {
+                "{action:assertServer,target:player,fields:'Items.0'}",
+                "{action:assertServer,target:world,maxBytes:67108865}",
+                "{action:assertServer,target:player,maxDepth:257}",
+                "{action:assertServer,target:player,maxDepth:0}",
+                "{action:assertServer,target:player,maxNodes:0}",
+                "{action:assertServer,target:player,maxNodes:1000001}",
+                "{action:assertServer,target:player,maxNodes:2.5}")) {
             assertThrows(ScenarioFormatException.class, () -> ScenarioParser.parse("{steps:[" + step + "]}", "query"), step);
         }
+    }
+
+    @Test
+    void preservesDeepServerExpectationsAndTruncationChecks() {
+        String state = "{slot:".repeat(256) + "1" + "}".repeat(256);
+        var scenario = ScenarioParser.parse("{steps:[{action:assertServer,target:player,maxDepth:256,"
+                + "maxBytes:67108864,maxNodes:1,fields:['Items.0'],expect:{truncated:true,state:" + state + "}}]}", "read");
+        var step = assertInstanceOf(ScenarioStep.Operation.class, scenario.steps().getFirst());
+        assertEquals(256, step.request().get("maxDepth").getAsInt());
+        assertTrue(step.expect().get("truncated").getAsBoolean());
+        assertFalse(step.request().has("expect"));
     }
 
     @Test

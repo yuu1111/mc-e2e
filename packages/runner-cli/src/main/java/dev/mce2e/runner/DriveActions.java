@@ -22,7 +22,7 @@ final class DriveActions {
     static Map<String, String> usage() {
         Map<String, String> usage = new LinkedHashMap<>();
         usage.put("infer", "セレクタなしで画面全体を読む。--kind / --slot / --label-key / --text / --id / --path / --x と --y で絞る。--op read|hover|click（既定 read）。");
-        usage.put("read", "サーバーの状態を読む。--target player|world|blockEntity|entity。blockEntity は --x --y --z、entity は --entity minecraft:cow または --entity-id 数値を指定。--fields a,b で既定項目に公開可能な値を追加（最大 32 キー、world は追加なし）。");
+        usage.put("read", "サーバーの状態を読む。--target player|world|blockEntity|entity。blockEntity は --x --y --z、entity は --entity minecraft:cow または --entity-id 数値を指定。任意の上限は --max-bytes、--max-depth、--max-nodes。--fields は互換用で結果を絞らない。");
         usage.put("inspect", "サーバーの公開状態を取得。`drive inspect --x 0 --y 100 --z 2`");
         usage.put("operate", "`drive operate --id slider --op set --amount 4`。scroll は相対量、drag は --target ID、click は引数なし。");
         usage.put("semantic", "Mod の意味情報を ID で読む。`drive semantic --id power`。操作は `drive click --id power`。");
@@ -34,7 +34,7 @@ final class DriveActions {
         usage.put("click", "path、label、label-key のいずれかでクリックする。例: `drive click --label-key menu.options`");
         usage.put("text", "click と同じ方法で入力欄を選び、文字を入力する。例: `drive text --path screen/0 --text hello`");
         usage.put("key", "キーを押す。例: `drive key --key escape` / `drive key --key w --mode hold --ticks 5`");
-        usage.put("mouse", "画面座標、または座標省略時は照準で操作する。例: `drive mouse --button left --x 100 --y 50`");
+        usage.put("mouse", "GUI 座標でクリックやドラッグ。例: `drive mouse --button left --x 100 --y 50`。ドラッグは --mode drag と --points 配列を指定。座標を省いたクリックは照準に向けて行う。");
         usage.put("look", "視点を角度で指定する。例: `drive look --yaw 90 --pitch 30`");
         usage.put("move", "方向と距離または tick 数を指定して移動する。例: `drive move --direction forward --distance 2`");
         usage.put("interact", "ブロックまたは個体を右クリックする。例: `drive interact --target block --x 7 --y 99 --z -6`");
@@ -255,12 +255,12 @@ final class DriveActions {
 
     private static void validateInput(String verb, JsonObject body) {
         boolean mouse = verb.equals("mouse");
+        String mode = optional(body, "mode");
         if (mouse) {
-            only(body, "button", "x", "y", "mode", "ticks", "modifiers");
+            only(body, "button", "x", "y", "mode", "ticks", "modifiers", "points");
+            if (body.has("points") && !"drag".equals(mode)) throw new IllegalArgumentException("--points requires --mode drag");
             if (body.has("button")) choice("button", string(body, "button"), "left", "middle", "right");
-            if (body.has("x") || body.has("y")) {
-                if (number(body, "x") < 0 || number(body, "y") < 0) throw new IllegalArgumentException("Negative mouse position");
-            }
+            if (body.has("x") || body.has("y") || "drag".equals(mode)) validatePosition(body);
         } else {
             only(body, "key", "repeat", "mode", "ticks", "modifiers");
             string(body, "key");
@@ -272,13 +272,26 @@ final class DriveActions {
                 choice("modifier", item.getAsString().toLowerCase(Locale.ROOT), "shift", "ctrl", "control", "alt", "super", "meta");
             }
         }
-        String mode = optional(body, "mode");
-        if ("hold".equals(mode)) {
+        if (mouse && "drag".equals(mode)) {
+            if (!body.has("points") || !body.get("points").isJsonArray()) throw new IllegalArgumentException("Expected --points array");
+            var points = body.getAsJsonArray("points");
+            int ticks = body.has("ticks") ? integer(body, "ticks", 1, 120) : 1;
+            if (points.size() < 1 || points.size() > 120 / ticks) throw new IllegalArgumentException("Expected 1..120 ticks across all points");
+            for (JsonElement point : points) {
+                if (!point.isJsonObject()) throw new IllegalArgumentException("Expected a point with x and y");
+                only(point.getAsJsonObject(), "x", "y");
+                validatePosition(point.getAsJsonObject());
+            }
+        } else if ("hold".equals(mode)) {
             integer(body, "ticks", 1, 120);
         } else {
-            if (body.has("ticks")) throw new IllegalArgumentException("--ticks requires --mode hold");
+            if (body.has("ticks")) throw new IllegalArgumentException("--ticks requires --mode hold or drag");
             if (mode != null && !(mouse && mode.equals("click"))) choice("mode", mode, "press", "release");
         }
+    }
+
+    private static void validatePosition(JsonObject point) {
+        if (number(point, "x") < 0 || number(point, "y") < 0) throw new IllegalArgumentException("Negative mouse position");
     }
 
     private static void validateGameplay(String verb, JsonObject body) {

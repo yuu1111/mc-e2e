@@ -1,0 +1,10 @@
+{
+  "name": "record-panorama",
+  "steps": [
+    {"action":"waitForScreen","screen":"TitleScreen","timeoutMs":60000},
+    {"action":"waitForState","client":{"screen":"TitleScreen","overlay":null,"titleFadeComplete":true},"timeoutMs":60000},
+    {"action":"record","mode":"start","name":"panorama","fps":10},
+    {"action":"record","mode":"frames","frames":10,"settleFrames":3},
+    {"action":"record","mode":"stop","expect":{"frames":10}}
+  ]
+}

@@ -23,30 +23,35 @@ final class ServerRead {
     private ServerRead() {}
 
     static Map<String, ?> read(MinecraftServer server, JsonObject request) {
+        var projection = new NbtProjection(request);
         var players = server.getPlayerList().getPlayers();
         if (players.size() != 1) return failure("single_player_required");
         var player = players.getFirst();
         var level = player.level();
-        var projection = new NbtProjection(request.get("fields"));
         try {
             return switch (requiredString(request, "target")) {
-                case "world" -> success(Map.of(
-                        "dimension", level.dimension().identifier().toString(),
-                        "difficulty", server.getWorldData().getDifficulty().getSerializedName(),
-                        "tickFrozen", server.tickRateManager().isFrozen(),
-                        "gameTime", level.getGameTime(),
-                        "dayTime", level.getOverworldClockTime()));
-                case "player" -> success(entityState(player, projection));
+                case "world" -> {
+                    var data = server.getWorldData();
+                    var tag = data.createTag(data.getSinglePlayerUUID());
+                    yield projection.success(Map.of(
+                            "dimension", level.dimension().identifier().toString(),
+                            "difficulty", data.getDifficulty().getSerializedName(),
+                            "tickFrozen", server.tickRateManager().isFrozen(),
+                            "gameTime", level.getGameTime(),
+                            "dayTime", level.getOverworldClockTime(),
+                            "nbt", projection.project(tag)));
+                }
+                case "player" -> projection.success(entityState(player, projection));
                 case "entity" -> {
                     Entity entity = findEntity(player, request);
-                    yield entity == null ? failure("entity_not_found") : success(entityState(entity, projection));
+                    yield entity == null ? failure("entity_not_found") : projection.success(entityState(entity, projection));
                 }
                 case "blockEntity" -> {
                     var pos = new BlockPos(requiredInt(request, "x"), requiredInt(request, "y"), requiredInt(request, "z"));
                     if (!level.isInWorldBounds(pos) || !level.isLoaded(pos)) yield failure("not_loaded");
                     var block = level.getBlockEntity(pos);
                     if (block == null) yield failure("block_entity_not_found");
-                    yield success(projection.project(block.saveWithFullMetadata(level.registryAccess())));
+                    yield projection.success(projection.project(block.saveWithFullMetadata(level.registryAccess())));
                 }
                 default -> throw BridgeException.badRequest(Protocol.INVALID_REQUEST, "Unknown read target");
             };
@@ -99,10 +104,6 @@ final class ServerRead {
         entity.saveWithoutId(output);
         state.put("nbt", projection.project(output.buildResult()));
         return state;
-    }
-
-    private static Map<String, ?> success(Map<String, ?> state) {
-        return Map.of("success", true, "state", state);
     }
 
     private static Map<String, ?> failure(String reason) {
