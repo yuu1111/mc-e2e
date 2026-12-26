@@ -12,7 +12,16 @@ Minecraft 26.4.1 / NeoForge 26.4.1.5-beta / Java 25 / Gradle 9.2.1 / ModDevGradl
 
 <!-- end:environment -->
 
-Windows 11 と Vulkan 対応 GPU を使う。コマンド例はリポジトリ直下の PowerShell 7.4 以上を想定する。専用サーバーは開発用のオフライン設定で起動し、`eula=true` を書き込む。Minecraft EULA に同意した環境でのみ実行する。
+ゲームの起動には Java 25 と Vulkan 対応の描画環境が必要。`--headless` はウィンドウを隠すが、描画自体は行う。専用サーバーはループバックの開発用オフライン設定で起動し、`eula=true` を書き込む。Minecraft EULA に同意した環境でのみ実行する。
+
+コマンドはリポジトリ直下から実行する。PowerShell 7 の例は Windows 向け。Bash では `./gradlew` を使い、次のように `drive` を定義できる。補助スクリプトには Python 3.11 以上を使う。環境によっては `python` を `python3` に読み替える。Perfetto による検査だけは `uv` も必要。
+
+```bash
+./gradlew build :packages:runner-cli:runnerJar
+jar=(packages/runner-cli/build/libs/runner-cli-*-all.jar)
+drive() { java -jar "$jar" drive "$@"; }
+java -jar "$jar" run --scenario packages/scenario/examples/title-screen.json --headless
+```
 
 Mod の動作は意味情報、状態、イベントで確かめる。入力が受理されてもサーバーに反映されたとは限らない。画像比較は配置や色など見た目の検証に限る。コマンドにはサーバー権限があり、保存 NBT やログには機密情報が含まれ得る。信頼できるローカルのテストワールドだけを使う。
 
@@ -173,7 +182,7 @@ try {
 <a id="external"></a>
 ## 外部 Mod を使う例：JEI と Mekanism
 
-[取得スクリプト](../scripts/fetch-mods.ps1) は Modrinth のバージョン ID から配布 URL を取得し、SHA-256 が一致した jar だけを `artifacts/mods20` に置く。既存ファイルも検証し、不一致なら上書きせず停止する。配布物はリポジトリに含めない。各 Mod のライセンスは配布元で確認する。
+[取得スクリプト](../scripts/fetch-mods.py) は Modrinth のバージョン ID から配布 URL を取得し、SHA-256 が一致した jar だけを `artifacts/mods20` に置く。既存ファイルも検証し、不一致なら上書きせず停止する。配布物はリポジトリに含めない。各 Mod のライセンスは配布元で確認する。
 
 <!-- generated:external-mods -->
 
@@ -196,7 +205,7 @@ Java 25 を PATH に置き、英語または日本語で実行する。以下は
 
 ```powershell
 .\gradlew.bat build prepareDirectLaunch :packages:runner-cli:runnerJar
-.\scripts\fetch-mods.ps1
+python scripts/fetch-mods.py
 $jar = (Get-Item packages/runner-cli/build/libs/runner-cli-*-all.jar).FullName
 $previous = $env:MCE2E_MODS_DIR
 try {
@@ -206,16 +215,16 @@ try {
         if ($LASTEXITCODE) { throw $mode }
     }
 } finally { $env:MCE2E_MODS_DIR = $previous }
-.\scripts\drive-jei-mekanism.ps1 -Server integrated -CheckPersistence
+python scripts/drive-jei-mekanism.py --server integrated --check-persistence
 ```
 
-`-CheckPersistence` は英語の設定画面で「Hide Ingredients When Not Searching」を有効にし、終了後に保存値を確認する。次に `drive start --config-from <停止済みの実行 ID>` で新規セッションを起動し、空の検索欄で 0 件、検索後にツルハシ 1 件となることを確認する。コピー対象は元のクライアントの `config/` 以下の通常ファイルだけ。リンクはたどらず、ワールド・ブリッジの認証情報・jar は引き継がない。設定自体に秘密情報が含まれ得るため、信頼できるセッションだけを指定する。
+`--check-persistence` は英語の設定画面で「Hide Ingredients When Not Searching」を有効にし、終了後に保存値を確認する。次に `drive start --config-from <停止済みの実行 ID>` で新規セッションを起動し、空の検索欄で 0 件、検索後にツルハシ 1 件となることを確認する。コピー対象は元のクライアントの `config/` 以下の通常ファイルだけ。リンクはたどらず、ワールド・ブリッジの認証情報・jar は引き継がない。設定自体に秘密情報が含まれ得るため、信頼できるセッションだけを指定する。
 
-[drive での再現手順](../scripts/drive-jei-mekanism.ps1) は取得と照合、起動、操作、停止までを行う。既定の Java が異なる場合は `-Java` に Java 25 の実行ファイルを指定する。
+[drive での再現手順](../scripts/drive-jei-mekanism.py) は取得と照合、起動、操作、停止までを行う。既定の Java が異なる場合は `--java` に Java 25 の実行ファイルを指定する。
 
 ```powershell
-.\scripts\drive-jei-mekanism.ps1 -Server integrated
-.\scripts\drive-jei-mekanism.ps1 -Server dedicated
+python scripts/drive-jei-mekanism.py --server integrated
+python scripts/drive-jei-mekanism.py --server dedicated
 ```
 
 JEI の検索欄は `kind:edit`、アイコンは `kind:sprite`、検索結果は `kind:item` で選ぶ。どちらのシナリオも GUI 座標は指定しない。チェストと機械を置くワールド座標は固定する。
@@ -299,7 +308,7 @@ drive infer --kind item --background jei:output_slot
 
 - 材料は上段のダイヤ 3 個、中央と下段中央の棒各 1 個。`cell` は背景の描画順なので、空きマスも数える。ここでは 3 × 3 の左上から行順だが、他の画面でも同じとは限らない。
 - `diamond pick|ダイヤ ツル` と `@mine stick|@mine 棒` で日英両方の表示名に対応する。候補数は言語によって変わるため、棒は登録 ID で絞って 1 件と照合する。U を送り、PageDown を 2 回使って 3 ページ目まで進む。`#logs` は固定のタグと Mod 構成で 56 件。
-- 原木に A を送り、栞と履歴を切り替える。設定アイコンは確認を挟んで 2 回押す。`ConfigScreen` で `mezz_config_gui.config.screen.search` を選び、`history` の入力と読み戻しを確認して戻る。永続化は `-CheckPersistence` で別に検証する。
+- 原木に A を送り、栞と履歴を切り替える。設定アイコンは確認を挟んで 2 回押す。`ConfigScreen` で `mezz_config_gui.config.screen.search` を選び、`history` の入力と読み戻しを確認して戻る。永続化は `--check-persistence` で別に検証する。
 
 - Mekanism：濃縮室を設置し、赤石制御を `high` にして砂 1 個とレッドストーンブロック 20 個を入れる。`low` に変えると蓄電量 900 を使い切って進行度 180 で止まる。3 個を追加し、機械側の砂利スロットと保存 NBT の `items`（`container:1`）で砂利 1 個、残量 35 を確認する。給電が空のときは `energy_container` が省略される。
 - 濃縮室の入力先は `inventory:menu` と `accepts`、移動元は `inventory:player` と `item` で指定する。テストデータの投入先（選択中のホットバー 0 と予備の 1）と保存形式の `container:1` は、配置と保存先そのものを検証するため固定する。
@@ -362,11 +371,11 @@ headless は SDL ウィンドウを隠す方式で、GPU を使わないオフ�
 
 ### 配布用 jar での起動
 
-Windows x64、PowerShell 7.4 以上、Java 25 で、リポジトリルートから次を実行する。[配布環境の準備スクリプト](../scripts/prepare-production.ps1) は公式 NeoForge インストーラと依存ライブラリを取得・検証し、配布環境用の Java 引数を生成する。既定の Java が異なる場合は `-Java` で Java 25 の実行ファイルを指定する。
+Windows / Linux x64、Python 3.11 以上、Java 25 で、リポジトリルートから次を実行する。[配布環境の準備スクリプト](../scripts/prepare-production.py) は公式 NeoForge インストーラと依存ライブラリを取得・検証し、配布環境用の Java 引数を生成する。既定の Java が異なる場合は `--java` で Java 25 の実行ファイルを指定する。
 
 ```powershell
 .\gradlew.bat build :packages:runner-cli:runnerJar
-.\scripts\prepare-production.ps1
+python scripts/prepare-production.py
 java -jar $jar run `
   --scenario packages/scenario/examples/title-smoke.json --headless `
   --production-client artifacts/production/client.args
@@ -376,7 +385,7 @@ java -jar $jar run `
 
 ### ワールド設定をまとめて試す
 
-リポジトリ直下で `.\scripts\generate-preset-suites.ps1 -Server integrated` を実行すると、[プリセット生成スクリプト](../scripts/generate-preset-suites.ps1) が地形5種類とゲームモード5種類を組み合わせ、`artifacts/presets-integrated/` に25組の fixture とシナリオ、地形ごとの suite を生成する。専用では `-Server dedicated` を使う。同名ファイルは上書きされる。ゲームは起動しない。実行例は `java -jar $jar run-suite --suite artifacts/presets-integrated/flat-suite.json --headless`。
+リポジトリ直下で `python scripts/generate-preset-suites.py --server integrated` を実行すると、[プリセット生成スクリプト](../scripts/generate-preset-suites.py) が地形5種類とゲームモード5種類を組み合わせ、`artifacts/presets-integrated/` に25組の fixture とシナリオ、地形ごとの suite を生成する。専用では `--server dedicated` を使う。同名ファイルは上書きされる。ゲームは起動しない。実行例は `java -jar $jar run-suite --suite artifacts/presets-integrated/flat-suite.json --headless`。
 
 <a id="scenario"></a>
 
@@ -948,7 +957,7 @@ POST 本文の上限は `1048576` バイト、スクリーンショットの PNG
 
 ```powershell
 drive stream --run-id demo --timeout-ms 10000 --out artifacts/live.json
-pwsh -File scripts/check-trace.ps1 -Path artifacts/live.json
+uv run scripts/check-trace.py --path artifacts/live.json
 ```
 
 `drive stream` はクライアントとサーバーのイベント、クライアントのログを並列に購読する。タイトル画面などサーバーがない場合は `--side client` を指定する。`--source events` でログを除外できる。`--source logs` はクライアントのみ。Chrome Trace Event 形式で新規ファイルに書き、終了時に件数と各配信の `next`, `dropped` を返す。単一配信なら `--after` に同じセッションの `next` を渡して続きから読める。上の検査は `uv` で Perfetto 0.60.0 と公式 trace processor を取得し、ローカルで SQL 集計した件数を種別ごとに原本と比較する。
@@ -957,8 +966,8 @@ pwsh -File scripts/check-trace.ps1 -Path artifacts/live.json
 
 配信ごとに `seq` を振り、同文の連続も別件として扱う。保持上限（4096 件または 32 Mi 文字）を越えて未読分が消えた場合は欠落数を記録する。通知のない連番の飛びは失敗。ログはブリッジ登録後に Log4j のルートに届いたものが対象で、メッセージなどにマスクと長さ制限を適用する。起動初期の記録や別の出力先は含まない。イベントには機密情報を書かない。
 
-フレーム間隔も調べる場合は以下のポーリング版を使う。
-ゲーム内のセッションに対して `pwsh -File scripts/trace.ps1 -RunId demo -Samples 3 -Frames 2 -Out artifacts/trace.json` を実行する。標準出力は 1 行 1 件の JSON、ファイルは Chrome Trace Event 形式（Perfetto 用）。`-Sides client` でサーバーを除外できる。イベントの内容はローカルで扱う。
+フレーム間隔も調べる場合は以下のポーリング版を使う。 `python scripts/test-trace.py` でゲームを起動せずに差分処理を検査できる。
+ゲーム内のセッションに対して `python scripts/trace.py --run-id demo --samples 3 --frames 2 --out artifacts/trace.json` を実行する。標準出力は 1 行 1 件の JSON、ファイルは Chrome Trace Event 形式（Perfetto 用）。`--sides client` でサーバーを除外できる。イベントの内容はローカルで扱う。
 
 `drive wait --frames` で指定回数の描画を待つたび、各側のイベントを独立した連番で読み、クライアントのマスク済みログ末尾の差分を出す。初回は保持分を含む。`dropped` はイベント欠落、`possible gap` はログの重なりがない場合。ログに通し番号がなく、同じ行だけで窓が入れ替わると判別できない。時刻はイベントの発生時とログ取得時で異なり、待ちの時間には CLI 起動も含む。
 
@@ -977,6 +986,10 @@ pwsh -File scripts/check-trace.ps1 -Path artifacts/live.json
 起動時に、クライアントはゲームディレクトリ、サーバーはサーバーディレクトリに実効ポートとトークンを含む発見用ファイルを書く。統合サーバーではクライアントと同じディレクトリを使う。通常停止時にはファイルのトークンが自分のものと一致する場合だけ削除する。
 
 **サーバーのトークンを読めるプロセスは、`/command` でサーバーコンソールの権限を使える。** 発見用ファイルはトークンを平文で含む。実行ディレクトリへのアクセスを制限し、発見用ファイルや診断結果、失敗時の画像、`artifacts/`、`profile/` はコミットしない。
+
+信頼できるローカル環境で、テスト専用のデータだけを使う。ループバックと Bearer 認証は、同じユーザー権限で動くプロセスやゲーム内の Mod からデータを隔離する仕組みではない。Mod、シナリオ、配布環境用の引数は出所と内容を確認してから実行する。
+
+`/read` は保存 NBT の全項目を読み取り対象とし、出力上限は機密情報の除去を保証しない。ログ、保存データ、トレース、設定、診断結果にはトークン以外の秘密情報やプレイヤー識別子も含まれ得る。共有時は必要な項目だけを抜き出し、CI でも実行ディレクトリ全体をアップロードしない。
 
 ### リクエストとレスポンス
 
@@ -1057,7 +1070,7 @@ GameEvents.emitClient("example:panel", Map.of("tab", "energy"));
 $env:MCE2E_WINDOW_WIDTH = 1600
 $env:MCE2E_WINDOW_HEIGHT = 900
 $env:MCE2E_GUI_SCALE = 3
-.\scripts\drive-jei-mekanism.ps1 -Server dedicated
+python scripts/drive-jei-mekanism.py --server dedicated
 ```
 
 <!-- generated:profile -->
@@ -1154,9 +1167,11 @@ java -jar $jar drive shot --stage all --out artifacts/view.png
 
 - 固定 sleep ではなく、200ms 間隔の条件ポーリングで画面名・state・要素の出現を待つ。タイトル撮影は `titleFadeComplete: true`、ワールド撮影は `chunksLoaded` / `sectionQueueEmpty` / `playerSectionCompiled` / `firstPersonSettled` / `notificationsClear` を待つ。`firstPersonSettled` には HUD の選択アイテム名ツールチップが消えていることも含まれる。
 - タイムアウト時は失敗メッセージに加えて、現在の画面、クライアント state、サーバー state、直近のクライアントログ（専用サーバーではサーバーログも）を標準エラーと `diagnostics.json` に出す。
-- 起動待ちでクライアントプロセスが終了した場合は、終了コードとログ末尾を報告する。
+- ブリッジの起動待ち中に子プロセスが終了したら、終了コードが 0 でも失敗とする。対象側、PID、終了コード（10 進と 16 進）、終了を検知した時刻、ログ末尾を報告する。
 - ステップは最初の失敗で停止し、後続ステップは実行しない。
-- 失敗時はクライアント／サーバーを停止する前に state / screen / screenshot / diagnostics を収集し、停止後に両方のログをコピーする。停止はクライアント→サーバーの順。
+- 失敗時はクライアント／サーバーを停止する前に state / screen / screenshot / diagnostics を収集し、停止後に両方のログをコピーする。停止はクライアント→サーバーの順。 サーバーの `stop` コマンドが応答前に HTTP 接続を閉じるのを防ぐため、サーバー側ブリッジは停止時に処理中の応答を最大 1 秒待つ。コマンドの拒否や通信エラーは引き続き報告する。
+
+Windows で `0xC000041D`（符号付きでは `-1073740771`）が出た場合は、描画スレッドの最終行を確認する。RTX 3060 で 3 プロセスを並列起動した際、Vulkan のデバイス拡張一覧を出した後、SDL のウィンドウ作成成功を記録する前に終了した例がある。Java 例外、JVM のクラッシュログ、Windows の障害記録がなく、同じ設定の 3 並列でも再現しなかった。終了コードだけではドライバーや並列起動を原因と特定できない。ログを残し、対象 PID の終了を確認して別の実行 ID で単独起動する。再発時は PID と観測時刻を Windows のイベントログ、WER、`hs_err_pid*.log` と照合する。自動再試行で元の失敗を隠さない。
 
 `artifacts/runs/<run-id>/<scenario-name>/`（scenario name はファイル名として安全な文字列に正規化）:
 
@@ -1178,6 +1193,15 @@ java -jar $jar drive shot --stage all --out artifacts/view.png
 - `--template-output` は使用不可。各シナリオの `durationMs` は起動を含まない。`suite.json` の `groups[].timings` に区間別の起動・停止時間、`scenarios[].group` に所属区間、`totalMs` に全体の時間を記録する。
 
 `artifacts/` と `profile/` は Git 管理外。基準画像だけをシナリオと一緒に管理する。失敗時の証拠画像・録画・実行レポートは `artifacts/` に残し、`docs/` に実行ごとの記録を追加しない。履歴は Git を参照する。
+
+<a id="ci"></a>
+## GitHub Actions
+
+[CI](../.github/workflows/ci.yml) は push、pull request、手動実行で Ubuntu 24.04 x64 と Temurin 25 を使う。`./gradlew --no-daemon build test :packages:runner-cli:runnerJar` で単体テスト・仕様の再生成との差分・同梱本文・リンクを検査する。CI で正本は書き換えない。Python の構文、トレース差分、プリセット生成も確認する。
+
+GPU がない標準ランナーでは Mesa のソフトウェア Vulkan と Xvfb を使う。この版の Minecraft は既定で CPU デバイスを除外するため、ゲーム起動ステップだけ `JAVA_TOOL_OPTIONS=-Drenderpearl.vulkan.allowcpudevice=true` を指定する。`VK_DRIVER_FILES` は Mesa の Lavapipe ICD、`SDL_VIDEODRIVER` は `x11` に設定する。Xvfb だけでは Vulkan デバイスは用意できない。
+
+[タイトル画面](../packages/scenario/examples/title-screen.json) を実際に開き、フェード完了、設定ボタンの翻訳キー、ワールド外の状態を照合する。外部 Mod、専用サーバー、画像比較はこのチェックに含めない。CI には秘密情報を渡さず、ワールドや診断データもアップロードしない。
 
 <a id="maintenance"></a>
 ## 仕様の更新

@@ -1,10 +1,12 @@
 # mc-e2e
 
-Minecraft Java Edition の Mod 開発向けに、実際のゲームを起動して操作と結果を確かめるローカル E2E テストツールです。画面の意味情報・サーバーの状態・イベントを主に使い、画像は見た目の比較に使います。
+Minecraft Java Edition の Mod 開発向けに、実際のゲームを起動して操作と結果を確かめるローカル E2E テストツールです。ボタンなどの UI 要素・サーバーの状態・イベントを主に使い、画像は見た目の比較に使います。
 
 ## 始め方
 
-Java 25 と Vulkan 対応 GPU を用意し、Windows の PowerShell でリポジトリ直下から実行します。
+Java 25（JDK）と Vulkan の描画環境が必要です。`--headless` はウィンドウを隠しますが、描画は行います。[Linux CI](docs/spec.md#ci) では Mesa と Xvfb を使います。
+
+リポジトリ直下でランナーをビルドし、タイトル画面の設定ボタンを確認します。Windows（PowerShell 7）では次のように実行します。
 
 ```powershell
 .\gradlew.bat build :packages:runner-cli:runnerJar
@@ -12,4 +14,21 @@ $jar = (Get-Item packages/runner-cli/build/libs/runner-cli-*-all.jar).FullName
 java -jar $jar run --scenario packages/scenario/examples/title-screen.json --headless
 ```
 
-[仕様書](docs/spec.md) に、[対話操作](docs/spec.md#drive)、[シナリオとフィクスチャ](docs/spec.md#scenario)、[失敗の調べ方](docs/spec.md#diagnostics) をまとめています。`java -jar $jar drive skill` でも同じ仕様書を読めます。
+Linux（Bash）では次のとおりです。
+
+```bash
+./gradlew build :packages:runner-cli:runnerJar
+java -jar packages/runner-cli/build/libs/runner-cli-*-all.jar run --scenario packages/scenario/examples/title-screen.json --headless
+```
+
+[仕様書](docs/spec.md) に、[対話操作](docs/spec.md#drive)、[シナリオとフィクスチャ](docs/spec.md#scenario)、[失敗の調べ方](docs/spec.md#diagnostics) をまとめています。`java -jar $jar drive skill` でもビルド時の仕様書を読めます。
+
+## 利用上の制約
+
+**信頼できるローカル環境のテストワールド専用です。** 専用サーバーはオフラインモードで起動し、ランナーが `eula=true` を書き込みます。Minecraft EULA に同意した場合にのみ実行してください。
+
+- 操作用の HTTP ブリッジはループバック（`127.0.0.1`）でのみ待ち受け、Bearer トークンで認証します。トークンは接続先の発見用ファイルに平文で保存されるため、実行ディレクトリへのアクセスを制限してください。
+- サーバーのトークンがあれば、サーバーコンソールの権限でコマンドを実行でき、ブロックエンティティの保存 NBT も全項目が読み取り対象になります。応答はサイズなどの上限で省略されることがあります。
+- ログやワールドの保存データには機密情報が含まれる場合があります。発見用ファイルや `artifacts/`、`profile/` の内容は公開しないでください。
+
+[MIT ライセンス](LICENSE)

@@ -47,6 +47,17 @@ class BridgeClientTest {
     }
 
     @Test
+    void aCleanExitBeforeBridgeStartupIsStillAFailure() throws Exception {
+        var executable = Path.of(System.getProperty("java.home"), "bin", ProcessLauncher.isWindows() ? "java.exe" : "java");
+        var child = new ProcessBuilder(executable.toString(), "-version").redirectError(ProcessBuilder.Redirect.DISCARD).start();
+        assertEquals(0, child.waitFor());
+        var client = new BridgeClient(discoveryFile, "client", port, TOKEN);
+        var failure = assertThrows(BridgeClient.BridgeStartupException.class,
+                () -> client.waitReady(1000, child, null, null));
+        assertTrue(failure.getMessage().contains("client process " + child.pid() + " exited with code 0 (0x00000000)"));
+    }
+
+    @Test
     void waitsForHealthAndCallsEndpoints() {
         BridgeClient client = new BridgeClient(discoveryFile, "client", port, TOKEN);
         client.waitReady(2000, null, null, null);

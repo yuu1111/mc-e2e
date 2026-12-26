@@ -107,7 +107,8 @@ public final class BridgeHttpServer {
             }
         }
         if (server != null) {
-            server.stop(0);
+            // Immediate shutdown can cut off the /command response that triggered ServerStoppingEvent.
+            server.stop("server".equals(settings.side()) ? 1 : 0);
         }
         if (executor != null) {
             executor.shutdownNow();

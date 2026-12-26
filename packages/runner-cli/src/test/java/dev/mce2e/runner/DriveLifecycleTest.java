@@ -102,7 +102,18 @@ class DriveLifecycleTest {
         assertEquals(List.of("stop"), requests);
     }
 
+    @Test
+    void dedicatedStopStillReportsCommandRejection() throws IOException {
+        var server = bridge("server", false);
+        var failure = assertThrows(IllegalStateException.class, () -> DriveLifecycle.stop(null, server, true));
+        assertEquals("Dedicated server rejected stop", failure.getMessage());
+    }
+
     private BridgeClient bridge(String side) throws IOException {
+        return bridge(side, true);
+    }
+
+    private BridgeClient bridge(String side, boolean acceptStop) throws IOException {
         var settings = new BridgeSettings(side, 0, BridgeSettings.generateToken(), root.resolve(side + ".json"));
         var bridge = new BridgeHttpServer(settings, "test", "1");
         bridges.add(bridge);
@@ -114,7 +125,11 @@ class DriveLifecycleTest {
         } else {
             bridge.register("POST", "/command", body -> {
                 requests.add(body.get("command").getAsString());
-                return Map.of();
+                if (acceptStop) {
+                    // Stopping on the HTTP thread itself would block its own response, unlike the game thread.
+                    Thread.startVirtualThread(bridge::stop).join(100);
+                }
+                return Map.of("success", acceptStop);
             });
         }
         return new BridgeClient(settings.discoveryFile(), side, bridge.start(), settings.token());

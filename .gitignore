@@ -41,3 +41,7 @@ mce2e-server.json
 ### mc-e2e runner outputs ###
 /artifacts/
 /profile/
+
+### Python utilities ###
+__pycache__/
+*.pyc

@@ -70,8 +70,8 @@ public class SpecificationTest {
     }
 
     private static String externalMods(Path root) throws IOException {
-        var files = Pattern.compile("(?m)^Get-Mod '([A-Za-z0-9]+)' '([^']+[.]jar)' '([0-9a-f]{64})'(?: -Client)?$")
-                .matcher(read(root.resolve("scripts/fetch-mods.ps1")));
+        var files = Pattern.compile("\"([A-Za-z0-9]+)\",\\s*\"(?:client/)?([^\"/]+[.]jar)\",\\s*\"([0-9a-f]{64})\"")
+                .matcher(read(root.resolve("scripts/fetch-mods.py")));
         var table = new StringBuilder("| Modrinth 配布物（バージョン固定） | SHA-256 |\n|---|---|");
         int count = 0;
         while (files.find()) {

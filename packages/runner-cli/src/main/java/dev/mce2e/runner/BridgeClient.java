@@ -49,7 +49,9 @@ public final class BridgeClient {
         String lastError = "discovery file not found";
         while (System.nanoTime() < deadline) {
             if (process != null && !process.isAlive()) {
-                throw new BridgeStartupException("Client process exited with code " + process.exitValue()
+                int code = process.exitValue();
+                throw new BridgeStartupException(expectedSide + " process " + process.pid()
+                        + " exited with code " + code + " (0x%08X)".formatted(code) + " at " + java.time.Instant.now()
                         + " while waiting for the " + expectedSide + " bridge.\n" + logTail(latestLog, gradleLog, 25));
             }
             try {
