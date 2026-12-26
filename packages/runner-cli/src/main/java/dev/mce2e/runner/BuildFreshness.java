@@ -97,7 +97,6 @@ final class BuildFreshness {
         String classpath = quoted.substring(1, quoted.length() - 1).replace("\\\\", "\\");
         for (String entry : classpath.split(Pattern.quote(File.pathSeparator))) {
             if (!entry.endsWith(".jar")) continue;
-            // 起動ごとに Minecraft 本体を含む全 jar を読み直さない。
             var attrs = Files.readAttributes(Path.of(entry), BasicFileAttributes.class);
             digest.update((attrs.size() + ":" + attrs.lastModifiedTime() + "\n").getBytes(UTF_8));
         }

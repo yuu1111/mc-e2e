@@ -16,14 +16,12 @@ tasks.register('writeDirectLaunchArgs') {
     inputs.property('modArgs', modArgs)
     inputs.property('environmentKeys', runTask.environmentProperty.map { it.keySet() })
     outputs.file(launch)
-    // Gradle のファイル指紋だけではローカルキャッシュの移動を検出できない。
     outputs.upToDateWhen { false }
     doLast { task ->
         if (!task.inputs.properties.environmentKeys.empty) {
             throw new GradleException('New ModDev environment variables require an explicit direct launch mapping')
         }
         def args = program.get().asFile.readLines('UTF-8')
-        // runClient の Quick Play やポートを次の実行へ引き継がない。
         int boundary = args.indexOf('# User Supplied Program Arguments')
         if (boundary < 0) throw new GradleException('Unknown ModDev program argument format')
         def quote = { String value -> '"' + value.replace('\\', '\\\\').replace('"', '\"') + '"' }

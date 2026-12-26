@@ -90,7 +90,6 @@ final class Observation {
 
         boolean recordFrame(long now) {
             if (intervals != null) {
-                // HTTP 到着から最初の描画までの端数を計測に含めない。
                 if (previous == 0) {
                     previous = now;
                     return false;

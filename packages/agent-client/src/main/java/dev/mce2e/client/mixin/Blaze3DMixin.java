@@ -20,7 +20,6 @@ abstract class Blaze3DMixin {
         }
     }
 
-    // SDL_OpenURL runs asynchronously, so a check after openUri returns would be too late.
     @Inject(method = "openUri", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/TracingExecutor;execute(Ljava/lang/Runnable;)V"), require = 1)
     private static void mce2e$guardUrlSubmission(URI uri, CallbackInfo ci) {

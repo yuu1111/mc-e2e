@@ -33,7 +33,6 @@ final class FixturePacks {
             Files.writeString(profile.optionsFile(), line, StandardOpenOption.APPEND);
         }
         if (!runtime.dataPacks().isEmpty()) {
-            // A fresh integrated save must not exist before the client reserves it.
             Path root = fixture.source() == WorldFixture.Source.NEW && mode == Scenario.ServerMode.INTEGRATED
                     ? profile.clientGameDir() : world;
             install(repo, runtime.dataPacks(), root.resolve("datapacks"));

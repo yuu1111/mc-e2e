@@ -11,7 +11,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 abstract class MiningMixin {
     @Inject(method = "continueAttack", at = @At("HEAD"), cancellable = true)
     private void mce2e$keepMiningTarget(boolean attacking, CallbackInfo ci) {
-        // Without a captured mouse vanilla would abort this dig or redirect it to the crosshair.
         if (Gameplay.mining()) ci.cancel();
     }
 }

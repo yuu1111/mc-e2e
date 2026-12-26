@@ -46,7 +46,6 @@ final class ScreenshotService {
                 if (minecraft.gui.screen() != null) {
                     long handle = minecraft.getWindow().handle();
                     if (HeadlessMode.active()) {
-                        // A native warp could move the desktop pointer even though the window is hidden.
                         minecraft.mouseHandler.setIgnoreFirstMove();
                         minecraft.mouseHandler.onMove(handle, 1, 1, 0, 0);
                     } else {

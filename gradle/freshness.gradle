@@ -7,7 +7,6 @@ def toolchainLauncher = javaToolchains.launcherFor(java.toolchain)
 tasks.register(runner ? 'recordRunnerInputs' : 'prepareDirectLaunch', JavaExec) {
     dependsOn(runner ? 'classes' : 'writeDirectLaunchArgs')
     javaLauncher = toolchainLauncher
-    // Mod 単体の準備で CLI 全体のコンパイルを要求しない。
     mainClass = source.absolutePath
     args rootProject.projectDir.absolutePath, target, stamp.get().asFile.absolutePath
     outputs.file(stamp)

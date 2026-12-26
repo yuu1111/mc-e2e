@@ -26,7 +26,6 @@ final class NbtProjection {
     private static final String DEPTH = "maxDepth";
     private static final String NODES = "maxNodes";
     private static final String CYCLE = "cycle";
-    // The final reasons are not known until traversal finishes. Reserving their space avoids a second walk.
     private static final int RESERVED = new GsonBuilder().disableHtmlEscaping().create()
             .toJson(new Api.Success(true, response(Map.of(), List.of(BYTES, DEPTH, NODES, CYCLE))))
             .getBytes(StandardCharsets.UTF_8).length;
@@ -39,7 +38,6 @@ final class NbtProjection {
     private Map<String, Object> projected;
 
     NbtProjection(JsonObject request) {
-        // Entity and world responses also wrap the projection in a nested nbt object.
         bytes = limit(request, BYTES, 4194304, 256, 67108864) - RESERVED - 8;
         maxDepth = limit(request, DEPTH, 64, 1, 256);
         nodes = limit(request, NODES, 100000, 1, 1000000);
@@ -76,7 +74,6 @@ final class NbtProjection {
     Map<String, ?> success(Map<String, ?> state) {
         if (state == projected) return response(state, List.copyOf(reasons));
         var output = new LinkedHashMap<String, Object>();
-        // The enclosing entity/world fields are not present when the NBT projection is requested.
         if (projected != null && state.get("nbt") == projected) {
             output.put("nbt", projected);
         }
@@ -136,7 +133,6 @@ final class NbtProjection {
             for (int i = 0; i < list.size(); i++) {
                 if (!visit(depth) || (i > 0 && !spend(1))) break;
                 Object next = value(list.get(i), depth + 1);
-                // Dropping an entry would silently renumber all subsequent positions.
                 if (next == null && !spend(4)) break;
                 values.add(next);
             }
@@ -156,7 +152,6 @@ final class NbtProjection {
         return fits ? value : null;
     }
 
-    // Encoding the entire value first would allocate an unbounded temporary buffer. Match the bridge Gson writer.
     private boolean quoted(String text) {
         if (!spend(2)) return false;
         for (int i = 0; i < text.length();) {

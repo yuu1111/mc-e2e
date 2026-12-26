@@ -99,7 +99,6 @@ final class ServerEvents {
     }
 
     private static void confirmBreaks(ServerTickEvent.Post event) {
-        // BreakBlockEvent alone is not proof of removal: another mod can still cancel it.
         while (!pending.isEmpty()) {
             Broken b = pending.removeFirst();
             if (b.level().hasChunkAt(b.pos()) && !b.level().getBlockState(b.pos()).is(b.state().getBlock())) {

@@ -255,7 +255,6 @@ final class GameInput {
             release = () -> mc.gui.screen() == screen && screen.mouseReleased(event);
         } else {
             if (body.has("x") || body.has("y")) throw invalid("HUD mouse input uses the crosshair");
-            // MouseHandler.onButton would try to grab the OS cursor before forwarding the click.
             InputConstants.Key key = InputConstants.Type.MOUSE.getOrCreate(button);
             press = () -> {
                 KeyMapping.set(key, true);

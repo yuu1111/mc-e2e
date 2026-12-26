@@ -9,7 +9,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(Gui.class)
 abstract class GuiFrameMixin {
-    // An overlay can replace screen rendering without changing the current screen.
     @Inject(method = {"extractRenderState", "setScreen"}, at = @At("HEAD"))
     private void mce2e$clearFrame(CallbackInfo ci) {
         RenderCapture.begin(null);

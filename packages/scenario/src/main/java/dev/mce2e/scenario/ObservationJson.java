@@ -13,7 +13,6 @@ public final class ObservationJson {
 
     public static JsonElement parse(String json) {
         try (var reader = new JsonReader(new StringReader(json))) {
-            // Gson defaults to 255, too shallow for 256 NBT levels inside a response or a scenario expectation.
             reader.setNestingLimit(256 + 16);
             var value = JsonParser.parseReader(reader);
             if (reader.peek() != JsonToken.END_DOCUMENT) throw new JsonSyntaxException("Trailing JSON data");

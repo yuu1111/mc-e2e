@@ -22,7 +22,6 @@ abstract class TextRenderMixin {
     @Shadow @Final private int y;
     @Shadow private ScreenRectangle bounds;
 
-    // ensurePrepared may run repeatedly; only the first call computes the clipped bounds.
     @Inject(method = "ensurePrepared", at = @At(value = "FIELD", opcode = Opcodes.PUTFIELD,
             target = "Lnet/minecraft/client/renderer/state/gui/GuiTextRenderState;bounds:Lnet/minecraft/client/gui/navigation/ScreenRectangle;",
             shift = At.Shift.AFTER))

@@ -62,7 +62,6 @@ final class InferredUi {
     static List<Map<String, Object>> candidates(List<Map<String, Object>> elements, Map<String, Object> filters,
                                                  String op, int screenWidth, int screenHeight) {
         var matches = elements.stream().filter(e -> e.entrySet().containsAll(filters.entrySet())).toList();
-        // Falling back from a disabled semantic target to an inferred hit would bypass the Mod’s decision.
         var explicit = matches.stream().filter(e -> "explicit".equals(e.get("source"))).toList();
         if (!explicit.isEmpty()) matches = explicit;
         if (op.equals("read") || matches.size() < 2) return matches;

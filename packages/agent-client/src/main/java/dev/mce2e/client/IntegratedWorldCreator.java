@@ -38,7 +38,6 @@ final class IntegratedWorldCreator {
 
     IntegratedWorldCreator(Minecraft minecraft) {
         this.minecraft = minecraft;
-        // The normal bridge deadline is too short: createFreshLevel waits for the integrated server.
         this.mainThread = new MainThreadExecutor(minecraft::execute, 120_000L);
     }
 
@@ -82,7 +81,6 @@ final class IntegratedWorldCreator {
             if (Files.isSymbolicLink(saves)) {
                 throw BridgeException.conflict("UNSAFE_SAVE_DIRECTORY", "Refusing a linked saves directory");
             }
-            // createFreshLevel also accepts existing directories and could replace their level data.
             try {
                 Files.createDirectory(saves.resolve(name));
             } catch (FileAlreadyExistsException e) {

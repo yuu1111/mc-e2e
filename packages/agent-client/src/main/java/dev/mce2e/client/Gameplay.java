@@ -193,7 +193,6 @@ public final class Gameplay {
     private void move() {
         double distance = body.has("distance") ? number("distance") : 0;
         if (body.has("distance") ? distance <= 0 : !body.has("ticks")) throw invalid("distance");
-        // A fixed 60 ticks is insufficient for longer walks, even at normal speed.
         int limit = body.has("ticks") ? integer("ticks")
                 : Math.clamp((long) Math.ceil(distance * 6), 60, GameInput.MAX_TICKS);
         if (limit < 1 || limit > GameInput.MAX_TICKS) throw invalid("ticks");

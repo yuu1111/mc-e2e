@@ -32,7 +32,6 @@ record DriveSession(String profile, Endpoint client, Endpoint server, boolean de
                     for (Path dir : dirs.sorted().toList()) inspectProfile(found, root, dir);
                 }
             }
-            // A run owns its game until teardown; never send it an implicit interactive command.
             for (String side : List.of("client", "server")) {
                 Path game = root.resolve("packages/agent-" + side + "/run");
                 add(found, root, game, game, game);
@@ -78,7 +77,6 @@ record DriveSession(String profile, Endpoint client, Endpoint server, boolean de
                     || !side.equals(health.get("side").getAsString())) return null;
             return new Endpoint(bridge, process);
         } catch (IOException | RuntimeException ignored) {
-            // Discovery files can outlive a JVM. Never echo malformed credentials.
             return null;
         }
     }

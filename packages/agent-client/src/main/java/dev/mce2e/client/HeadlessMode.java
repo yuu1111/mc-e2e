@@ -135,7 +135,6 @@ public final class HeadlessMode {
         if ((flags & SDLVideo.SDL_WINDOW_HIDDEN) == 0L) {
             throw new IllegalStateException("HEADLESS_FAILED: window is not hidden (flags=0x" + Long.toHexString(flags) + ")");
         }
-        // MOUSE_FOCUS alone describes pointer location, not keyboard focus or mouse capture.
         if ((flags & SDLVideo.SDL_WINDOW_NOT_FOCUSABLE) == 0L) {
             throw new IllegalStateException("HEADLESS_FAILED: window is focusable");
         }

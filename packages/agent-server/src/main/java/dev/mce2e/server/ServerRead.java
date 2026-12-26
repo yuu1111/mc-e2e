@@ -82,7 +82,6 @@ final class ServerRead {
         } catch (BridgeException e) {
             throw e;
         } catch (RuntimeException | StackOverflowError e) {
-            // Mod serializers can include private NBT in exception messages.
             return failure("serialization_failed");
         }
     }

@@ -9,7 +9,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(GuiGraphicsExtractor.class)
 abstract class TooltipRenderMixin {
-    // A queued tooltip can be replaced or cancelled before extraction.
     @Inject(method = "extractDeferredElements", at = @At(value = "INVOKE", target = "Ljava/lang/Runnable;run()V"))
     private void mce2e$beginTooltip(CallbackInfo ci) {
         RenderCapture.tooltip(true);
