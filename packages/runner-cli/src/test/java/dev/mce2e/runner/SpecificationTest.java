@@ -53,7 +53,7 @@ public class SpecificationTest {
         String limit = extract(root, "packages/agent-client/src/main/java/dev/mce2e/client/DrawCommands.java",
                 "int LIMIT = ([0-9]+);");
         text = replace(text, "draw-limit", "描画命令は `" + limit
-                + "` 件まで。全件応答の `drawTruncated` が上限超過を示す。");
+                + "` 件まで。全件・単独読み取りの `drawTruncated` が上限超過を示す。");
         text = replace(text, "drive", Drive.usage().entrySet().stream()
                 .map(e -> "- `" + e.getKey() + "` " + e.getValue()).collect(Collectors.joining("\n")));
         text = replace(text, "runner", "```text\n" + RunnerOptions.usage().replace("\r\n", "\n") + "\n```");
@@ -70,7 +70,7 @@ public class SpecificationTest {
     }
 
     private static String externalMods(Path root) throws IOException {
-        var files = Pattern.compile("(?m)^Get-Mod '([A-Za-z0-9]+)' '([^']+[.]jar)' '([0-9a-f]{64})'$")
+        var files = Pattern.compile("(?m)^Get-Mod '([A-Za-z0-9]+)' '([^']+[.]jar)' '([0-9a-f]{64})'(?: -Client)?$")
                 .matcher(read(root.resolve("scripts/fetch-mods.ps1")));
         var table = new StringBuilder("| Modrinth 配布物（バージョン固定） | SHA-256 |\n|---|---|");
         int count = 0;
@@ -79,7 +79,7 @@ public class SpecificationTest {
                     .append(files.group(1)).append(") | `").append(files.group(3)).append("` |");
             count++;
         }
-        if (count != 3) throw new IOException("Expected three pinned external mods");
+        if (count != 4) throw new IOException("Expected four pinned external mods");
         return table.toString();
     }
 

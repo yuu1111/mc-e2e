@@ -6,7 +6,8 @@ import java.util.List;
 import java.util.Set;
 
 public record ShotOptions(String stage, Rect region) {
-    public static final List<String> STAGES = List.of("final", "world", "ui");
+    public static final List<String> STAGES = List.of("final", "world", "ui", "all");
+    public static final List<String> LAYERS = List.of("world", "ui", "final");
     public static final String DEFAULT_STAGE = "final";
 
     public ShotOptions {

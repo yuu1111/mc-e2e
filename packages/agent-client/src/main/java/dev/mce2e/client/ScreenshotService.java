@@ -7,8 +7,8 @@ import dev.mce2e.protocol.BinaryResponse;
 import dev.mce2e.protocol.BridgeException;
 import dev.mce2e.protocol.Protocol;
 import dev.mce2e.protocol.ShotOptions;
-import java.nio.file.Files;
-import java.nio.file.Path;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
@@ -19,6 +19,9 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.zip.Deflater;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
 import net.minecraft.client.gui.render.GuiRenderer;
@@ -89,8 +92,10 @@ public final class ScreenshotService {
 
     void afterLevel(RenderLevelStageEvent.AfterLevel event) {
         Pending current = pending;
-        if (current != null && current.ready("world")) {
-            readback(current, minecraft.gameRenderer.mainRenderTarget());
+        if (current != null && !current.worldRequested && current.ready("world")) {
+            current.worldRequested = true;
+            if (!current.all()) pending = null;
+            readback(current, "world", minecraft.gameRenderer.mainRenderTarget());
         }
     }
 
@@ -126,21 +131,19 @@ public final class ScreenshotService {
         pending = null;
         try {
             if (current.future.isDone()) return;
-            if (current.options.stage().equals("final")) {
-                readback(current, minecraft.gameRenderer.mainRenderTarget());
-            } else if (current.ui != null) {
-                readback(current, current.ui);
-            } else {
+            if ((current.ready("world") && !current.worldRequested) || (current.ready("ui") && current.ui == null)) {
                 current.future.completeExceptionally(BridgeException.unprocessable(Protocol.SCREENSHOT_FAILED,
-                        "No " + current.options.stage() + " render pass in this frame"));
+                        "No " + (current.ready("world") && !current.worldRequested ? "world" : "ui") + " render pass in this frame"));
+                return;
             }
+            if (current.ready("ui")) readback(current, "ui", current.ui);
+            if (current.ready("final")) readback(current, "final", minecraft.gameRenderer.mainRenderTarget());
         } finally {
             if (current.ui != null) RenderSystem.queueFencedTask(current.ui::destroyBuffers);
         }
     }
 
-    private void readback(Pending current, RenderTarget target) {
-        pending = null;
+    private void readback(Pending current, String stage, RenderTarget target) {
         Screen screen = minecraft.gui.screen();
         String screenName = screen == null ? null : ClientUiTree.typeName(screen.getClass());
         String language = minecraft.options.languageCode;
@@ -154,47 +157,52 @@ public final class ScreenshotService {
         int height = target.height;
         try {
             var region = ScreenshotRegion.resolve(current.options.region(), width, height);
-            Screenshot.takeScreenshot(target, image -> {
+            CompletableFuture<byte[]> png = new CompletableFuture<>();
+            png.whenComplete((bytes, error) -> {
+                if (error != null) {
+                    current.future.completeExceptionally(error);
+                    return;
+                }
+                if (current.future.isDone()) return;
                 try {
-                    Path temp = Files.createTempFile("mce2e-screenshot-", ".png");
-                    try {
-                        ScreenshotRegion.write(image, region, temp);
-                        byte[] bytes = Files.readAllBytes(temp);
-                        if (bytes.length > Protocol.MAX_SCREENSHOT_BYTES) {
-                            throw BridgeException.unprocessable(Protocol.SCREENSHOT_TOO_LARGE,
-                                    "Screenshot PNG exceeds " + Protocol.MAX_SCREENSHOT_BYTES + " bytes",
-                                    Map.of("bytes", bytes.length, "limit", Protocol.MAX_SCREENSHOT_BYTES));
-                        }
-                        Map<String, String> headers = new LinkedHashMap<>();
-                        headers.put("X-Mce2e-Protocol-Version", Protocol.VERSION);
-                        headers.put("X-Mce2e-Stage", current.options.stage());
-                        headers.put("X-Mce2e-Width", Integer.toString(region.width()));
-                        headers.put("X-Mce2e-Height", Integer.toString(region.height()));
-                        headers.put("X-Mce2e-Source-Width", Integer.toString(width));
-                        headers.put("X-Mce2e-Source-Height", Integer.toString(height));
-                        headers.put("X-Mce2e-Region-X", Integer.toString(region.x()));
-                        headers.put("X-Mce2e-Region-Y", Integer.toString(region.y()));
-                        headers.put("X-Mce2e-Window-Width", Integer.toString(windowWidth));
-                        headers.put("X-Mce2e-Window-Height", Integer.toString(windowHeight));
-                        headers.put("X-Mce2e-Gui-Scale", Integer.toString(guiScale));
-                        headers.put("X-Mce2e-Gui-Scaled-Width", Integer.toString(guiScaledWidth));
-                        headers.put("X-Mce2e-Gui-Scaled-Height", Integer.toString(guiScaledHeight));
-                        headers.put("X-Mce2e-Language", language == null ? "unknown" : language);
-                        headers.put("X-Mce2e-Screen", screenName == null ? "none" : screenName);
-                        headers.put("X-Mce2e-Sha256", sha256Hex(bytes));
-                        headers.put("X-Mce2e-Captured-At", Instant.now().toString());
-                        headers.put("X-Mce2e-Settle-Frames", Integer.toString(current.settleFrames));
-                        headers.put("X-Mce2e-Freeze-Panorama", Boolean.toString(freezeApplied));
-                        current.future.complete(new BinaryResponse(bytes, "image/png", headers));
-                    } finally {
-                        Files.deleteIfExists(temp);
-                    }
-                } catch (Throwable t) {
-                    current.future.completeExceptionally(t);
-                } finally {
-                    image.close();
+                    byte[] payload = current.accept(stage, bytes);
+                    if (payload == null) return;
+                    Map<String, String> headers = new LinkedHashMap<>();
+                    headers.put("X-Mce2e-Protocol-Version", Protocol.VERSION);
+                    headers.put("X-Mce2e-Stage", current.options.stage());
+                    headers.put("X-Mce2e-Width", Integer.toString(region.width()));
+                    headers.put("X-Mce2e-Height", Integer.toString(region.height()));
+                    headers.put("X-Mce2e-Source-Width", Integer.toString(width));
+                    headers.put("X-Mce2e-Source-Height", Integer.toString(height));
+                    headers.put("X-Mce2e-Region-X", Integer.toString(region.x()));
+                    headers.put("X-Mce2e-Region-Y", Integer.toString(region.y()));
+                    headers.put("X-Mce2e-Window-Width", Integer.toString(windowWidth));
+                    headers.put("X-Mce2e-Window-Height", Integer.toString(windowHeight));
+                    headers.put("X-Mce2e-Gui-Scale", Integer.toString(guiScale));
+                    headers.put("X-Mce2e-Gui-Scaled-Width", Integer.toString(guiScaledWidth));
+                    headers.put("X-Mce2e-Gui-Scaled-Height", Integer.toString(guiScaledHeight));
+                    headers.put("X-Mce2e-Language", language == null ? "unknown" : language);
+                    headers.put("X-Mce2e-Screen", screenName == null ? "none" : screenName);
+                    headers.put("X-Mce2e-Sha256", sha256Hex(payload));
+                    headers.put("X-Mce2e-Captured-At", Instant.now().toString());
+                    headers.put("X-Mce2e-Settle-Frames", Integer.toString(current.settleFrames));
+                    headers.put("X-Mce2e-Freeze-Panorama", Boolean.toString(freezeApplied));
+                    current.future.complete(new BinaryResponse(payload, current.all() ? "application/zip" : "image/png", headers));
+                } catch (Exception failure) {
+                    current.future.completeExceptionally(failure);
                 }
             });
+            if (stage.equals("ui")) {
+                UiReadback.capture(target, region, png);
+            } else {
+                Screenshot.takeScreenshot(target, image -> {
+                    try (image) {
+                        png.complete(ScreenshotRegion.encode(image, region));
+                    } catch (Throwable failure) {
+                        png.completeExceptionally(failure);
+                    }
+                });
+            }
         } catch (Throwable t) {
             current.future.completeExceptionally(t);
         }
@@ -213,6 +221,30 @@ public final class ScreenshotService {
         private final ShotOptions options;
         private RenderTarget ui;
 
+        private final Map<String, byte[]> layers = new LinkedHashMap<>();
+        private boolean worldRequested;
+
+        private boolean all() {
+            return options.stage().equals("all");
+        }
+
+        private synchronized byte[] accept(String stage, byte[] png) throws IOException {
+            if (!all()) return png;
+            layers.put(stage, png);
+            if (layers.size() < ShotOptions.LAYERS.size()) return null;
+            var output = new ByteArrayOutputStream();
+            try (var zip = new ZipOutputStream(output)) {
+                zip.setLevel(Deflater.NO_COMPRESSION);
+                for (String layer : ShotOptions.LAYERS) {
+                    zip.putNextEntry(new ZipEntry(layer + ".png"));
+                    zip.write(layers.get(layer));
+                    zip.closeEntry();
+                }
+            }
+            return output.toByteArray();
+        }
+
+
         private Pending(CompletableFuture<BinaryResponse> future, int settleFrames, boolean freezePanorama, ShotOptions options) {
             this.future = future;
             this.settleFrames = settleFrames;
@@ -222,7 +254,7 @@ public final class ScreenshotService {
         }
 
         private boolean ready(String stage) {
-            return !future.isDone() && framesRemaining == 0 && options.stage().equals(stage);
+            return !future.isDone() && framesRemaining == 0 && (all() || options.stage().equals(stage));
         }
     }
 }

@@ -251,7 +251,7 @@ public final class ScenarioParser {
     }
 
     public static void validateInfer(JsonObject body, String context) {
-        only(body, context, "op", "kind", "sprite", "item", "background", "cell", "count", "page", "index", "center", "all", "slot", "labelKey", "text", "id", "path", "x", "y");
+        only(body, context, "op", "kind", "sprite", "item", "narration", "type", "inventory", "accepts", "background", "cell", "count", "page", "index", "center", "all", "slot", "labelKey", "text", "id", "path", "x", "y");
         String op = body.has("op") ? requiredString(body, "op", context) : "read";
         if (!List.of("read", "click", "hover").contains(op)) {
             throw new ScenarioFormatException(context + ": unknown infer operation");
@@ -267,8 +267,11 @@ public final class ScenarioParser {
         if (!op.equals("read") && body.keySet().stream().allMatch(Set.of("op", "center", "index", "all")::contains)) {
             throw new ScenarioFormatException(context + ": " + op + " requires a selector");
         }
-        for (String key : List.of("kind", "sprite", "item", "background", "labelKey", "text", "id", "path")) {
+        for (String key : List.of("kind", "sprite", "item", "narration", "type", "inventory", "accepts", "background", "labelKey", "text", "id", "path")) {
             if (body.has(key)) requiredString(body, key, context);
+        }
+        if (body.has("inventory") && !List.of("menu", "player").contains(body.get("inventory").getAsString())) {
+            throw new ScenarioFormatException(context + ": invalid inventory");
         }
         for (String key : List.of("slot", "count", "index", "page", "cell")) {
             if (body.has(key) && requiredInt(body, key, context) < (key.equals("page") ? 1 : 0)) {
@@ -276,6 +279,9 @@ public final class ScenarioParser {
             }
         }
         if (body.has("x") || body.has("y")) {
+            if (!op.equals("read") && body.has("index") && Set.of("op", "x", "y", "center", "all", "index").containsAll(body.keySet())) {
+                throw new ScenarioFormatException(context + ": index cannot select a coordinate");
+            }
             requiredInt(body, "x", context);
             requiredInt(body, "y", context);
         }
@@ -291,6 +297,13 @@ public final class ScenarioParser {
         if (body.has("player")) requiredString(body, "player", context);
         if (body.has("dimension")) requiredString(body, "dimension", context);
         switch (requiredString(body, "target", context)) {
+            case "recipe" -> {
+                only(body, context, "target", "recipe", "item", "maxBytes", "maxDepth", "maxNodes");
+                if (body.has("recipe") == body.has("item")) {
+                    throw new ScenarioFormatException(context + ": specify exactly one of recipe and item");
+                }
+                requiredString(body, body.has("recipe") ? "recipe" : "item", context);
+            }
             case "player" -> only(body, context, "target", "fields", "maxBytes", "maxDepth", "maxNodes", "player");
             case "world" -> only(body, context, "target", "fields", "maxBytes", "maxDepth", "maxNodes", "player", "dimension");
             case "blockEntity" -> {

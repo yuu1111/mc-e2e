@@ -13,7 +13,7 @@ import net.minecraft.resources.Identifier;
 import org.joml.Matrix3x2fc;
 
 final class DrawCommands {
-    static final int LIMIT = 512;
+    static final int LIMIT = 8192;
     private final List<Map<String, Object>> entries = new ArrayList<>();
     private ScreenRectangle viewport;
     private Identifier nextSprite;

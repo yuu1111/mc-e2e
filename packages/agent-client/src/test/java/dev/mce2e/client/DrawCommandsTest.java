@@ -84,7 +84,7 @@ class DrawCommandsTest {
     void overflowOnlyAffectsTheCurrentFrameAndNeverReusesItsIdentifiers() {
         frame.begin(100, 50);
         var blit = new BlitRenderState(null, null, new Matrix3x2f(), 0, 0, 20, 10, 0, 1, 0, 1, -1, null);
-        for (int i = 0; i < 512; i++) frame.add(blit);
+        for (int i = 0; i < DrawCommands.LIMIT; i++) frame.add(blit);
         assertFalse(frame.truncated());
         frame.add(blit);
         assertTrue(frame.truncated());
@@ -93,7 +93,7 @@ class DrawCommandsTest {
         frame.begin(12, 12);
         frame.add(blit);
         assertFalse(frame.truncated());
-        assertEquals(512, snapshot.size());
+        assertEquals(DrawCommands.LIMIT, snapshot.size());
         assertEquals(1, frame.elements().size());
         assertEquals(12, frame.elements().getFirst().get("width"));
         assertFalse(frame.elements().getFirst().containsKey("sprite"));

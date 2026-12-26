@@ -78,7 +78,12 @@ class ProfileManagerTest {
         Path stale = prepared.clientGameDir().resolve("saves/stale.txt");
         Files.createDirectories(stale.getParent());
         Files.writeString(stale, "stale");
+        for (Path game : java.util.List.of(prepared.clientGameDir(), prepared.serverGameDir())) {
+            Files.writeString(Files.createDirectories(game.resolve("mods")).resolve("previous.jar"), "old");
+        }
         ProfileManager.prepare(profileDir, ProfileManager.defaultProfile());
         assertFalse(Files.exists(stale));
+        assertFalse(Files.exists(prepared.clientGameDir().resolve("mods/previous.jar")));
+        assertFalse(Files.exists(prepared.serverGameDir().resolve("mods/previous.jar")));
     }
 }

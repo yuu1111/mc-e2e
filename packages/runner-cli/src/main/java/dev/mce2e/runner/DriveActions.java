@@ -24,8 +24,9 @@ final class DriveActions {
 
     static Map<String, String> usage() {
         Map<String, String> usage = new LinkedHashMap<>();
-        usage.put("infer", "セレクタなしで画面全体を読む。--kind / --sprite / --item / --background / --cell / --count / --page / --slot / --label-key / --text / --id / --path / --x と --y で絞る。--op read|hover|click（既定 read）。--all で全一致、--index で 0 始まりの候補、--center で描画領域の中心を操作。");
-        usage.put("read", "サーバーの状態を読む。--target player|world|blockEntity|entity。blockEntity は --x --y --z、entity は --entity minecraft:cow または --entity-id 数値を指定。--player でプレイヤーを指定でき、player 以外の対象では --dimension も指定できる。任意の上限は --max-bytes、--max-depth、--max-nodes。--fields は互換用で結果を絞らない。");
+        usage.put("pages", "--sprite 次ページの画像ID。先頭から最終ページまで進み、ページ別と合計の描画アイテム件数を返す。");
+        usage.put("infer", "セレクタなしで画面全体を読む。--kind / --sprite / --item / --inventory / --accepts / --narration / --type / --background / --cell / --count / --page / --slot / --label-key / --text / --id / --path / --x と --y で絞る。--op read|hover|click（既定 read）。--all で全一致、--index で 0 始まりの候補、--center で描画領域の中心を操作。");
+        usage.put("read", "サーバーの状態を読む。--target player|world|blockEntity|entity|recipe。recipe は --recipe 登録ID または --item 完成品ID。blockEntity は --x --y --z、entity は --entity minecraft:cow または --entity-id 数値を指定。--player でプレイヤーを指定でき、world, blockEntity, entityの対象では --dimension も指定できる。任意の上限は --max-bytes、--max-depth、--max-nodes。--fields は互換用で結果を絞らない。");
         usage.put("inspect", "サーバーの公開状態を取得。`drive inspect --x 0 --y 100 --z 2`");
         usage.put("operate", "`drive operate --id slider --op set --amount 4`。scroll は相対量、drag は --target ID、click は引数なし。");
         usage.put("semantic", "Mod の意味情報を ID で読む。`drive semantic --id power`。操作は `drive click --id power`。");
@@ -73,6 +74,10 @@ final class DriveActions {
             body.remove("timeoutMs");
         }
         switch (verb) {
+            case "pages" -> {
+                only(body, "sprite");
+                return PageScan.count(require(client, "client"), string(body, "sprite"), timeout);
+            }
             case "read", "infer" -> {
                 boolean read = verb.equals("read");
                 try {
@@ -202,7 +207,8 @@ final class DriveActions {
                     if (box != null) result.add("region", body.get("region"));
                 }
                 Files.createDirectories(output.getParent());
-                Files.write(output, screenshot.png(), java.nio.file.StandardOpenOption.CREATE_NEW);
+                if ("all".equals(stage)) ShotBundle.save(output, screenshot.png(), result);
+                else Files.write(output, screenshot.png(), java.nio.file.StandardOpenOption.CREATE_NEW);
                 return result;
             }
             case "fixture" -> {

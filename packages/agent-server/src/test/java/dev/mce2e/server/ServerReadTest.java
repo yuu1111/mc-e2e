@@ -10,6 +10,7 @@ import dev.mce2e.protocol.Api;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 import net.minecraft.nbt.CompoundTag;
 import org.junit.jupiter.api.Test;
 
@@ -19,6 +20,14 @@ class ServerReadTest {
         assertNull(ServerRead.solePlayer(List.of()));
         assertEquals("one", ServerRead.solePlayer(List.of("one")));
         assertNull(ServerRead.solePlayer(List.of("one", "two")));
+    }
+
+    @Test
+    void recipeAlternativesPreserveGridPositionAndUseStableUniqueIds() {
+        var cell = RecipeRead.ingredient(7, Stream.of("minecraft:oak_planks", "minecraft:birch_planks", "minecraft:oak_planks"));
+        var projection = new NbtProjection(new JsonObject());
+        assertEquals(Map.of("cell", 7, "alternatives", List.of("minecraft:birch_planks", "minecraft:oak_planks")),
+                projection.project(cell));
     }
 
     @Test

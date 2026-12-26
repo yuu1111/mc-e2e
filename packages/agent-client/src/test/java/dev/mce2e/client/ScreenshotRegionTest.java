@@ -7,6 +7,7 @@ import com.mojang.blaze3d.platform.NativeImage;
 import dev.mce2e.protocol.BridgeException;
 import dev.mce2e.protocol.Protocol;
 import dev.mce2e.protocol.snapshot.SnapshotDiff.Rect;
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.nio.file.Path;
 import javax.imageio.ImageIO;
@@ -14,6 +15,19 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 class ScreenshotRegionTest {
+    @Test
+    void uiPngKeepsTransparentBackgroundAndStraightAlphaColors() throws IOException {
+        try (var image = new NativeImage(3, 1, true)) {
+            image.setPixelABGR(0, 0, UiReadback.straightAlpha(0));
+            image.setPixelABGR(1, 0, UiReadback.straightAlpha(0x80402000));
+            image.setPixelABGR(2, 0, UiReadback.straightAlpha(0xff000000));
+            var png = ImageIO.read(new ByteArrayInputStream(ScreenshotRegion.encode(image, null)));
+            assertEquals(0, png.getRGB(0, 0));
+            assertEquals(0x80004080, png.getRGB(1, 0));
+            assertEquals(0xff000000, png.getRGB(2, 0));
+        }
+    }
+
     @Test
     void pngUsesTopLeftCoordinatesAndIncludesTheLastRowAndColumn(@TempDir Path dir) throws IOException {
         var png = dir.resolve("crop.png");

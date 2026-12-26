@@ -65,6 +65,7 @@ final class ServerRead {
                 case "player" -> player == null ? failure("single_player_required")
                         : projection.success(entityState(player, projection));
                 case "entity" -> entity(level, player, request, projection);
+                case "recipe" -> RecipeRead.query(server.getRecipeManager(), request, projection);
                 case "blockEntity", "inspect" -> {
                     var pos = new BlockPos(requiredInt(request, "x"), requiredInt(request, "y"), requiredInt(request, "z"));
                     if (!level.isInWorldBounds(pos) || !level.isLoaded(pos)) yield failure("not_loaded");

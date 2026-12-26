@@ -43,17 +43,28 @@ function Check-Items($expected) {
 }
 
 function Check-Page($number, $total) {
-    $label = (Drive infer --kind text --page $number --index 0).element
+    $label = (Drive infer --kind text --page $number).element
     Check ($label.pages -eq $total) "page $number/$total"
 }
 
-function Move-Stack($from, $to) {
-    foreach ($slot in $from, $to) {
-        $null = Drive infer --op hover --slot $slot
+function Move-Stack($item) {
+    foreach ($owner in "player", "menu") {
+        $selector = if ($owner -eq "player") { "--item" } else { "--accepts" }
+        $null = Drive infer --op hover --kind slot --inventory $owner $selector $item
         $null = Drive wait --frames 3
-        Check (Drive infer --slot $slot).element.hovered "hover $slot"
-        $null = Drive infer --op click --slot $slot
+        Check (Drive infer --kind slot --inventory $owner $selector $item).element.hovered "hover $owner $item"
+        $null = Drive infer --op click --kind slot --inventory $owner $selector $item
     }
+}
+
+function Wait-Sync($expected) {
+    $deadline = [datetime]::UtcNow.AddSeconds(15)
+    do {
+        if ($expected -eq "hand") {
+            if ((Drive observe --target hand).item -eq "mekanism:enrichment_chamber") { return }
+        } elseif ((Drive observe --target block --x 0 --y 100 --z 2).block -eq $expected) { return }
+    } while ([datetime]::UtcNow -lt $deadline)
+    throw "Client did not receive $expected"
 }
 
 function Machine {
@@ -78,20 +89,24 @@ try {
     $env:MCE2E_MODS_DIR = "artifacts/mods20"
     $null = Drive start --headless --server $Server --fixture packages/scenario/fixtures/gameplay.json
     try {
+        $sticks = Drive read --target recipe --recipe minecraft:stick
+        $planks = $sticks.state.recipes[0].ingredients[0].alternatives
+        Check (!$sticks.truncated -and $planks.Length -eq 13 -and $planks -contains "minecraft:oak_planks") "plank alternatives"
         $null = Drive command --command "setblock 0 100 2 minecraft:chest"
+        Wait-Sync minecraft:chest
         $null = Drive interact --target block --x 0 --y 100 --z 2
         $null = Drive infer --kind sprite --sprite jei:icons/arrow_next_v2
         $total = (Drive infer --kind text --page 1).element.pages
         $null = Drive infer --kind item --item minecraft:oak_log --count 1
-        Click-Sprite jei:icons/arrow_next_v2
-        Check-Page 2 $total
+        $scan = Drive pages --sprite jei:icons/arrow_next_v2 --timeout-ms 60000
+        Check ($scan.pages -eq $total -and $scan.items -eq 2534) "all $total pages: $($scan.items) item draws"
         Search-Items "diamond pickaxe"
         Check-Page 1 1
         Check-Items 1 --item minecraft:diamond_pickaxe
         $null = Drive infer --op hover --center --kind item --item minecraft:diamond_pickaxe
-        $null = Drive infer --kind tooltip --text "Diamond Pickaxe"
+        $pick = Drive read --target recipe --item minecraft:diamond_pickaxe
+        Check (!$pick.truncated -and $pick.state.recipes[0].id -eq "minecraft:diamond_pickaxe") "recipe id"
         Check ((Drive key --key r).screenAfter -eq "RecipesGui") "JEI RecipesGui"
-        $null = Drive infer --kind text --text Crafting
         $recipe = Drive infer --kind item --background jei:slot --all
         $cells = $recipe.elements | ForEach-Object { "$($_.cell)=$($_.item)*$($_.count)" }
         Check (!$recipe.drawTruncated -and ($cells -join ",") -eq (
@@ -103,11 +118,11 @@ try {
         Check-Items 4
         $null = Drive infer --op hover --center --kind item --item minecraft:stick
         Check ((Drive key --key u).screenAfter -eq "RecipesGui") "stick uses"
-        $total = (Drive infer --kind text --page 1 --index 0).element.pages
+        $total = ((Drive infer --kind text --page 1 --all).elements.pages | Measure-Object -Maximum).Maximum
         $null = Drive infer --kind item --background jei:output_slot --item minecraft:acacia_fence --count 3
         $null = Drive key --key page_down
         Check-Page 2 $total
-        $null = Drive infer --op click --center --kind sprite --sprite jei:icons/arrow_next_v2 --index 1
+        $null = Drive key --key page_down
         Check-Page 3 $total
         $null = Drive key --key escape
         Search-Items "#logs" -Clear
@@ -124,19 +139,29 @@ try {
         Click-Sprite jei:icons/history_button_enabled
         Check-Items 0 --item minecraft:diamond_pickaxe
         Click-Sprite jei:icons/config_button
-        $null = Drive infer --kind tooltip --text "JEI Config"
+        $null = Drive wait --frames 3
+        Click-Sprite jei:icons/config_button
+        $config = "mezz_config_gui.config.screen.search"
+        $null = Drive text --label-key $config --text history
+        $inputBox = (Drive infer --label-key $config).element
+        Check ($inputBox.value -eq "history" -and $inputBox.narration.Contains("history")) "config search and narration"
+        $null = Drive key --key escape
+        $null = Drive infer --label-key container.chest
         $null = Drive key --key escape
         $null = Drive command --command "setblock 0 100 2 air"
+        Wait-Sync minecraft:air
         $null = Drive give --item mekanism:enrichment_chamber --slot 0
+        Wait-Sync hand
         $null = Drive place --x 0 --y 100 --z 2 --block mekanism:enrichment_chamber
+        Wait-Sync mekanism:enrichment_chamber
         $null = Drive command --command "item replace entity @p hotbar.0 with minecraft:sand"
         $null = Drive command --command "item replace entity @p hotbar.1 with minecraft:redstone_block 20"
         $null = Drive interact --target block --x 0 --y 100 --z 2
         $null = Drive infer --kind sprite --sprite mekanism:redstone_control/disabled
         Click-Sprite mekanism:redstone_control/disabled
         $null = Drive infer --kind sprite --sprite mekanism:redstone_control/high
-        Move-Stack 32 2
-        Move-Stack 33 4
+        Move-Stack minecraft:sand
+        Move-Stack minecraft:redstone_block
         $charged = Wait-Machine { param($s) $s.energy_container.stored -eq 900 }
         Check ($charged.control_type -eq "high" -and $charged.progress -eq 0 -and $charged.items[0].stored.type.id -eq "minecraft:sand") "sand, high, 900"
         Click-Sprite mekanism:redstone_control/high
@@ -144,9 +169,9 @@ try {
         $paused = Wait-Machine { param($s) $s.progress -eq 180 }
         Check ($paused.control_type -eq "low" -and !$paused.energy_container) "low, 180, empty"
         $null = Drive command --command "item replace entity @p hotbar.1 with minecraft:redstone_block 3"
-        Move-Stack 33 4
+        Move-Stack minecraft:redstone_block
         $done = Wait-Machine { param($s) $s.progress -eq 0 -and $s.energy_container.stored -eq 35 }
-        $output = (Drive infer --slot 3).element
+        $output = (Drive infer --kind slot --inventory menu --item minecraft:gravel).element
         Check ($output.item -eq "minecraft:gravel" -and $output.count -eq 1 -and
             $done.items[0].container -eq 1 -and $done.items[0].stored.type.id -eq $output.item -and
             $done.items[0].stored.amount -eq $output.count) "gravel, 35"

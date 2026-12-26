@@ -67,6 +67,7 @@ class DriveTest {
         run(2, "infer", "--op", "click", "--kind", "sprite", "--all");
         run(2, "infer", "--center", "--op", "hover");
         run(2, "infer", "--index", "-1");
+        run(2, "infer", "--op", "click", "--x", "1", "--y", "2", "--index", "99");
     }
 
     @Test
@@ -111,6 +112,10 @@ class DriveTest {
         var legacy = run(0, "read", "--target", "player", "--fields", "Items.0,mod:key");
         assertEquals(JsonParser.parseString("['Items.0','mod:key']"), legacy.get("fields"));
         run(2, "read", "--target", "world", "--max-bytes", "255");
+        var byId = run(0, "read", "--target", "recipe", "--recipe", "minecraft:stick");
+        assertEquals("minecraft:stick", byId.get("recipe").getAsString());
+        run(2, "read", "--target", "recipe", "--recipe", "minecraft:stick", "--item", "minecraft:stick");
+        run(2, "read", "--target", "recipe");
         run(2, "infer", "--op", "hover");
     }
 

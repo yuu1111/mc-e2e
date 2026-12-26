@@ -1,0 +1,9 @@
+{
+  "type": "minecraft:function",
+  "environment": "minecraft:default",
+  "function": "mce2e_test:machine",
+  "structure": "minecraft:empty",
+  "required": true,
+  "setup_ticks": 1,
+  "max_ticks": 60
+}

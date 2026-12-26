@@ -54,6 +54,25 @@ class DriveActionsTest {
     }
 
     @Test
+    void scanDoesNotPublishCountsIfPagesAreTruncatedOrStale() throws Exception {
+        client = bridge("client");
+        var frame = json("{screen:Chest,drawTruncated:false,elements:[{kind:text,page:1,pages:2},{kind:item}]}");
+        var clicks = new AtomicInteger();
+        client.register("POST", "/infer", request -> {
+            if (request.isEmpty()) return frame;
+            clicks.incrementAndGet();
+            return Map.of("success", true);
+        });
+        client.register("POST", "/waitFrames", request -> request);
+        var bridge = start(client, "client");
+        assertThrows(java.io.IOException.class, () -> PageScan.count(bridge, "test:next", 3000));
+        assertEquals(1, clicks.get());
+        frame.addProperty("drawTruncated", true);
+        assertThrows(java.io.IOException.class, () -> PageScan.count(bridge, "test:next", 3000));
+        assertEquals(1, clicks.get());
+    }
+
+    @Test
     void frameWaitUsesTheFrameEndpointWithoutStatePolling() throws Exception {
         client = bridge("client");
         client.register("POST", "/waitFrames", request -> request);

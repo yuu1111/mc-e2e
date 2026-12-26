@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -22,6 +23,7 @@ public final class ProcessLauncher {
             String quickPlayWorld,
             String quickPlayMultiplayer
     ) throws IOException {
+        installMods(options, profile.clientGameDir(), ModSide.CLIENT);
         ProcessBuilder builder;
         if (options.gradleLaunch()) {
             builder = new ProcessBuilder(clientCommand(options, profile, isWindows(), quickPlayWorld, quickPlayMultiplayer))
@@ -48,7 +50,6 @@ public final class ProcessLauncher {
         Path output = options.artifactsDir().startsWith(artifacts) ? options.artifactsDir()
                 : artifacts.resolve("recordings").resolve(options.runId());
         environment.put("MCE2E_VIDEO_DIR", output.resolve("video").toAbsolutePath().normalize().toString());
-        installMods(options, profile.clientGameDir());
         environment.put("MCE2E_CLIENT_TOKEN", clientToken);
         environment.put("MCE2E_SERVER_PORT", Integer.toString(serverPort));
         environment.put("MCE2E_SERVER_TOKEN", serverToken);
@@ -84,40 +85,66 @@ public final class ProcessLauncher {
         environment.put("MCE2E_LAUNCH_EPOCH_MS", Long.toString(System.currentTimeMillis()));
         environment.put("MCE2E_SERVER_PORT", Integer.toString(serverPort));
         environment.put("MCE2E_SERVER_TOKEN", serverToken);
-        installMods(options, profile.serverGameDir());
+        installMods(options, profile.serverGameDir(), ModSide.SERVER);
         return builder.start();
     }
 
-    private static void installMods(RunnerOptions options, Path gameDir) throws IOException {
+    enum ModSide { CLIENT, SERVER }
+
+    private static void installMods(RunnerOptions options, Path gameDir, ModSide side) throws IOException {
         String source = System.getenv("MCE2E_MODS_DIR");
-        if (source != null && !source.isBlank()) {
-            installExternalMods(options.repoRoot().resolve(source), gameDir);
-        }
-        if (!options.testMod()) {
-            if (Files.exists(gameDir.resolve("mods/mce2e-test.jar"))) {
-                throw new IOException("Profile contains test mod; select --test-mod or use a fresh profile");
-            }
-            return;
-        }
-        Path jar = options.repoRoot().resolve("packages/test-mod/build/libs/mce2e-test.jar");
-        Path target = Files.createDirectories(gameDir.resolve("mods")).resolve(jar.getFileName());
-        if (!Files.exists(target)) Files.copy(jar, target);
-        else if (Files.mismatch(jar, target) != -1) throw new IOException("Test mod differs; use a fresh profile");
+        Path external = source == null || source.isBlank() ? null : options.repoRoot().resolve(source);
+        Path testMod = options.testMod() ? options.repoRoot().resolve("packages/test-mod/build/libs/mce2e-test.jar") : null;
+        installMods(external, gameDir, side, testMod);
     }
 
-    static void installExternalMods(Path source, Path gameDir) throws IOException {
-        try (var files = Files.list(source)) {
-            var jars = files.filter(Files::isRegularFile)
-                    .filter(path -> path.getFileName().toString().endsWith(".jar")).sorted().toList();
-            if (jars.isEmpty()) throw new IOException("No mod jars in " + source);
-            Path mods = Files.createDirectories(gameDir.resolve("mods"));
-            for (Path jar : jars) {
-                Path target = mods.resolve(jar.getFileName());
-                if (!Files.exists(target)) Files.copy(jar, target);
-                else if (Files.mismatch(jar, target) != -1) {
-                    throw new IOException("Mod differs: " + target + "; use a fresh profile");
+    static void installMods(Path source, Path gameDir, ModSide side, Path testMod) throws IOException {
+        Map<Path, Path> jars = new LinkedHashMap<>();
+        if (source != null) {
+            for (Path jar : jarsIn(source)) addJar(jars, jar);
+            boolean found = !jars.isEmpty();
+            // A dependency's side in neoforge.mods.toml does not identify the physical side of the containing jar.
+            for (String group : List.of("both", "client", "server")) {
+                Path folder = source.resolve(group);
+                if (Files.notExists(folder)) continue;
+                List<Path> files = jarsIn(folder);
+                found |= !files.isEmpty();
+                if (group.equals("both") || side.name().equalsIgnoreCase(group)) {
+                    for (Path jar : files) addJar(jars, jar);
                 }
             }
+            if (!found) throw new IOException("No mod jars in " + source);
+        }
+        if (testMod != null) addJar(jars, testMod);
+        Path mods = gameDir.resolve("mods");
+        if (Files.exists(mods)) {
+            for (Path target : jarsIn(mods)) {
+                Path jar = jars.get(target.getFileName());
+                if (jar == null || Files.mismatch(jar, target) != -1) {
+                    throw new IOException("Unexpected or changed mod in profile: " + target + "; use a fresh profile");
+                }
+            }
+        }
+        if (jars.isEmpty()) return;
+        Files.createDirectories(mods);
+        for (Path jar : jars.values()) {
+            Path target = mods.resolve(jar.getFileName());
+            if (!Files.exists(target)) Files.copy(jar, target);
+        }
+    }
+
+    private static List<Path> jarsIn(Path directory) throws IOException {
+        try (var files = Files.list(directory)) {
+            return files.filter(Files::isRegularFile)
+                    .filter(path -> path.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".jar"))
+                    .sorted().toList();
+        }
+    }
+
+    private static void addJar(Map<Path, Path> jars, Path jar) throws IOException {
+        Path previous = jars.putIfAbsent(jar.getFileName(), jar);
+        if (previous != null && Files.mismatch(previous, jar) != -1) {
+            throw new IOException("Conflicting mod jars: " + previous + " and " + jar);
         }
     }
 

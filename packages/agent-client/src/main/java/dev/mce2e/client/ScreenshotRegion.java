@@ -5,6 +5,7 @@ import dev.mce2e.protocol.BridgeException;
 import dev.mce2e.protocol.Protocol;
 import dev.mce2e.protocol.snapshot.SnapshotDiff.Rect;
 import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 
 final class ScreenshotRegion {
@@ -16,6 +17,22 @@ final class ScreenshotRegion {
             throw BridgeException.badRequest(Protocol.INVALID_REQUEST, "region outside " + width + "x" + height);
         }
         return region;
+    }
+
+    static byte[] encode(NativeImage image, Rect region) throws IOException {
+        Path temp = Files.createTempFile("mce2e-screenshot-", ".png");
+        try {
+            write(image, resolve(region, image.getWidth(), image.getHeight()), temp);
+            long size = Files.size(temp);
+            if (size > Protocol.MAX_SCREENSHOT_BYTES) {
+                throw BridgeException.unprocessable(Protocol.SCREENSHOT_TOO_LARGE,
+                        "Screenshot PNG exceeds " + Protocol.MAX_SCREENSHOT_BYTES + " bytes",
+                        java.util.Map.of("bytes", size, "limit", Protocol.MAX_SCREENSHOT_BYTES));
+            }
+            return Files.readAllBytes(temp);
+        } finally {
+            Files.deleteIfExists(temp);
+        }
     }
 
     static void write(NativeImage image, Rect region, Path path) throws IOException {

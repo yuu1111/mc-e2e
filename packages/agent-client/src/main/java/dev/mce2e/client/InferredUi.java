@@ -23,7 +23,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.component.ItemLore;
 
 final class InferredUi {
-    private static final Set<String> STRINGS = Set.of("kind", "labelKey", "text", "id", "path", "sprite", "item", "background");
+    private static final Set<String> STRINGS = Set.of("kind", "labelKey", "text", "id", "path", "sprite", "item", "narration", "type", "inventory", "accepts", "background");
     private static final Set<String> NUMBERS = Set.of("slot", "cell", "count", "page", "index", "x", "y");
     private static final Set<String> DRAW_ONLY = Set.of("text", "tooltip", "rect", "sprite", "item", "edit");
     private static final java.util.regex.Pattern PAGE = java.util.regex.Pattern.compile("([1-9][0-9]{0,8})/([1-9][0-9]{0,8})");
@@ -41,11 +41,19 @@ final class InferredUi {
         if (!Set.of("read", "hover", "click").contains(op)) return rejected("unsupported_action");
         if (screen == null) return rejected("no_screen");
         if (!op.equals("read") && filters.size() == 2 && filters.containsKey("x")) {
+            if (index != null) return rejected("invalid_index");
             return interact(screen, filters, op);
         }
         var snapshot = ClientUiTree.snapshot(screen);
         var elements = new ArrayList<Map<String, Object>>();
-        collect(screen, snapshot.root(), elements);
+        var probe = net.minecraft.world.item.ItemStack.EMPTY;
+        if (filters.get("accepts") instanceof String item) {
+            var key = net.minecraft.resources.Identifier.tryParse(item);
+            if (key == null || !BuiltInRegistries.ITEM.containsKey(key)) return rejected("unknown_item");
+            probe = new net.minecraft.world.item.ItemStack(BuiltInRegistries.ITEM.getValue(key));
+            if (probe.isEmpty()) return rejected("empty_item");
+        }
+        collect(screen, snapshot.root(), elements, probe);
         for (var element : RenderCapture.elements(screen)) elements.add(withPage(element));
         if (filters.isEmpty() && !all && index == null) {
             if (!op.equals("read")) return rejected("missing_selector");
@@ -63,7 +71,8 @@ final class InferredUi {
         if (matches.isEmpty()) return rejected("not_found");
         if (matches.size() != 1) return rejected("ambiguous");
         var element = matches.getFirst();
-        if (op.equals("read")) return Map.of("success", true, "element", element);
+        if (op.equals("read")) return Map.of("success", true, "element", element,
+                "drawTruncated", RenderCapture.drawTruncated(screen));
         if (center && Set.of("sprite", "rect", "item", "edit").contains(element.get("kind"))) {
             return interact(screen, element, op, true);
         }
@@ -151,7 +160,8 @@ final class InferredUi {
         return ClientUiTree.typeName(menu.getClass());
     }
 
-    private static void collect(Screen screen, Api.UiNode node, List<Map<String, Object>> elements) {
+    private static void collect(Screen screen, Api.UiNode node, List<Map<String, Object>> elements,
+                                net.minecraft.world.item.ItemStack probe) {
         if (!node.kind().equals("screen") || node.semantic() != null) {
             var ref = ClientUiTree.findByPath(screen, node.path());
             var widget = ref != null && ref.element() instanceof AbstractWidget w ? w : null;
@@ -169,6 +179,7 @@ final class InferredUi {
             entry.put("enabled", node.enabled());
             entry.put("focused", node.focused());
             if (widget != null) entry.put("hovered", widget.isHovered());
+            if (widget != null) Accessibility.append(widget, entry);
             if (node.labelKey() != null) entry.put("labelKey", node.labelKey());
             if (node.label() != null) {
                 entry.put("label", node.label());
@@ -180,6 +191,11 @@ final class InferredUi {
                 var stack = slot.getItem();
                 entry.put("kind", "slot");
                 entry.put("slot", slot.index);
+                var player = Minecraft.getInstance().player;
+                entry.put("inventory", player != null && slot.container == player.getInventory() ? "player" : "menu");
+                if (!probe.isEmpty() && slot.isActive() && slot.mayPlace(probe)) {
+                    entry.put("accepts", BuiltInRegistries.ITEM.getKey(probe.getItem()).toString());
+                }
                 entry.put("item", BuiltInRegistries.ITEM.getKey(stack.getItem()).toString());
                 entry.put("count", stack.getCount());
                 entry.put("name", stack.isEmpty() ? "" : stack.getHoverName().getString());
@@ -196,7 +212,7 @@ final class InferredUi {
             }
             elements.add(entry);
         }
-        for (var child : node.children()) collect(screen, child, elements);
+        for (var child : node.children()) collect(screen, child, elements, probe);
     }
 
     private static String rejection(Map<String, Object> element, String op, int screenWidth, int screenHeight) {

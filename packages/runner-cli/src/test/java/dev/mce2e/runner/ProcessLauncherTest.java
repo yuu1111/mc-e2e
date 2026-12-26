@@ -1,8 +1,12 @@
 package dev.mce2e.runner;
 
+import static dev.mce2e.runner.ProcessLauncher.ModSide.CLIENT;
+import static dev.mce2e.runner.ProcessLauncher.ModSide.SERVER;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -18,16 +22,52 @@ class ProcessLauncherTest {
         Path source = Files.createDirectory(tempDir.resolve("external"));
         Path game = tempDir.resolve("client");
         Files.writeString(source.resolve("notes.txt"), "ignored");
-        org.junit.jupiter.api.Assertions.assertThrows(java.io.IOException.class,
-                () -> ProcessLauncher.installExternalMods(source, game));
+        assertThrows(IOException.class,
+                () -> ProcessLauncher.installMods(source, game, CLIENT, null));
         Path jar = Files.writeString(source.resolve("example.jar"), "original");
-        ProcessLauncher.installExternalMods(source, game);
-        ProcessLauncher.installExternalMods(source, game);
+        ProcessLauncher.installMods(source, game, CLIENT, null);
+        ProcessLauncher.installMods(source, game, CLIENT, null);
         Files.writeString(jar, "updated");
-        org.junit.jupiter.api.Assertions.assertThrows(java.io.IOException.class,
-                () -> ProcessLauncher.installExternalMods(source, game));
+        assertThrows(IOException.class,
+                () -> ProcessLauncher.installMods(source, game, CLIENT, null));
         assertEquals("original", Files.readString(game.resolve("mods/example.jar")));
         assertTrue(Files.notExists(game.resolve("mods/notes.txt")));
+    }
+
+    @Test
+    void sideDirectoriesAugmentSharedModsWithoutLeakingAcrossPhysicalSides() throws Exception {
+        Path source = Files.createDirectory(tempDir.resolve("external"));
+        Path client = tempDir.resolve("client");
+        Path server = tempDir.resolve("server");
+        Files.writeString(Files.createDirectory(source.resolve("client")).resolve("ui.jar"), "ui");
+        ProcessLauncher.installMods(source, server, SERVER, null);
+        assertTrue(Files.notExists(server.resolve("mods/ui.jar")));
+        Files.writeString(source.resolve("legacy.jar"), "legacy");
+        Files.writeString(Files.createDirectory(source.resolve("both")).resolve("shared.jar"), "shared");
+        Files.writeString(Files.createDirectory(source.resolve("server")).resolve("world.jar"), "world");
+        ProcessLauncher.installMods(source, server, SERVER, null);
+        ProcessLauncher.installMods(source, client, CLIENT, null);
+        for (Path game : List.of(client, server)) {
+            assertEquals("legacy", Files.readString(game.resolve("mods/legacy.jar")));
+            assertEquals("shared", Files.readString(game.resolve("mods/shared.jar")));
+        }
+        assertEquals("ui", Files.readString(client.resolve("mods/ui.jar")));
+        assertEquals("world", Files.readString(server.resolve("mods/world.jar")));
+        assertTrue(Files.notExists(client.resolve("mods/world.jar")));
+        assertTrue(Files.notExists(server.resolve("mods/ui.jar")));
+    }
+
+    @Test
+    void conflictingJarsFailBeforeCopyAndUnexpectedJarsAreNeverDeleted() throws Exception {
+        Path source = Files.createDirectory(tempDir.resolve("external"));
+        Path client = tempDir.resolve("client");
+        Files.writeString(source.resolve("example.jar"), "first");
+        Files.writeString(Files.createDirectory(source.resolve("client")).resolve("example.jar"), "second");
+        assertThrows(IOException.class, () -> ProcessLauncher.installMods(source, client, CLIENT, null));
+        assertTrue(Files.notExists(client.resolve("mods/example.jar")));
+        Path stale = Files.writeString(Files.createDirectories(client.resolve("mods")).resolve("stale.jar"), "old");
+        assertThrows(IOException.class, () -> ProcessLauncher.installMods(null, client, CLIENT, null));
+        assertEquals("old", Files.readString(stale));
     }
 
     @Test
