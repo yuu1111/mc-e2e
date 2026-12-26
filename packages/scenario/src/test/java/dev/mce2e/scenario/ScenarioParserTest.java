@@ -54,12 +54,14 @@ class ScenarioParserTest {
         Scenario scenario = ScenarioParser.parse(Path.of("examples/title-smoke.json"));
         assertEquals("title-smoke", scenario.name());
         assertEquals("packages/scenario/fixtures/new-normal.json", scenario.fixture());
-        assertEquals(2, scenario.steps().size());
+        assertEquals(java.util.List.of("waitForState", "assertEvent", "observe", "expectScreenshot"),
+                scenario.steps().stream().map(ScenarioStep::action).toList());
         assertEquals(Scenario.ServerMode.INTEGRATED, scenario.serverMode());
         ScenarioStep.WaitForState fixtureReady = assertInstanceOf(ScenarioStep.WaitForState.class, scenario.steps().get(0));
         assertEquals(7.5, fixtureReady.client().get("playerX").getAsDouble(), 0.0001);
         assertEquals(1234567890L, fixtureReady.server().get("seed").getAsLong());
-        ScenarioStep.ExpectScreenshot world = assertInstanceOf(ScenarioStep.ExpectScreenshot.class, scenario.steps().get(1));
+        assertTrue(fixtureReady.client().get("footingSectionRendered").getAsBoolean());
+        ScenarioStep.ExpectScreenshot world = assertInstanceOf(ScenarioStep.ExpectScreenshot.class, scenario.steps().getLast());
         assertEquals("world", world.name());
         assertEquals(2, world.settleFrames());
         assertFalse(world.freezePanorama());

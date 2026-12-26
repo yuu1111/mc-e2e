@@ -4,6 +4,8 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import dev.mce2e.protocol.Protocol;
 import dev.mce2e.protocol.snapshot.SnapshotDiff;
+import dev.mce2e.scenario.ScenarioParser;
+import dev.mce2e.scenario.ScenarioStep;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -34,6 +36,7 @@ public class SpecificationTest {
         text = replace(text, "runner", "```text\n" + RunnerOptions.usage().replace("\r\n", "\n") + "\n```");
         text = replace(text, "drive-timeout", driveTimeouts(root));
         text = replace(text, "screenshot", screenshot(root));
+        text = replace(text, "snapshots", snapshots(root));
         text = replace(text, "scenario", ScenarioSpec.render(root));
         text = replace(text, "operations", OperationSpec.render(root));
         text = replace(text, "bridge", BridgeSpec.render(root));
@@ -41,6 +44,30 @@ public class SpecificationTest {
                 .replace("\r\n", "\n").stripTrailing() + "\n```\n\n比較の既定値は `channelThreshold = "
                 + SnapshotDiff.DEFAULT_CHANNEL_THRESHOLD + "`、`maxDiffPixelRatio = "
                 + SnapshotDiff.DEFAULT_MAX_DIFF_PIXEL_RATIO + "`。タグや文字の意味は比較しない。");
+    }
+
+    private static String snapshots(Path root) throws IOException {
+        Path examples = root.resolve("packages/scenario/examples");
+        var used = new java.util.TreeSet<Path>();
+        try (var scenarios = Files.list(examples)) {
+            for (Path file : scenarios.filter(p -> p.toString().endsWith(".json")).toList()) {
+                var json = com.google.gson.JsonParser.parseString(read(file));
+                if (!json.isJsonObject() || !json.getAsJsonObject().has("steps")) continue;
+                for (var step : ScenarioParser.parse(file).steps()) {
+                    if (step instanceof ScenarioStep.ExpectScreenshot shot) {
+                        used.add(ScenarioParser.snapshotDirectory(file).resolve(shot.name() + ".png"));
+                    }
+                }
+            }
+        }
+        try (var files = Files.walk(examples)) {
+            var present = files.filter(p -> p.toString().endsWith(".png")).collect(Collectors.toSet());
+            if (!present.equals(used)) throw new IOException("Sample snapshots: used=" + used + ", present=" + present);
+        }
+        return "基準画像（" + used.size() + " 枚）: " + used.stream()
+                .map(p -> "[" + examples.relativize(p).toString().replace('\\', '/') + "]("
+                        + "../" + root.relativize(p).toString().replace('\\', '/') + ")")
+                .collect(Collectors.joining("、"));
     }
 
     private static String driveTimeouts(Path root) throws IOException {

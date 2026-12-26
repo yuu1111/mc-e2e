@@ -36,10 +36,10 @@ import net.minecraft.client.input.MouseButtonInfo;
 final class ClientBridge {
     private ClientBridge() {}
 
-    static void registerRoutes(BridgeHttpServer server, ScreenshotService screenshotService) {
+    static void registerRoutes(BridgeHttpServer server, ScreenshotService screenshotService, FootingRender footing) {
         Minecraft minecraft = Minecraft.getInstance();
         MainThreadExecutor mainThread = new MainThreadExecutor(minecraft::execute, Protocol.CLIENT_TIMEOUT_MS);
-        server.register("GET", "/state", request -> state(mainThread));
+        server.register("GET", "/state", request -> state(mainThread, footing));
         dev.mce2e.protocol.GameEvents.register(server, true);
         server.register("POST", "/goto", request -> ServerActions.navigate(request, mainThread));
         server.register("GET", "/screen", request -> screen(mainThread));
@@ -128,7 +128,7 @@ final class ClientBridge {
         return screenshotService.capture(settleFrames, freezePanorama);
     }
 
-    private static Api.ClientState state(MainThreadExecutor mainThread) {
+    private static Api.ClientState state(MainThreadExecutor mainThread, FootingRender footing) {
         return mainThread.call(() -> {
             Minecraft minecraft = Minecraft.getInstance();
             Screen screen = minecraft.gui.screen();
@@ -165,6 +165,7 @@ final class ClientBridge {
                     chunksLoaded,
                     sectionQueueEmpty,
                     playerSectionCompiled,
+                    footing.rendered(minecraft),
                     titleFadeComplete(screen),
                     firstPersonSettled(minecraft),
                     notificationsClear(minecraft),

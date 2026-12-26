@@ -34,6 +34,7 @@ public final class Api {
             Boolean chunksLoaded,
             Boolean sectionQueueEmpty,
             Boolean playerSectionCompiled,
+            Boolean footingSectionRendered,
             Boolean titleFadeComplete,
             Boolean firstPersonSettled,
             Boolean notificationsClear,

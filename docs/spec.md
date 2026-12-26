@@ -172,17 +172,21 @@ headless は SDL ウィンドウを隠す方式で、GPU を使わないオフ�
 
 ### 配布用 jar での起動
 
-Windows x64、PowerShell 7.4 以上、Java 25 で、リポジトリルートから次を実行する。初回は公式 NeoForge インストーラと依存ライブラリをダウンロードする。
+Windows x64、PowerShell 7.4 以上、Java 25 で、リポジトリルートから次を実行する。[配布環境の準備スクリプト](../scripts/prepare-production.ps1) は公式 NeoForge インストーラと依存ライブラリを取得・検証し、配布環境用の Java 引数を生成する。既定の Java が異なる場合は `-Java` で Java 25 の実行ファイルを指定する。
 
 ```powershell
 .\gradlew.bat build :packages:runner-cli:runnerJar
-.\scripts\stage9\prepare-production.ps1
+.\scripts\prepare-production.ps1
 java -jar $jar run `
   --scenario packages/scenario/examples/title-smoke.json --headless `
-  --production-client artifacts/production9/client.args
+  --production-client artifacts/production/client.args
 ```
 
 ランナーはプロファイルの `client/mods/` に両 Mod の jar をコピーし、NeoForge の配布用クライアントを起動する。DevLaunch や Mod のクラスディレクトリを使わない。アセットのみ開発環境のキャッシュを再利用する。指定ファイルは Java の起動オプションを含むため、自分で生成したものだけを使う。公式ランチャーの GUI、アカウント認証、オンライン接続は検証しない。専用サーバー側は従来の直接起動になる。
+
+### ワールド設定をまとめて試す
+
+リポジトリ直下で `.\scripts\generate-preset-suites.ps1 -Server integrated` を実行すると、[プリセット生成スクリプト](../scripts/generate-preset-suites.ps1) が地形5種類とゲームモード5種類を組み合わせ、`artifacts/presets-integrated/` に25組の fixture とシナリオ、地形ごとの suite を生成する。専用では `-Server dedicated` を使う。同名ファイルは上書きされる。ゲームは起動しない。実行例は `java -jar $jar run-suite --suite artifacts/presets-integrated/flat-suite.json --headless`。
 
 <a id="scenario"></a>
 
@@ -308,7 +312,7 @@ java -jar $jar run `
 
 `key` の通常入力では `modifiers` に修飾キーの配列（`shift`, `ctrl` / `control`, `alt`, `super` / `meta`）、`repeat` に真偽値（既定 `false`）を指定できる。`mode`, `ticks`, `expect` のいずれかを書くと拡張入力になる。その他の入力・移動・観測条件は[操作仕様](#operations)を参照。
 
-`expectScreenshot` では `name`、整数 `settleFrames`、真偽値 `freezePanorama` がすべて必須。`channelThreshold` は整数 0〜255、`maxDiffPixelRatio` は 0〜1 の範囲で指定する。[領域指定の例](../packages/scenario/examples/title-mask.json)と[画像比較の判定方法](#snapshot)を参照。
+`expectScreenshot` では `name`、整数 `settleFrames`、真偽値 `freezePanorama` がすべて必須。`channelThreshold` は整数 0〜255、`maxDiffPixelRatio` は 0〜1 の範囲で指定する。[HUD 比較の例](../packages/scenario/examples/title-smoke.json)と[画像比較の判定方法](#snapshot)を参照。
 
 `record` は `mode: start` で開始し、`frames` または `ticks` で 1 回以上収録してから `stop` で AVI を確定する。`name` は `[a-zA-Z0-9_-]{1,64}`。録画の入れ子と終了の省略はできない。
 
@@ -630,7 +634,7 @@ try {
 
 対象には、毎 tick 必ず 1 増え、`x,y,z` で選ぶ `/inspect` と `id` で選ぶ `/semantic` の両方の `state` に同じ名前で公開される整数が必要。停止や飛び越しはタイムアウトになる。別の操作で tick を進めないこと。描画時計、パーティクル、外部通信まで固定されない。比較にはサーバーの値から描く不透明な GUI が適している。通知はその上に重なるので、サンプルでは凍結前に `notificationsClear:true` を待つ。機械だけを比較する場合はゲージと操作部を含む矩形に絞る。
 
-解像度、GUI スケール、言語、リソースをそろえても、背景や光沢、カーソルの点滅で全画面のハッシュは変わり得る。画像を比較する場合は、同じ進行度のフレームからゲージなどの不透明な領域を切り出す。
+[光沢](../packages/scenario/examples/record-glint.json)と[粒子](../packages/scenario/examples/record-particles.json)の録画は収録の動作確認用で、画素やフレームハッシュの一致を合否に使わない。光沢の描画時計と粒子の生成・描画はサーバーの tick だけでは決まらない。比較には同じ進行度のフレームからゲージなどの不透明な領域を切り出す。
 
 <a id="bridge"></a>
 
@@ -668,7 +672,7 @@ POST 本文の上限は `1048576` バイト、スクリーンショットの PNG
 | `Failure` | `boolean ok`、`Error error` |
 | `Error` | `String code`、`String message`、`Map<String, Object> details` |
 | `Health` | `String status`、`String protocolVersion`、`String side`、`String modId`、`String modVersion` |
-| `ClientState` | `boolean inWorld`、`String screen`、`String screenTitle`、`String player`、`String dimension`、`boolean integratedServer`、`String overlay`、`Double playerX`、`Double playerY`、`Double playerZ`、`Float yaw`、`Float pitch`、`Integer loadedChunks`、`Integer maxChunks`、`Integer renderDistance`、`Integer expectedChunks`、`Boolean chunksLoaded`、`Boolean sectionQueueEmpty`、`Boolean playerSectionCompiled`、`Boolean titleFadeComplete`、`Boolean firstPersonSettled`、`Boolean notificationsClear`、`Boolean headless`、`Boolean windowHidden`、`Boolean windowFocused`、`Boolean windowMouseGrabbed`、`Boolean windowMouseRelativeMode` |
+| `ClientState` | `boolean inWorld`、`String screen`、`String screenTitle`、`String player`、`String dimension`、`boolean integratedServer`、`String overlay`、`Double playerX`、`Double playerY`、`Double playerZ`、`Float yaw`、`Float pitch`、`Integer loadedChunks`、`Integer maxChunks`、`Integer renderDistance`、`Integer expectedChunks`、`Boolean chunksLoaded`、`Boolean sectionQueueEmpty`、`Boolean playerSectionCompiled`、`Boolean footingSectionRendered`、`Boolean titleFadeComplete`、`Boolean firstPersonSettled`、`Boolean notificationsClear`、`Boolean headless`、`Boolean windowHidden`、`Boolean windowFocused`、`Boolean windowMouseGrabbed`、`Boolean windowMouseRelativeMode` |
 | `ServerState` | `int tick`、`String dimension`、`List<String> dimensions`、`List<PlayerInfo> players`、`TimeInfo time`、`WeatherInfo weather`、`long seed`、`String worldType`、`boolean generateStructures`、`boolean bonusChest`、`String difficulty`、`boolean allowCommands`、`boolean hardcore`、`String defaultGameMode`、`boolean tickFrozen`、`Map<String, String> gameRules`、`SpawnPoint spawnPoint` |
 | `PlayerInfo` | `String name`、`String uuid`、`String dimension`、`double x`、`double y`、`double z`、`float yaw`、`float pitch`、`String gameMode`、`float health`、`boolean attackReady`、`int food`、`float saturation`、`int selectedSlot`、`Map<String, String> inventory` |
 | `TimeInfo` | `long gameTime`、`long dayTime` |
@@ -724,6 +728,7 @@ POST 本文は UTF-8 の JSON オブジェクトとし、空の本文は `{}` �
 `GET /state` では値が `null` のフィールドを省略する。クライアントの `screen` と `overlay` はクラス名、`screenTitle` は表示中のタイトル。`headless` は起動時の指定を示す。実際の非表示、フォーカス、マウスの捕捉、相対移動モードは `window` で始まる各フィールドで確認する。
 
 - `chunksLoaded`：`loadedChunks` が `expectedChunks`（`(2 * renderDistance + 1)²`）以上。描画待ちにはセクション処理のキューが空かを示す `sectionQueueEmpty` と、プレイヤー位置のセクションの描画準備を示す `playerSectionCompiled` も使える。
+- `footingSectionRendered`：プレイヤーのブロック位置の一つ下を含むセクションが、直近の不透明地形描画で可視リストにあり、更新待ちでない `SOLID` メッシュを使ったことを示す。キューが空でも処理中のタスクは残り得る。`playerSectionCompiled` には空のメッシュも含まれる。新しいメッシュが描画後に転送された場合は次の描画を待つ。これはセクション単位の判定で、個々のブロックの種類や遮蔽は判定しない。空中・透明な足場では一律に要求しない。
 - `titleFadeComplete`：タイトル画面のフェードが終了したか、タイトル画面以外を表示している。
 - `firstPersonSettled`：両手の構えが安定し、腕振り、攻撃のクールダウン、持ち物名の表示が終わっている。プレイヤーがいない場合も `true`。
 - `notificationsClear`：表示中と待機中のトースト通知がない。
@@ -826,9 +831,17 @@ overrideHeight:720
 
 ### 基準画像と差分
 
+<!-- generated:snapshots -->
+
+基準画像（1 枚）: [title-smoke-snapshots/world.png](../packages/scenario/examples/title-smoke-snapshots/world.png)
+
+<!-- end:snapshots -->
+
+`title-smoke` で画像を使うのは一人称 HUD の見た目だけ。入場は `world_enter`、足場は `observe`、体力や所持品は状態で照合する。ハート、満腹度、ホットバー、照準、手持ちモデルの位置や重なりはこれらの値だけでは検出できないため、石の足場を見下ろし `footingSectionRendered:true` を待って全画面を比較する。[タイトル画面](../packages/scenario/examples/title-screen.json) はロゴの画素ではなく、画面名、フェード完了、オプションボタンの操作可否、未入場の状態を確認する。
+
 - 保存先: シナリオファイルと同じディレクトリの `<scenario-basename>-snapshots/`。
 - ファイル名: `<name>.png`。`name` は `[A-Za-z0-9._-]+`、`.` / `..` 不可。
-- `expectScreenshot` の `region` は比較する矩形、`masks` は除外矩形の配列。矩形は左上を原点とする PNG の画素単位で `{"x":0,"y":0,"width":320,"height":180}` のように指定する。GUI 座標とは異なる。範囲外・空の矩形、全画素の除外はエラー。省略時は画像全体を比較する。
+- `expectScreenshot` の `region` は比較する矩形、`masks` は除外矩形の配列。矩形は左上を原点とする PNG の画素単位で `{"region":{"x":0,"y":0,"width":320,"height":180},"masks":[{"x":8,"y":8,"width":32,"height":16}]}` のように指定する。GUI 座標とは異なる。範囲外・空の矩形、全画素の除外はエラー。省略時は画像全体を比較する。
 - `--update-snapshots` で作成・上書き。snapshot が無い場合は、フラグなしでは失敗する。並列実行中に `--update-snapshots` を使わない。
 - 画像サイズが違う場合は即不一致（`match:false`, `sameDimensions:false`, `diffPixels = snapshot の全画素`, `diffPixelRatio = 1.0`, `maxChannelDelta = 255`）。
 - 同じサイズなら指定領域からマスクを除いた画素を比較し、ARGB 各チャンネルの絶対差の最大値 `delta` を求める。
@@ -883,4 +896,4 @@ git diff -- docs/spec.md
 
 ## ライセンス
 
-[MIT License](../LICENSE)。Gradle Wrapper とビルド設定の雛形には NeoForge MDK の [MIT ライセンス](../TEMPLATE_LICENSE.txt) が適用される。
+[MIT License](../LICENSE)。

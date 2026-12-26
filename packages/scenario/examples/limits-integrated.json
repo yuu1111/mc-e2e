@@ -7,7 +7,7 @@
     {"action":"assertServer","target":"world","dimension":"minecraft:overworld","expect":{"truncated":false,"state":{"dayTime":48001}}},
     {"action":"assertServer","target":"world","dimension":"minecraft:the_nether","expect":{"truncated":false,"state":{"dimension":"minecraft:the_nether"}}},
     {"action":"assertServer","target":"entity","entity":"minecraft:cow","dimension":"minecraft:overworld","expect":{"truncated":false,"state":{"type":"minecraft:cow"}}},
-    {"action":"assertServer","target":"player","player":"absent_stage16","expect":{"success":false,"reason":"player_not_found"}},
+    {"action":"assertServer","target":"player","player":"absent_player","expect":{"success":false,"reason":"player_not_found"}},
     {"action":"logs","level":"INFO","mod":"mce2e_client","raw":true,"limit":4096,"expect":{"raw":true}},
     {"action":"key","key":"escape"},
     {"action":"waitForInferred","kind":"text","text":"Options..."},

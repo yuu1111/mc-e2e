@@ -24,8 +24,10 @@ test {
     useJUnitPlatform()
     systemProperty "mce2e.root", rootProject.projectDir.absolutePath
     inputs.files(rootProject.fileTree("packages") {
-        include "*/src/main/**/*.java", "*/build.gradle", "scenario/examples/*.json", "scenario/fixtures/*.json"
-    }, rootProject.file("README.md"), rootProject.file("gradle.properties"),
+        include "*/src/main/**/*.java", "*/build.gradle", "scenario/examples/*.json", "scenario/fixtures/*.json",
+            "scenario/examples/**/*.png"
+    }, rootProject.fileTree("scripts"), rootProject.file("LICENSE"),
+        rootProject.file("README.md"), rootProject.file("gradle.properties"),
         rootProject.file("build.gradle"), rootProject.file("gradle/wrapper/gradle-wrapper.properties"))
 }
 

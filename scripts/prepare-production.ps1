@@ -9,8 +9,8 @@ if (!$IsWindows -or [Runtime.InteropServices.RuntimeInformation]::OSArchitecture
 $Java = (Get-Command $Java -CommandType Application).Source
 if ((& $Java -version 2>&1 | Out-String) -notmatch 'version "25[."]') { throw 'Java 25 is required' }
 
-$repo = (Resolve-Path "$PSScriptRoot/../..").Path
-$root = "$repo/artifacts/production9"
+$repo = (Resolve-Path "$PSScriptRoot/..").Path
+$root = "$repo/artifacts/production"
 $client = "$root/client"
 $mc = '26.4.1'
 $version = '26.4.1.5-beta'
@@ -37,7 +37,7 @@ if (!(Test-Path -LiteralPath $profile)) {
     $proc = Start-Process $Java -WorkingDirectory $root -NoNewWindow -Wait -PassThru -Environment $envVars `
         -ArgumentList '-Duser.home=. -jar installer.jar --installClient client' `
         -RedirectStandardOutput "$root/install.log" -RedirectStandardError "$root/install.err"
-    if ($proc.ExitCode -ne 0) { throw 'NeoForge installation failed; see artifacts/production9/install.log and install.err' }
+    if ($proc.ExitCode -ne 0) { throw "NeoForge installation failed; see $root/install.log and $root/install.err" }
 }
 
 Assert-Hash "$vanilla.json" 2e78ccd27d8b41f8450ba452a9d47689ee544578
@@ -78,10 +78,10 @@ $launch = @(
     '-Dorg.lwjgl.system.SharedLibraryExtractPath=./natives/lwjgl', '-Dio.netty.native.workdir=./natives/netty'
     foreach ($arg in $loader.arguments.jvm) { $arg.Replace('${library_directory}', $libraries) }
     '-cp', $cp, $loader.mainClass
-    '--username', 'Stage9', '--uuid', '00000000-0000-4000-8000-000000000009', '--accessToken', '0'
+    '--username', 'Mce2eDev', '--uuid', '00000000-0000-4000-8000-000000000009', '--accessToken', '0'
     '--version', $neo, '--versionType', 'release', '--gameDir', '.'
     '--assetsDir', $assets, '--assetIndex', $base.assetIndex.id
     $loader.arguments.game
 )
 $launch | ForEach-Object { '"' + $_.Replace('\', '/') + '"' } | Set-Content -Encoding utf8NoBOM -LiteralPath "$root/client.args"
-Write-Host "Prepared artifacts/production9/client.args for $($loader.mainClass)"
+Write-Host "Prepared $root/client.args for $($loader.mainClass)"

@@ -49,7 +49,10 @@ public final class McE2EClient {
             ScreenshotService screenshotService = new ScreenshotService(event.getClient());
             NeoForge.EVENT_BUS.addListener(screenshotService::onRenderFramePost);
             NeoForge.EVENT_BUS.addListener((RenderFrameEvent.Post frame) -> Observation.frame());
-            ClientBridge.registerRoutes(server, screenshotService);
+            var footing = new FootingRender();
+            NeoForge.EVENT_BUS.addListener((RenderFrameEvent.Pre frame) -> footing.beginFrame(Minecraft.getInstance()));
+            NeoForge.EVENT_BUS.addListener(footing::afterOpaque);
+            ClientBridge.registerRoutes(server, screenshotService, footing);
             int port = server.start();
             bridge = server;
             LOGGER.info("mc-e2e client bridge listening on {}:{} (discovery file: {})", Protocol.HOST, port, discoveryFile);

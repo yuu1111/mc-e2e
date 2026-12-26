@@ -1,6 +1,6 @@
 {
   "name": "title-smoke",
-  "description": "Newly generated normal world via fixture with a fixed platform view",
+  "description": "Check world entry and the stone platform, then compare the first-person HUD against a fixed backdrop",
   "fixture": "packages/scenario/fixtures/new-normal.json",
   "steps": [
     {
@@ -14,6 +14,7 @@
         "chunksLoaded": true,
         "sectionQueueEmpty": true,
         "playerSectionCompiled": true,
+        "footingSectionRendered": true,
         "firstPersonSettled": true,
         "notificationsClear": true
       },
@@ -61,6 +62,8 @@
       },
       "timeoutMs": 30000
     },
+    { "action": "assertEvent", "side": "client", "type": "world_enter", "expect": { "dimension": "minecraft:overworld" } },
+    { "action": "observe", "target": "block", "x": 7, "y": 99, "z": -6, "expect": { "block": "minecraft:stone" } },
     {
       "action": "expectScreenshot",
       "name": "world",
