@@ -132,7 +132,8 @@ public final class ScenarioParser {
                     requiredStringAllowEmpty(step, "text", context),
                     timeout(step, DEFAULT_ACTION_TIMEOUT_MS, context));
             case "key" -> {
-                String key = requiredString(step, "key", context);
+                String key = validateKey(step, context);
+                if (key.equals("type")) yield operation(step, action, context);
                 List<String> modifiers = stringArray(step, "modifiers", context);
                 boolean repeat = optionalBoolean(step, "repeat", false, context);
                 if (step.has("mode") || step.has("ticks") || step.has("expect")) {
@@ -230,6 +231,22 @@ public final class ScenarioParser {
         if (expected == null) expected = new JsonObject();
         if (!action.endsWith("Event") && !action.endsWith("Semantic") && !expected.has("success")) expected.addProperty("success", true);
         return new ScenarioStep.Operation(action, request, expected, timeout);
+    }
+
+    public static String validateKey(JsonObject body, String context) {
+        String key = requiredString(body, "key", context);
+        if (key.equals("type")) {
+            only(body, context, "action", "key", "text", "mode", "timeoutMs", "expect");
+            if (body.has("mode") && !requiredString(body, "mode", context).equals("press")) {
+                throw new ScenarioFormatException(context + ": key type requires mode press");
+            }
+            if (requiredStringAllowEmpty(body, "text", context).isEmpty()) {
+                throw new ScenarioFormatException(context + ": key type requires non-empty text");
+            }
+        } else if (body.has("text")) {
+            throw new ScenarioFormatException(context + ": text requires key type");
+        }
+        return key;
     }
 
     public static void validateInfer(JsonObject body, String context) {

@@ -14,6 +14,23 @@ class ProcessLauncherTest {
     Path tempDir;
 
     @Test
+    void externalModsAreCopiedWithoutOverwritingAnotherVersion() throws Exception {
+        Path source = Files.createDirectory(tempDir.resolve("external"));
+        Path game = tempDir.resolve("client");
+        Files.writeString(source.resolve("notes.txt"), "ignored");
+        org.junit.jupiter.api.Assertions.assertThrows(java.io.IOException.class,
+                () -> ProcessLauncher.installExternalMods(source, game));
+        Path jar = Files.writeString(source.resolve("example.jar"), "original");
+        ProcessLauncher.installExternalMods(source, game);
+        ProcessLauncher.installExternalMods(source, game);
+        Files.writeString(jar, "updated");
+        org.junit.jupiter.api.Assertions.assertThrows(java.io.IOException.class,
+                () -> ProcessLauncher.installExternalMods(source, game));
+        assertEquals("original", Files.readString(game.resolve("mods/example.jar")));
+        assertTrue(Files.notExists(game.resolve("mods/notes.txt")));
+    }
+
+    @Test
     void buildsClientCommandWithProfileProperties() throws Exception {
         Files.writeString(tempDir.resolve("settings.gradle"), "rootProject.name = 'test'\n");
         Files.createDirectories(tempDir.resolve("packages/agent-client"));

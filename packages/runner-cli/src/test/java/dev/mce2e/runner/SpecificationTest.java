@@ -32,6 +32,7 @@ public class SpecificationTest {
 
     private static String generate(Path root, String text) throws IOException {
         text = replace(text, "environment", environment(root));
+        text = replace(text, "external-mods", externalMods(root));
         String example = read(root.resolve("packages/sim-host/src/test/java/dev/mce2e/sim/MachineExample.java"));
         String usage = example.lines().dropWhile(line -> !line.stripLeading().startsWith("var initial ="))
                 .takeWhile(line -> !line.stripLeading().startsWith("long done ="))
@@ -56,6 +57,20 @@ public class SpecificationTest {
                 .replace("\r\n", "\n").stripTrailing() + "\n```\n\n比較の既定値は `channelThreshold = "
                 + SnapshotDiff.DEFAULT_CHANNEL_THRESHOLD + "`、`maxDiffPixelRatio = "
                 + SnapshotDiff.DEFAULT_MAX_DIFF_PIXEL_RATIO + "`。タグや文字の意味は比較しない。");
+    }
+
+    private static String externalMods(Path root) throws IOException {
+        var files = Pattern.compile("(?m)^Get-Mod '([A-Za-z0-9]+)' '([^']+[.]jar)' '([0-9a-f]{64})'$")
+                .matcher(read(root.resolve("scripts/fetch-mods.ps1")));
+        var table = new StringBuilder("| Modrinth 配布物（バージョン固定） | SHA-256 |\n|---|---|");
+        int count = 0;
+        while (files.find()) {
+            table.append("\n| [").append(files.group(2)).append("](https://api.modrinth.com/v2/version/")
+                    .append(files.group(1)).append(") | `").append(files.group(3)).append("` |");
+            count++;
+        }
+        if (count != 3) throw new IOException("Expected three pinned external mods");
+        return table.toString();
     }
 
     private static String snapshots(Path root) throws IOException {

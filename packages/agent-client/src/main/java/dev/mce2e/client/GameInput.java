@@ -18,6 +18,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.input.MouseButtonInfo;
+import net.neoforged.neoforge.client.ClientHooks;
 import org.lwjgl.sdl.SDLKeycode;
 
 final class GameInput {
@@ -100,6 +101,8 @@ final class GameInput {
             default -> throw invalid("Expected key or mouse");
         };
         String mode = string(body, "mode", mouse ? "click" : "press");
+        boolean typing = !mouse && "type".equals(string(body, "key", null));
+        if (body.has("text") && !typing) throw invalid("text requires key type");
         if (mouse && mode.equals("drag")) {
             startDrag(mc, body, done);
             return;
@@ -123,6 +126,20 @@ final class GameInput {
         JsonObject result = new JsonObject();
         result.addProperty("mode", mode);
         Screen screen = mc.gui.screen();
+        if (typing) {
+            if (!mode.equals("press") || body.has("modifiers") || body.has("repeat")) {
+                throw invalid("key type requires press without modifiers or repeat");
+            }
+            String text = string(body, "text", null);
+            if (text.isEmpty()) throw invalid("Expected non-empty text");
+            if (screen == null) throw BridgeException.conflict(Protocol.NO_SCREEN, "Typing requires a GUI");
+            mc.keyboardHandler.textInput(mc.getWindow().handle(), text);
+            result.addProperty("key", "type");
+            result.addProperty("ticks", 0);
+            result.addProperty("handled", true);
+            finish(mc, result, done);
+            return;
+        }
         int modifiers = ClientBridge.parseModifiers(body);
         Input input = mouse ? mouse(mc, screen, body, modifiers, result) : keyboard(mc, screen, body, modifiers, result);
 
@@ -185,8 +202,8 @@ final class GameInput {
         }
         moveCursor(mc, screen, path[0].x(), path[0].y());
         if (mc.gui.screen() != screen) throw BridgeException.conflict("DRAG_CANCELLED", "Screen changed before drag");
-        if (!screen.mouseClicked(path[0], false)) {
-            if (mc.gui.screen() == screen) screen.mouseReleased(path[0]);
+        if (!mouseClicked(screen, path[0])) {
+            if (mc.gui.screen() == screen) mouseReleased(screen, path[0]);
             throw BridgeException.unprocessable(Protocol.NOT_CLICKABLE, "Drag start not handled");
         }
         drag = new Drag(screen, path, (int) interval, tick, done);
@@ -200,7 +217,7 @@ final class GameInput {
             if (done.isCancelled() || mc.gui.screen() != screen) {
                 drag = null;
                 done.completeExceptionally(BridgeException.conflict("DRAG_CANCELLED", "Screen changed during drag"));
-                if (mc.gui.screen() == screen) screen.mouseReleased(path[(elapsed - 1) / interval]);
+                if (mc.gui.screen() == screen) mouseReleased(screen, path[(elapsed - 1) / interval]);
                 return;
             }
             if (elapsed % interval != 0) return;
@@ -218,13 +235,13 @@ final class GameInput {
                 result.addProperty("mode", "drag");
                 result.addProperty("points", index);
                 result.addProperty("ticks", elapsed);
-                result.addProperty("handled", screen.mouseReleased(current));
+                result.addProperty("handled", mouseReleased(screen, current));
                 finish(mc, result, done);
             } catch (RuntimeException ex) {
                 done.completeExceptionally(ex);
                 if (drag != null) {
                     drag = null;
-                    if (mc.gui.screen() == screen) screen.mouseReleased(current);
+                    if (mc.gui.screen() == screen) mouseReleased(screen, current);
                 }
             }
         }
@@ -239,6 +256,19 @@ final class GameInput {
         };
     }
 
+    private static boolean mouseClicked(Screen screen, MouseButtonEvent event) {
+        screen.afterMouseAction();
+        if (ClientHooks.onScreenMouseClickedPre(screen, event, false)) return true;
+        boolean handled = screen.mouseClicked(event, false);
+        return ClientHooks.onScreenMouseClickedPost(screen, event, false, handled);
+    }
+
+    private static boolean mouseReleased(Screen screen, MouseButtonEvent event) {
+        if (ClientHooks.onScreenMouseReleasedPre(screen, event)) return true;
+        boolean handled = screen.mouseReleased(event);
+        return ClientHooks.onScreenMouseReleasedPost(screen, event, handled);
+    }
+
     private static Input mouse(Minecraft mc, Screen screen, JsonObject body, int modifiers, JsonObject result) {
         BooleanSupplier press;
         BooleanSupplier release;
@@ -250,9 +280,10 @@ final class GameInput {
             double y = number(body, "y");
             if (x < 0 || y < 0 || x >= screen.width || y >= screen.height) throw invalid("Outside GUI bounds");
             MouseButtonEvent event = new MouseButtonEvent(x, y, new MouseButtonInfo(button, modifiers));
-            mc.setLastInputType(InputType.MOUSE);
-            press = () -> screen.mouseClicked(event, false);
-            release = () -> mc.gui.screen() == screen && screen.mouseReleased(event);
+            moveCursor(mc, screen, x, y);
+            if (mc.gui.screen() != screen) throw BridgeException.conflict("SCREEN_CHANGED", "Screen changed before mouse input");
+            press = () -> mouseClicked(screen, event);
+            release = () -> mc.gui.screen() == screen && mouseReleased(screen, event);
         } else {
             if (body.has("x") || body.has("y")) throw invalid("HUD mouse input uses the crosshair");
             InputConstants.Key key = InputConstants.Type.MOUSE.getOrCreate(button);
@@ -290,8 +321,13 @@ final class GameInput {
         KeyEvent event = new KeyEvent(key.scancode(), key.keycode(), modifiers, repeating);
         KeyEvent up = new KeyEvent(key.scancode(), key.keycode(), modifiers, false);
         if (screen != null) {
-            press = () -> screen.keyPressed(event);
-            release = () -> mc.gui.screen() == screen && screen.keyReleased(up);
+            press = () -> {
+                screen.afterKeyboardAction();
+                return ClientHooks.onScreenKeyPressedPre(screen, event) || screen.keyPressed(event)
+                        || ClientHooks.onScreenKeyPressedPost(screen, event);
+            };
+            release = () -> mc.gui.screen() == screen && (ClientHooks.onScreenKeyReleasedPre(screen, up)
+                    || screen.keyReleased(up) || ClientHooks.onScreenKeyReleasedPost(screen, up));
         } else {
             long window = mc.getWindow().handle();
             press = () -> {

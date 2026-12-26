@@ -48,7 +48,7 @@ public final class ProcessLauncher {
         Path output = options.artifactsDir().startsWith(artifacts) ? options.artifactsDir()
                 : artifacts.resolve("recordings").resolve(options.runId());
         environment.put("MCE2E_VIDEO_DIR", output.resolve("video").toAbsolutePath().normalize().toString());
-        installTestMod(options, profile.clientGameDir());
+        installMods(options, profile.clientGameDir());
         environment.put("MCE2E_CLIENT_TOKEN", clientToken);
         environment.put("MCE2E_SERVER_PORT", Integer.toString(serverPort));
         environment.put("MCE2E_SERVER_TOKEN", serverToken);
@@ -84,11 +84,15 @@ public final class ProcessLauncher {
         environment.put("MCE2E_LAUNCH_EPOCH_MS", Long.toString(System.currentTimeMillis()));
         environment.put("MCE2E_SERVER_PORT", Integer.toString(serverPort));
         environment.put("MCE2E_SERVER_TOKEN", serverToken);
-        installTestMod(options, profile.serverGameDir());
+        installMods(options, profile.serverGameDir());
         return builder.start();
     }
 
-    private static void installTestMod(RunnerOptions options, Path gameDir) throws IOException {
+    private static void installMods(RunnerOptions options, Path gameDir) throws IOException {
+        String source = System.getenv("MCE2E_MODS_DIR");
+        if (source != null && !source.isBlank()) {
+            installExternalMods(options.repoRoot().resolve(source), gameDir);
+        }
         if (!options.testMod()) {
             if (Files.exists(gameDir.resolve("mods/mce2e-test.jar"))) {
                 throw new IOException("Profile contains test mod; select --test-mod or use a fresh profile");
@@ -99,6 +103,22 @@ public final class ProcessLauncher {
         Path target = Files.createDirectories(gameDir.resolve("mods")).resolve(jar.getFileName());
         if (!Files.exists(target)) Files.copy(jar, target);
         else if (Files.mismatch(jar, target) != -1) throw new IOException("Test mod differs; use a fresh profile");
+    }
+
+    static void installExternalMods(Path source, Path gameDir) throws IOException {
+        try (var files = Files.list(source)) {
+            var jars = files.filter(Files::isRegularFile)
+                    .filter(path -> path.getFileName().toString().endsWith(".jar")).sorted().toList();
+            if (jars.isEmpty()) throw new IOException("No mod jars in " + source);
+            Path mods = Files.createDirectories(gameDir.resolve("mods"));
+            for (Path jar : jars) {
+                Path target = mods.resolve(jar.getFileName());
+                if (!Files.exists(target)) Files.copy(jar, target);
+                else if (Files.mismatch(jar, target) != -1) {
+                    throw new IOException("Mod differs: " + target + "; use a fresh profile");
+                }
+            }
+        }
     }
 
     private static ProcessBuilder direct(Path root, String side, Path directory) throws IOException {

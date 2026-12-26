@@ -166,7 +166,8 @@ final class ScenarioSpec {
             case "waitForElement" -> "セレクターで指定した要素が操作可能になるまで待つ";
             case "click" -> "要素を待ってクリックする";
             case "type" -> "入力欄を待って `text` を入力する（空文字可）";
-            case "key" -> "`key` を入力する。拡張入力では `mode`、`ticks`、`expect` を使える";
+            case "key" -> "`key` を入力する。拡張入力では `mode`、`ticks`、`expect` を使える。"
+                    + "`key: type` は空でない `text` を送る拡張入力（`press` のみ。`ticks`、`repeat`、`modifiers` 不可）";
             case "waitForInferred" -> "推定要素の応答が一致するまで待つ";
             case "assertInferred" -> "推定要素を即時照合する";
             case "clickInferred" -> "推定要素をクリックする";

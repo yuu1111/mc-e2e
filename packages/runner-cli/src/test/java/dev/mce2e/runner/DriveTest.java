@@ -116,6 +116,18 @@ class DriveTest {
     }
 
     @Test
+    void sendsTextToTheFocusedScreenAsAKeyPress() throws Exception {
+        open("typing");
+        String text = " 鉄 ore 🔍 ";
+        var request = run(0, "key", "--key", "type", "--text", text);
+        assertEquals("type", request.get("key").getAsString());
+        assertEquals(text, request.get("text").getAsString());
+        run(2, "key", "--key", "type", "--text", text, "--mode", "release");
+        run(2, "key", "--key", "type");
+        run(2, "key", "--key", "escape", "--text", text);
+    }
+
+    @Test
     void forwardsLongerInputsWithTheirTimeBudget() throws Exception {
         open("motion");
         assertEquals(400, run(0, "key", "--key", "shift", "--mode", "hold", "--ticks", "400").get("ticks").getAsInt());

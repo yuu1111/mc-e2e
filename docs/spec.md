@@ -2,7 +2,7 @@
 
 この文書が仕様の正本。`drive skill` はビルド時に同梱した本文を表示し、`drive skill --json` は `data.skill` に同じ本文を返す。相対リンクの起点はリポジトリの `docs/`。
 
-[ゲームなしのテスト](#sim) · [対話操作](#drive) · [シナリオ実行](#runner) · [シナリオと fixture](#scenario) · [ゲーム操作](#operations) · [ブリッジとイベント](#bridge) · [画像比較](#snapshot) · [失敗の調査](#diagnostics) · [更新方法](#maintenance)
+[ゲームなしのテスト](#sim) · [対話操作](#drive) · [外部 Mod](#external) · [シナリオ実行](#runner) · [シナリオと fixture](#scenario) · [ゲーム操作](#operations) · [ブリッジとイベント](#bridge) · [画像比較](#snapshot) · [失敗の調査](#diagnostics) · [更新方法](#maintenance)
 
 ## 環境と構成
 
@@ -104,7 +104,7 @@ try {
 - `screen` 画面の要素ツリーを取得する。例: `drive screen`
 - `click` path、label、label-key のいずれかでクリックする。例: `drive click --label-key menu.options`
 - `text` click と同じ方法で入力欄を選び、文字を入力する。例: `drive text --path screen/0 --text hello`
-- `key` キーを押す。例: `drive key --key escape` / `drive key --key w --mode hold --ticks 5`
+- `key` キーを押す。例: `drive key --key escape` / `drive key --key w --mode hold --ticks 5`。フォーカス中の入力欄に文字を送るには `drive key --key type --text 'iron ore'`（press のみ）。
 - `mouse` GUI 座標でクリックやドラッグ。例: `drive mouse --button left --x 100 --y 50`。ドラッグは --mode drag と --points 配列を指定。座標を省いたクリックは照準に向けて行う。
 - `look` 視点を角度で指定する。例: `drive look --yaw 90 --pitch 30`
 - `move` 方向と距離または tick 数を指定して移動する。例: `drive move --direction forward --distance 2`
@@ -148,6 +148,52 @@ try {
 まず `drive stop --run-id ID` を使う。正常停止できない場合だけ、対象を明示して `drive stop --force --run-id ID --side client` または `--side server` を使う。**1 回に 1 JVM を即時終了するため、未保存の変更は失われる。** 統合では client のみ。`--profile` や自動選択による強制終了はできない。
 
 起動時に runner の直接の子で同じ Java 実行ファイルかを検査し、ゲームディレクトリに所有記録を新規作成する。強制停止時は記録、発見ファイル、OS のプロセス情報を照合する。PID・OS 開始時刻・実行ファイルの実パス、ゲームディレクトリ・side・ポート・トークンの SHA-256、ループバックホスト・プロトコル・発見時刻の範囲を検査する。HTTP 応答は不要。不一致、記録なし、既に終了、直接の子がゲーム JVM ではない Gradle 起動では拒否する。PID 単独では終了しない。書き換え可能なローカルファイルを使うため、信頼できるプロファイル内だけで実行する。
+
+<a id="external"></a>
+## 外部 Mod を使う例：JEI と Mekanism
+
+[取得スクリプト](../scripts/fetch-mods.ps1) は Modrinth のバージョン ID から配布 URL を取得し、SHA-256 が一致した jar だけを `artifacts/mods20` に置く。既存ファイルも検証し、不一致なら上書きせず停止する。配布物はリポジトリに含めない。各 Mod のライセンスは配布元で確認する。
+
+<!-- generated:external-mods -->
+
+| Modrinth 配布物（バージョン固定） | SHA-256 |
+|---|---|
+| [jei-26.4.1-neoforge-32.5.0.18.jar](https://api.modrinth.com/v2/version/dxwMsmOi) | `ae5669105d44e05e694433035717cbc97b38c80b6c3d5a01b141fb9a8fef06fc` |
+| [Mekanism-26.4.1-10.8.0.89.jar](https://api.modrinth.com/v2/version/AAe7Bgtb) | `bb24c3d0161b71c16dc74879093edf32034a54d0b23d110e9c571d2ae98a788d` |
+| [mezz_config-26.4.1-neoforge-0.7.6-standalone.jar](https://api.modrinth.com/v2/version/kfdIZlNI) | `28bf391066c7a8f7ee14da007f3022d33f1f4425934c5a720c17b97dd6fbaedf` |
+
+<!-- end:external-mods -->
+
+JEI には MezzConfig が必要。設定 GUI は任意で、この例では使わない。Mekanism 本体に追加の必須 Mod はない。JEI を併用する場合は 32.5.0.18 以上が必要。Mekanism が要求する NeoForge は 26.4.1.4-beta 以上。
+
+`MCE2E_MODS_DIR` を指定すると、`run`、`run-suite`、`drive start` は直下の `.jar` をクライアントと専用サーバーの各 `mods` にコピーする。相対パスはリポジトリ直下が基準。空のディレクトリや同名で内容が異なるファイルはエラーになる。依存解決やクライアント専用 Mod の選別はしない。信頼できる両側対応の jar だけを置き、組み合わせを変えるときは新しい実行 ID を使う。環境変数を解除しても既存プロファイルの jar は消えない。
+
+Java 25 を PATH に置き、標準の英語・GUI スケール 2 で実行する。以下は [統合](../packages/scenario/examples/jei-mekanism-integrated.json) と [専用](../packages/scenario/examples/jei-mekanism-dedicated.json) のシナリオを順に起動する。
+
+```powershell
+.\gradlew.bat build prepareDirectLaunch :packages:runner-cli:runnerJar
+.\scripts\fetch-mods.ps1
+$jar = (Get-Item packages/runner-cli/build/libs/runner-cli-*-all.jar).FullName
+$previous = $env:MCE2E_MODS_DIR
+try {
+    $env:MCE2E_MODS_DIR = "artifacts/mods20"
+    foreach ($mode in "integrated", "dedicated") {
+        java -jar $jar run --headless --scenario "packages/scenario/examples/jei-mekanism-$mode.json" --run-id "mods-$mode-$(New-Guid)"
+        if ($LASTEXITCODE) { throw $mode }
+    }
+} finally { $env:MCE2E_MODS_DIR = $previous }
+```
+
+[drive での再現手順](../scripts/drive-jei-mekanism.ps1) は取得と照合、起動、操作、停止までを行う。既定の Java が異なる場合は `-Java` に Java 25 の実行ファイルを指定する。
+
+```powershell
+.\scripts\drive-jei-mekanism.ps1 -Server integrated
+.\scripts\drive-jei-mekanism.ps1 -Server dedicated
+```
+
+- JEI：チェストで矢印とページ番号を読み、次ページに進む。検索欄をクリックし `drive key --key type --text "diamond pickaxe"` で文字を送る。これはフォーカス先への文字入力で、`handled` は配送を示す。入力結果は `infer` で別に確かめる。検索欄の外をクリックしてから候補をホバーし、ツールチップを読んで R を押す。`RecipesGui` と `Crafting` を照合する。ページ数や座標は Mod 構成・表示設定で変わる。
+- Mekanism：濃縮室を設置し、赤石制御を `high` にして砂 1 個とレッドストーンブロック 20 個を入れる。`low` に変えると蓄電量 900 を使い切って進行度 180 で止まる。3 個を追加し、出力スロット 3 と保存 NBT の `items`（`container:1`）で砂利 1 個、残量 35 を確認する。給電が空のときは `energy_container` が省略される。
+- どちらも明示登録は不要。JEI の一覧は通常のメニュースロットではないため、各候補をスロット番号で取得する代わりにツールチップを使う。濃縮室のスロットはホバーが反映されてからクリックする。
 
 <a id="runner"></a>
 ## run / run-suite：シナリオを実行する
@@ -262,7 +308,7 @@ java -jar $jar run `
 | `waitForElement` | セレクターで指定した要素が操作可能になるまで待つ | 30000 | — |
 | `click` | 要素を待ってクリックする | 10000 | — |
 | `type` | 入力欄を待って `text` を入力する（空文字可） | 10000 | — |
-| `key` | `key` を入力する。拡張入力では `mode`、`ticks`、`expect` を使える | 10000 / 拡張 30000 | 任意 |
+| `key` | `key` を入力する。拡張入力では `mode`、`ticks`、`expect` を使える。`key: type` は空でない `text` を送る拡張入力（`press` のみ。`ticks`、`repeat`、`modifiers` 不可） | 10000 / 拡張 30000 | 任意 |
 | `waitForInferred` | 推定要素の応答が一致するまで待つ | 30000 | 任意 |
 | `assertInferred` | 推定要素を即時照合する | 10000 | 任意 |
 | `clickInferred` | 推定要素をクリックする | 10000 | 任意 |

@@ -160,6 +160,24 @@ class ScenarioParserTest {
     }
 
     @Test
+    void keepsTextEvenWithoutAnExplicitModeOrExpectation() {
+        var scenario = ScenarioParser.parse("{steps:[{action:key,key:type,text:' '}]}", "typing");
+        var step = assertInstanceOf(ScenarioStep.Operation.class, scenario.steps().getFirst());
+        assertEquals("key", step.action());
+        assertEquals(" ", step.request().get("text").getAsString());
+    }
+
+    @Test
+    void rejectsMissingOrIncompatibleKeyTextBeforeLaunch() {
+        for (String args : java.util.List.of("key:type", "key:type,text:42", "key:type,text:''",
+                "key:type,text:x,mode:hold,ticks:2", "key:type,text:x,mode:release", "key:type,text:x,ticks:1",
+                "key:type,text:x,modifiers:[]", "key:type,text:x,repeat:false", "key:escape,text:x")) {
+            assertThrows(ScenarioFormatException.class,
+                    () -> ScenarioParser.parse("{steps:[{action:key," + args + "}]}", "typing"), args);
+        }
+    }
+
+    @Test
     void parsesWaitForElementKeyAndAssertState() {
         Scenario scenario = ScenarioParser.parse("""
                 {

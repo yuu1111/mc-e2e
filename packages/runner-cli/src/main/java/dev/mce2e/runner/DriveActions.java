@@ -36,7 +36,8 @@ final class DriveActions {
         usage.put("screen", "画面の要素ツリーを取得する。例: `drive screen`");
         usage.put("click", "path、label、label-key のいずれかでクリックする。例: `drive click --label-key menu.options`");
         usage.put("text", "click と同じ方法で入力欄を選び、文字を入力する。例: `drive text --path screen/0 --text hello`");
-        usage.put("key", "キーを押す。例: `drive key --key escape` / `drive key --key w --mode hold --ticks 5`");
+        usage.put("key", "キーを押す。例: `drive key --key escape` / `drive key --key w --mode hold --ticks 5`。"
+                + "フォーカス中の入力欄に文字を送るには `drive key --key type --text 'iron ore'`（press のみ）。");
         usage.put("mouse", "GUI 座標でクリックやドラッグ。例: `drive mouse --button left --x 100 --y 50`。ドラッグは --mode drag と --points 配列を指定。座標を省いたクリックは照準に向けて行う。");
         usage.put("look", "視点を角度で指定する。例: `drive look --yaw 90 --pitch 30`");
         usage.put("move", "方向と距離または tick 数を指定して移動する。例: `drive move --direction forward --distance 2`");
@@ -303,8 +304,12 @@ final class DriveActions {
             if (body.has("button")) choice("button", string(body, "button"), "left", "middle", "right");
             if (body.has("x") || body.has("y") || "drag".equals(mode)) validatePosition(body);
         } else {
-            only(body, "key", "repeat", "mode", "ticks", "modifiers");
-            string(body, "key");
+            only(body, "key", "text", "repeat", "mode", "ticks", "modifiers");
+            try {
+                ScenarioParser.validateKey(body, "drive key");
+            } catch (ScenarioFormatException e) {
+                throw new IllegalArgumentException(e.getMessage(), e);
+            }
         }
         if (body.has("modifiers")) {
             if (!body.get("modifiers").isJsonArray()) throw new IllegalArgumentException("--modifiers requires an array");
