@@ -12,6 +12,19 @@ import org.junit.jupiter.api.Test;
 
 class ScenarioParserTest {
     @Test
+    void rejectsAmbiguousTargetsAndInputOnPollingSteps() {
+        for (String step : java.util.List.of(
+                "{action:waitForInferred,op:click,slot:1}",
+                "{action:clickInferred}",
+                "{action:hover,x:8}",
+                "{action:assertServer,target:entity,entityId:2,entity:'minecraft:cow'}",
+                "{action:assertServer,target:blockEntity,x:0,y:1}",
+                "{action:assertServer,target:player,fields:['Items.0']}")) {
+            assertThrows(ScenarioFormatException.class, () -> ScenarioParser.parse("{steps:[" + step + "]}", "query"), step);
+        }
+    }
+
+    @Test
     void parsesFixtureSampleScenario() throws Exception {
         Scenario scenario = ScenarioParser.parse(Path.of("examples/title-smoke.json"));
         assertEquals("title-smoke", scenario.name());

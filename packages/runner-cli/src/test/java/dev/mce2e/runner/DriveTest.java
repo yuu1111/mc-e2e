@@ -82,6 +82,20 @@ class DriveTest {
     }
 
     @Test
+    void readsSelectedServerFieldsThroughTheIntegratedProfile() throws Exception {
+        Path game = open("world");
+        var settings = new BridgeSettings("server", 0, "private-test-value", game.resolve("mce2e-server.json"));
+        var server = new BridgeHttpServer(settings, "test", "1");
+        server.register("POST", "/read", request -> request);
+        server.start();
+        servers.add(server);
+        var result = run(0, "read", "--target", "entity", "--entity", "minecraft:cow", "--fields", "type,health");
+        assertEquals(JsonParser.parseString("{target:entity,entity:'minecraft:cow',fields:[type,health]}"), result);
+        run(2, "read", "--target", "world", "--fields", "time,,seed");
+        run(2, "infer", "--op", "hover");
+    }
+
+    @Test
     void distinguishesRejectedActionsFromSyntaxErrors() throws Exception {
         open("title");
         assertEquals("not_in_world", run(1, "look", "--yaw", "-90", "--pitch", "0").get("message").getAsString());
@@ -96,7 +110,7 @@ class DriveTest {
     void skillDocumentsEveryRequiredVerb() {
         String text = run(0, "skill").get("skill").getAsString();
         for (String name : ("skill start list state screen click text key mouse look move interact place dig attack "
-                + "give teleport command wait shot logs bench fixture observe packs events goto semantic record inspect operate quit stop").split(" ")) {
+                + "give teleport command wait shot logs bench fixture observe packs events goto semantic record inspect operate infer read quit stop").split(" ")) {
             assertTrue(text.contains("- `" + name + "` "), name);
         }
     }

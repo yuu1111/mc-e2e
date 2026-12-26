@@ -1,0 +1,30 @@
+{
+  "name": "inferred-integrated",
+  "server": "integrated",
+  "fixture": "packages/scenario/fixtures/gameplay.json",
+  "steps": [
+    {"action":"assertServer","target":"world","expect":{"success":true,"state":{"dimension":"minecraft:overworld","difficulty":"normal","tickFrozen":false}}},
+    {"action":"assertServer","target":"player","expect":{"success":true,"state":{"gameMode":"creative","selectedSlot":0}}},
+    {"action":"assertServer","target":"entity","entity":"minecraft:cow","expect":{"success":true,"state":{"type":"minecraft:cow","health":10}}},
+    {"action":"key","key":"escape"},
+    {"action":"waitForInferred","labelKey":"menu.options","expect":{"element":{"source":"inferred","labelKey":"menu.options"}}},
+    {"action":"key","key":"escape"},
+    {"action":"command","command":"setblock 0 100 2 minecraft:chest"},
+    {"action":"command","command":"item replace block 0 100 2 container.0 with minecraft:diamond[minecraft:lore=[\"Stage14\"]] 2"},
+    {"action":"observe","target":"block","x":0,"y":100,"z":2,"expect":{"block":"minecraft:chest"}},
+    {"action":"interact","target":"block","x":0,"y":100,"z":2},
+    {"action":"waitForInferred","kind":"slot","slot":0,"expect":{"element":{"source":"inferred","item":"minecraft:diamond","count":2,"name":"Diamond","lore":["Stage14"]}}},
+    {"action":"assertInferred","expect":{"menuType":"minecraft:generic_9x3","title":"Chest"}},
+    {"action":"waitForInferred","kind":"text","text":"Chest","expect":{"element":{"source":"inferred","text":"Chest"}}},
+    {"action":"hover","kind":"slot","slot":0},
+    {"action":"waitForInferred","kind":"slot","slot":0,"expect":{"element":{"hovered":true}}},
+    {"action":"waitForInferred","kind":"tooltip","text":"Diamond","expect":{"element":{"source":"inferred","text":"Diamond"}}},
+    {"action":"waitForInferred","kind":"tooltip","text":"Stage14","expect":{"element":{"source":"inferred","text":"Stage14"}}},
+    {"action":"clickInferred","kind":"slot","slot":0},
+    {"action":"clickInferred","kind":"slot","slot":1},
+    {"action":"waitForInferred","kind":"slot","slot":1,"expect":{"element":{"item":"minecraft:diamond","count":2,"name":"Diamond","lore":["Stage14"]}}},
+    {"action":"assertInferred","kind":"slot","slot":0,"expect":{"element":{"count":0}}},
+    {"action":"assertServer","target":"blockEntity","x":0,"y":100,"z":2,"expect":{"success":true,"state":{"Items":[{"Slot":1,"id":"minecraft:diamond","count":2}]}}},
+    {"action":"key","key":"escape"}
+  ]
+}

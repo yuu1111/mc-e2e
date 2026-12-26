@@ -2,6 +2,87 @@
 
 Minecraft Java Edition 向け E2E / agent テスト基盤（開発中）。
 
+## Stage 14：Mod に手を加えずに画面とサーバーを調べる
+
+まず `drive infer` で画面を調べる。登録がない画面でも、ボタンの翻訳キー、コンテナのスロット、描画された文字を確認できる。次に `drive read` でサーバー側の保存データと照合する。画像比較は配置や色など、見た目を検証するときに使う。
+
+```powershell
+.\gradlew.bat build :packages:runner-cli:runnerJar
+$jar = "packages/runner-cli/build/libs/runner-cli-0.2.0-all.jar"
+$ex = "packages/scenario/examples"
+foreach ($mode in "integrated", "dedicated") {
+    java -jar $jar run --scenario "$ex/inferred-$mode.json" --headless
+    java -jar $jar run --scenario "$ex/nbt-$mode.json" --headless --test-mod
+}
+```
+
+[チェストの例](packages/scenario/examples/inferred-integrated.json) はテスト Mod を使わない。ダイヤの名前と lore を読み、カーソルを合わせてツールチップを確認し、スロット 0 から 1 へ移す。最後にサーバーの `Items` で移動を確認する。[機械の例](packages/scenario/examples/nbt-integrated.json) では、操作には登録済みの UI を使い、状態の判定には `/inspect` ではなく保存 NBT を使う。[両構成の実測](docs/stage14/README.md) を参照。
+
+### 自動推定と明示登録
+
+クライアントの `POST /infer` に `{}` を渡すと、画面クラス、タイトル、メニュータイプと `elements` の一覧を返す。セレクタを指定すると一致する `element` を返す。`source:inferred` は自動取得、`source:explicit` は `SemanticUi` で登録した情報。登録済みの要素では明示情報を優先する。安定した ID や独自操作が必要な場合だけ登録すればよい。
+
+```powershell
+function drive { java -jar $jar drive @args }
+# チェストを開いているセッションで実行
+drive infer --json
+drive infer --slot 0
+drive infer --op hover --slot 0
+drive infer --kind tooltip --text Diamond
+drive infer --op click --slot 0
+drive infer --op click --slot 1
+drive read --target blockEntity --x 0 --y 100 --z 2
+```
+
+```json
+[
+  {"action":"waitForInferred","kind":"slot","slot":0,"expect":{"element":{"item":"minecraft:diamond","count":2}}},
+  {"action":"hover","slot":0},
+  {"action":"waitForInferred","kind":"tooltip","text":"Diamond"},
+  {"action":"clickInferred","slot":0},
+  {"action":"clickInferred","slot":1},
+  {"action":"assertInferred","slot":0,"expect":{"element":{"count":0}}}
+]
+```
+
+`waitForInferred` は条件を満たすまで待つ。`assertInferred` は即時照合、`clickInferred` と `hover` は 1 回だけ操作する。`expect` は応答全体に対する部分一致で、`success:true` が既定。配列は長さと順序も照合する。文字列は言語設定で変わるため、選べるなら `labelKey` や `id` を使う。
+
+要素は `kind`, `slot`, `labelKey`, `text`, `id`, `path`, `x` と `y` で絞り込む。条件はすべて完全一致。候補が複数なら明示登録を優先し、それでも複数なら `ambiguous` を返す。`slot` はメニュー全体での通し番号で、プレイヤーのインベントリ内の番号とは限らない。`hover` とクリックに座標だけを指定すると、その GUI 座標に直接入力する。操作結果の `element` は操作前の値なので、効果は別の読み取りで確認する。
+
+`Screen.children()` からたどれる Widget と `SlotWidget` を対象にする。`kind:text` と `kind:tooltip` は直近の画面で標準の文字描画処理を通った行で、座標は変換後の描画原点を GUI 単位で丸めた値。ツールチップは遅延描画された行を区別する。完全にクリップされた行は除くが、後の描画で覆われたかは判定しない。画像化した文字や独自 GPU 描画は読めない。文字の描画位置だけではクリック可能とは判断しない。ログイン画面など入力値や機密情報を含む画面での取得・結果の共有は避ける。
+
+### サーバーの保存データを読む
+
+`POST /read` は認証済みの読み取り専用 API。接続プレイヤーが 1 人のとき、そのディメンションの状態をサーバースレッドで取得する。チャンクを新たに読み込まず、書き込みやコマンドの実行はしない。任意の Java フィールドや無加工の SNBT を返す機能ではない。
+
+| `target` | 指定 | `state` の内容 |
+| --- | --- | --- |
+| `blockEntity` | `x`, `y`, `z` | 保存 NBT の許可したキー。`Items` や Mod の数値など |
+| `entity` | `entityId` または `entity` | 実行中の ID または指定した種類で最も近い個体。座標、生存、体力などと `nbt` |
+| `player` | なし | 上記に加え、ゲームモード、食料、選択スロット |
+| `world` | なし | ディメンション、難易度、tick の凍結、ゲーム時刻、日内時刻。その他は `GET /state` も参照 |
+
+```powershell
+drive read --target entity --entity minecraft:cow
+drive read --target blockEntity --x 0 --y 100 --z 2 --fields "energy,phase,level"
+```
+
+```json
+{"action":"assertServer","target":"blockEntity","x":0,"y":100,"z":2,"fields":["phase","energy"],"expect":{"state":{"phase":10,"energy":40}}}
+```
+
+`assertServer` はサーバーの応答が一致するまで待つ。`drive read` は 1 回だけ読む。登録された意味値は従来の `/inspect` で読める。保存値と異なる計算結果や、NBT に保存されない状態を調べる場合に使う。
+
+[NBT の取得規則](packages/agent-server/src/main/java/dev/mce2e/server/NbtProjection.java) は全階層で同じ。標準キーに `fields` で最大 32 個を追加できる。ネストする場合は親のキーも指定する。キーは `[A-Za-z][A-Za-z_]{0,30}[0-9]?` に限定し、認証情報や個人情報に関係する名前は拒否する。文字列は登録済みアイテム・BlockEntity の `id`（入力 128 文字以内）以外は返さない。数値は有限値のみ。バイナリ配列、任意の数値列、文字列のリストは返さない。例外は座標・速度・回転の数値ベクトル。
+
+NBT の走査はルートを含む 8 階層、キーの値とリスト要素を合計 1,024 件、1 リスト 128 件まで。上限以降の内容と循環する参照先は展開しない。値が見えなくても元データに存在しないとは限らない。制限は保存 NBT を作った後の走査に対するもので、Mod 自体の保存処理の負荷は制限しない。テスト専用ワールドを使い、機密値を数値フィールドや画面に載せないこと。
+
+### ホバーと録画の比較条件
+
+`hover` でカーソルを移し、`hovered` や実際に描画されたツールチップを待てる。スクリーンショットと録画の撮影時はカーソルを左上に移すため、ホバー判定は撮影前に行う。`operate` の `drag` は引き続き始点と終点の意味上の移動で、押したまま通過した軌跡や速度は検証しない。
+
+録画時のパーティクル一律無効化は見送った。表示量を最小にしてもすべての描画が止まるわけではなく、エフェクトそのものの不具合も見落とすため。比較する場合は、解像度、GUI スケール、言語、リソースをそろえ、通知が消えるのを待つ。同期する整数値から描く不透明な領域を切り出し、同じ進行度どうしで比べる。描画時計、背景の粒子、カーソル点滅などが混ざる場合、全画面のハッシュ一致を合否条件にしない。
+
 ## Stage 13：機械の操作をサーバーと画面の両方で確かめる
 
 [統合](packages/scenario/examples/machine-integrated.json) と [専用](packages/scenario/examples/machine-dedicated.json) の例では、`mce2e_test:machine` を設置し、ダイヤを入れ、出力を設定して 10 tick 動かす。GUI の受付、サーバーでの処理、画面への反映は別々に確認する。[実測記録と再現手順](docs/stage13/README.md) も参照。
@@ -704,6 +785,8 @@ suite の共通情報と区間別成果物は [suite 実行](#suite-実行) を�
 | `record` | `mode`: `start` / `frames` / `ticks` / `stop`、任意 `timeoutMs`（60000） | 録画開始 / 指定枚数の取り込み / tick ごとの同期収録 / AVI 確定 |
 | `operate` | `id`, `op`, 操作により `amount` / `target` | 仮想要素の操作。拒否の検証には `expect` を指定 |
 | `inspect` | 整数 `x`, `y`, `z`、任意 `expect` / `timeoutMs` | サーバーの公開状態の部分一致を待つ |
+| `waitForInferred` / `assertInferred` / `clickInferred` / `hover` | `kind`, `slot`, `labelKey`, `text`, `id`, `path`, `x` と `y` など。任意 `expect`, `timeoutMs` | 要素の待機 / 即時照合 / クリック / マウス移動 |
+| `assertServer` | `target`, 対象に応じた引数、任意 `fields`, `expect`, `timeoutMs` | `/read` の応答が一致するまで待機 |
 | `waitForElement` | selector, 任意 `timeoutMs`（30000） | `/screen` に要素が現れ、enabled になるまで待つ |
 | `click` | selector, 任意 `timeoutMs`（10000） | 要素を待ってから `/click` を呼ぶ |
 | `type` | selector, `text`, 任意 `timeoutMs`（10000） | テキスト入力欄を待ってから `/text` を呼ぶ。`text` は空文字可 |
@@ -1082,6 +1165,7 @@ java -jar packages/runner-cli\build\libs\runner-cli-0.2.0-all.jar run `
 | GET | `/state` | ワールドに入っているか、画面、プレイヤー、ディメンション、統合サーバー、オーバーレイ、プレイヤー位置・回転、チャンク／描画 readiness、タイトルフェード完了、一人称の構え完了、通知クリア |
 | GET | `/screen` | 現在の画面の UI ツリー。画面がなければ `409 NO_SCREEN` |
 | POST | `/semantic` | `id` で意味情報を取得。`op` があれば操作 |
+| POST | `/infer` | 画面の要素一覧、または指定した要素の取得・ホバー・クリック |
 | POST | `/record` | `mode` で録画開始・フレーム取得・終了を指示 |
 | POST | `/click` | 要素を指定してクリック |
 | POST | `/text` | テキスト入力欄の値を設定 |
@@ -1177,6 +1261,7 @@ java -jar packages/runner-cli\build\libs\runner-cli-0.2.0-all.jar run `
 | GET | `/state` | tick、ディメンション、プレイヤー一覧、時刻、天候、seed、難易度、ゲームモード、gamerule、スポーン地点 |
 | POST | `/gameplay` | プレイヤー 1 人に対する `give` / `teleport` / `position` |
 | POST | `/inspect` | 指定座標の BlockEntity が公開した状態を取得 |
+| POST | `/read` | ワールド、プレイヤー、エンティティ、BlockEntity の状態を読み取り専用で取得 |
 | POST | `/events` | サーバーイベントの連番差分 |
 | GET | `/packs` | 読み込んだデータパックの ID |
 | POST | `/command` | サーバーコンソールとしてコマンドを実行し、出力を返す |

@@ -201,6 +201,8 @@ final class Drive {
                     BigDecimal number = new BigDecimal(value);
                     if (!Double.isFinite(number.doubleValue())) throw new NumberFormatException();
                     args.addProperty(key, number);
+                } else if (verb.equals("read") && key.equals("fields")) {
+                    args.add(key, JSON.toJsonTree(value.split(",", -1)));
                 } else if (key.equals("modifiers") || (verb.equals("wait") && (key.equals("client") || key.equals("server")))) {
                     var json = JsonParser.parseString(value);
                     if (key.equals("modifiers") ? !json.isJsonArray() : !json.isJsonObject()) throw new IllegalArgumentException();

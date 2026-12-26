@@ -47,6 +47,7 @@ final class ServerBridge {
         bridge.register("GET", "/packs", request -> mainThread.call(() -> ServerPacks.loaded(server)));
         bridge.register("POST", "/gameplay", request -> mainThread.call(() -> gameplay(server, request)));
         bridge.register("POST", "/inspect", request -> mainThread.call(() -> inspect(server, request)));
+        bridge.register("POST", "/read", request -> mainThread.call(() -> ServerRead.read(server, request)));
         bridge.register("POST", "/command", request -> command(mainThread, server, request));
         bridge.register("POST", "/fixture/apply", request -> fixture(mainThread, server, request));
         bridge.register("POST", "/save", request -> save(mainThread, server));
@@ -589,7 +590,7 @@ final class ServerBridge {
         }
     }
 
-    private static int requiredInt(JsonObject object, String name) {
+    static int requiredInt(JsonObject object, String name) {
         Integer value = optionalInt(object, name);
         if (value == null) {
             throw BridgeException.badRequest(Protocol.INVALID_REQUEST, "Missing required integer field '" + name + "'");
@@ -628,7 +629,7 @@ final class ServerBridge {
         return element.getAsString();
     }
 
-    private static String requiredString(JsonObject request, String name) {
+    static String requiredString(JsonObject request, String name) {
         String value = optionalString(request, name);
         if (value == null) {
             throw BridgeException.badRequest(Protocol.INVALID_REQUEST, "Missing required string field '" + name + "'");

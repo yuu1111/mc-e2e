@@ -141,6 +141,8 @@ public final class ScenarioParser {
                 }
                 yield new ScenarioStep.Key(key, modifiers, repeat, timeout(step, DEFAULT_ACTION_TIMEOUT_MS, context));
             }
+            case "waitForInferred", "assertInferred", "clickInferred", "hover", "assertServer" ->
+                    operation(step, action, context);
             case "inspect" -> {
                 for (String axis : List.of("x", "y", "z")) requiredInt(step, axis, context);
                 yield operation(step, action, context);
@@ -195,6 +197,7 @@ public final class ScenarioParser {
 
     private static ScenarioStep.Operation operation(JsonObject step, String action, String context) {
         long timeout = timeout(step, switch (action) {
+            case "waitForInferred", "assertServer" -> DEFAULT_WAIT_TIMEOUT_MS;
             case "goto" -> 15000;
             case "record" -> 60000;
             default -> DEFAULT_ACTION_TIMEOUT_MS;
@@ -210,11 +213,78 @@ public final class ScenarioParser {
         }
         JsonObject request = step.deepCopy();
         request.remove("expect");
-        request.addProperty("timeoutMs", timeout);
+        if (action.endsWith("Inferred") || action.equals("hover") || action.equals("assertServer")) {
+            request.remove("action");
+            request.remove("timeoutMs");
+            if (action.equals("assertServer")) {
+                validateRead(request, context);
+            } else {
+                if (request.has("op")) throw new ScenarioFormatException(context + ": op is determined by action");
+                if (action.equals("clickInferred")) request.addProperty("op", "click");
+                if (action.equals("hover")) request.addProperty("op", "hover");
+                validateInfer(request, context);
+            }
+        } else {
+            request.addProperty("timeoutMs", timeout);
+        }
         JsonObject expected = optionalObject(step, "expect", context);
         if (expected == null) expected = new JsonObject();
         if (!action.endsWith("Event") && !action.endsWith("Semantic") && !expected.has("success")) expected.addProperty("success", true);
         return new ScenarioStep.Operation(action, request, expected, timeout);
+    }
+
+    public static void validateInfer(JsonObject body, String context) {
+        only(body, context, "op", "kind", "slot", "labelKey", "text", "id", "path", "x", "y");
+        String op = body.has("op") ? requiredString(body, "op", context) : "read";
+        if (!List.of("read", "click", "hover").contains(op)) {
+            throw new ScenarioFormatException(context + ": unknown infer operation");
+        }
+        if (!op.equals("read") && body.size() == 1) {
+            throw new ScenarioFormatException(context + ": " + op + " requires a selector");
+        }
+        for (String key : List.of("kind", "labelKey", "text", "id", "path")) {
+            if (body.has(key)) requiredString(body, key, context);
+        }
+        if (body.has("slot") && requiredInt(body, "slot", context) < 0) {
+            throw new ScenarioFormatException(context + ": negative slot");
+        }
+        if (body.has("x") || body.has("y")) {
+            requiredInt(body, "x", context);
+            requiredInt(body, "y", context);
+        }
+    }
+
+    public static void validateRead(JsonObject body, String context) {
+        if (body.has("fields")) {
+            List<String> fields = stringArray(body, "fields", context);
+            if (!body.get("fields").isJsonArray() || fields.size() > 32
+                    || fields.stream().anyMatch(key -> !key.matches("[A-Za-z][A-Za-z_]{0,30}[0-9]?"))) {
+                throw new ScenarioFormatException(context + ": fields must be an array of up to 32 simple keys");
+            }
+        }
+        switch (requiredString(body, "target", context)) {
+            case "player", "world" -> only(body, context, "target", "fields");
+            case "blockEntity" -> {
+                only(body, context, "target", "fields", "x", "y", "z");
+                for (String axis : List.of("x", "y", "z")) requiredInt(body, axis, context);
+            }
+            case "entity" -> {
+                only(body, context, "target", "fields", "entity", "entityId");
+                if (body.has("entity") == body.has("entityId")) {
+                    throw new ScenarioFormatException(context + ": specify exactly one of entity and entityId");
+                }
+                if (body.has("entity")) requiredString(body, "entity", context);
+                else requiredInt(body, "entityId", context);
+            }
+            default -> throw new ScenarioFormatException(context + ": unknown server read target");
+        }
+    }
+
+    private static void only(JsonObject body, String context, String... keys) {
+        List<String> allowed = List.of(keys);
+        for (String key : body.keySet()) {
+            if (!allowed.contains(key)) throw new ScenarioFormatException(context + ": unexpected argument " + key);
+        }
     }
 
     private static SnapshotDiff.Rect rectangle(JsonElement value, String context) {

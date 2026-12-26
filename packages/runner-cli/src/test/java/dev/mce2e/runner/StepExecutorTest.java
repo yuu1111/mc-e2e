@@ -53,6 +53,14 @@ class StepExecutorTest {
             state.set(request);
             return Map.of("success", true);
         });
+        server.register("POST", "/infer", request -> {
+            if (request.has("op")) {
+                state.set(request);
+                return Map.of("success", true);
+            }
+            return state.get().has("op") ? Map.of("success", true, "element", Map.of("slot", 0))
+                    : Map.of("success", false, "reason", "not_found");
+        });
         server.register("POST", "/semantic", request -> Map.of("success", true,
                 "semantic", Map.of("id", "power", "state", Map.of("checked", false))));
         server.register("POST", "/events", request -> {
@@ -104,6 +112,25 @@ class StepExecutorTest {
         assertTrue(executor.execute(new ScenarioStep.AssertState(json("{\"screen\":\"SelectWorldScreen\"}"), null), 3).success());
         assertTrue(executor.execute(new ScenarioStep.TypeText(new ElementSelector("screen/0", null, null), "abc", 1000), 4).success());
         assertTrue(executor.execute(new ScenarioStep.Key("escape", List.of(), false, 1000), 5).success());
+    }
+
+    @Test
+    void inferredStepsUseSelectorsWithoutLeakingActionOrTimeoutIntoTheBridge() {
+        var steps = ScenarioParser.parse("""
+                {"steps":[
+                  {"action":"assertInferred","slot":0,"expect":{"success":false,"reason":"not_found"}},
+                  {"action":"hover","slot":0,"timeoutMs":2000},
+                  {"action":"waitForInferred","slot":0,"expect":{"element":{"slot":0}}},
+                  {"action":"clickInferred","labelKey":"menu.options"}
+                ]}
+                """, "inferred").steps();
+        var executor = new StepExecutor(client, null, tempDir.resolve("scenario.json"), profile, false);
+        executor.execute(steps.get(0), 0);
+        executor.execute(steps.get(1), 1);
+        assertEquals(json("{op:hover,slot:0}"), state.get());
+        executor.execute(steps.get(2), 2);
+        executor.execute(steps.get(3), 3);
+        assertEquals(json("{op:click,labelKey:'menu.options'}"), state.get());
     }
 
     @Test

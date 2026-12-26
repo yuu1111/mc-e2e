@@ -43,6 +43,7 @@ final class ClientBridge {
         dev.mce2e.protocol.GameEvents.register(server, true);
         server.register("POST", "/goto", request -> ServerActions.navigate(request, mainThread));
         server.register("GET", "/screen", request -> screen(mainThread));
+        server.register("POST", "/infer", request -> mainThread.call(() -> InferredUi.execute(minecraft.gui.screen(), request)));
         VideoRecorder.register(server, screenshotService);
         server.register("POST", "/semantic", request -> mainThread.call(() -> {
             String id = requiredString(request, "id");
@@ -239,7 +240,7 @@ final class ClientBridge {
         });
     }
 
-    private static Map<String, ?> operate(Screen screen, Api.UiNode node, JsonObject request) {
+    static Map<String, ?> operate(Screen screen, Api.UiNode node, JsonObject request) {
         if (node == null) return rejected("not_found");
         if (!node.semantic().actionable()) return rejected("not_actionable");
         String op = requiredString(request, "op");

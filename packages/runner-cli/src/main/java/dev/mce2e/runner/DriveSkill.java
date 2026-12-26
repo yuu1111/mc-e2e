@@ -25,10 +25,17 @@ final class DriveSkill {
                 ```
 
                 画面確認は意味・状態・イベントを優先する。screen に semantic があれば role、name、state、value、actionable を読み、
-                ID で操作する。なければ labelKey、label、path を使う。画像比較は見た目の検証だけに使う。
+                ID で操作する。明示情報がなければ `drive infer` で一覧を読み、候補を一つに絞る。
+                source:explicit は明示登録、inferred は自動取得。クリックや hover の element は操作前の値。
+                `drive infer --slot 0 --op hover` 後は描画を待ち、再度 infer でツールチップを確認する。
+                `drive infer --label-key menu.options --op click` などで操作し、効果は画面やサーバーで照合する。
+                例: `drive read --target blockEntity --x 0 --y 100 --z 2`。画像比較は見た目の検証だけに使う。
+                Mod の数値キーは `--fields "energy,phase"` で追加する。NBT は深さ 8、合計 1024 件、リスト 128 件まで。
+                任意文字列や秘密名は取得できない。省略は値の不存在を意味しない。画面に機密情報を表示しない。
                 fps は再生速度。frames は描画枚数だけを指定する。動的収録は tick freeze 後に録画開始し、
                 `drive record --mode ticks --frames 5 --x 0 --y 100 --z 2 --id gauge --field phase` を使う。
                 inspect と意味情報の整数値が毎 tick 1 増える場面に限る。終了後は録画を止め tick unfreeze する。
+                粒子と描画時計は同期しないので、通知が消えてから同じ進行度の不透明な領域を比較する。
                 仮想要素の operate は受付結果。効果は inspect、semantic、events で照合し、拒否は reason を読む。
 
                 ## 接続と出力

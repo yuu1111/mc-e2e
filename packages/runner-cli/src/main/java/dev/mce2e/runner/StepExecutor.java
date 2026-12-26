@@ -262,6 +262,8 @@ public final class StepExecutor {
         if (step.action().endsWith("Semantic")) return semantic(step);
         if (step.action().equals("markEvents") || step.action().endsWith("Event")) return event(step);
         String path = switch (step.action()) {
+            case "waitForInferred", "assertInferred", "clickInferred", "hover" -> "/infer";
+            case "assertServer" -> "/read";
             case "inspect" -> "/inspect";
             case "operate" -> "/semantic";
             case "goto" -> "/goto";
@@ -271,12 +273,12 @@ public final class StepExecutor {
             default -> throw new IllegalArgumentException("Unknown operation: " + step.action());
         };
         Map<String, Object> details = new LinkedHashMap<>();
-        boolean inspect = step.action().equals("inspect");
-        if (inspect) ensureServer(step.timeoutMs());
-        if (inspect || step.action().equals("observe")) {
+        boolean serverQuery = step.action().equals("inspect") || step.action().equals("assertServer");
+        if (serverQuery) ensureServer(step.timeoutMs());
+        if (serverQuery || step.action().equals("observe") || step.action().equals("waitForInferred")) {
             try {
                 ConditionPoller.await("observation " + step.expect(), step.timeoutMs(), () -> {
-                    JsonObject actual = (inspect ? server : client).postData(path, step.request(), step.timeoutMs());
+                    JsonObject actual = (serverQuery ? server : client).postData(path, step.request(), step.timeoutMs());
                     details.put("result", actual);
                     return JsonMatcher.matches(step.expect(), actual);
                 });

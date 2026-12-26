@@ -5,6 +5,8 @@ import com.google.gson.JsonObject;
 import dev.mce2e.protocol.Protocol;
 import dev.mce2e.scenario.ElementSelector;
 import dev.mce2e.scenario.FixtureFormatException;
+import dev.mce2e.scenario.ScenarioFormatException;
+import dev.mce2e.scenario.ScenarioParser;
 import dev.mce2e.scenario.WorldFixtureParser;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -19,6 +21,8 @@ final class DriveActions {
 
     static Map<String, String> usage() {
         Map<String, String> usage = new LinkedHashMap<>();
+        usage.put("infer", "セレクタなしで画面全体を読む。--kind / --slot / --label-key / --text / --id / --path / --x と --y で絞る。--op read|hover|click（既定 read）。");
+        usage.put("read", "サーバーの状態を読む。--target player|world|blockEntity|entity。blockEntity は --x --y --z、entity は --entity minecraft:cow または --entity-id 数値を指定。--fields a,b で既定項目に公開可能な値を追加（最大 32 キー、world は追加なし）。");
         usage.put("inspect", "サーバーの公開状態を取得。`drive inspect --x 0 --y 100 --z 2`");
         usage.put("operate", "`drive operate --id slider --op set --amount 4`。scroll は相対量、drag は --target ID、click は引数なし。");
         usage.put("semantic", "Mod の意味情報を ID で読む。`drive semantic --id power`。操作は `drive click --id power`。");
@@ -64,6 +68,16 @@ final class DriveActions {
             body.remove("timeoutMs");
         }
         switch (verb) {
+            case "read", "infer" -> {
+                boolean read = verb.equals("read");
+                try {
+                    if (read) ScenarioParser.validateRead(body, "drive read");
+                    else ScenarioParser.validateInfer(body, "drive infer");
+                } catch (ScenarioFormatException e) {
+                    throw new IllegalArgumentException(e.getMessage(), e);
+                }
+                return (read ? require(server, "server") : require(client, "client")).postData("/" + verb, body, timeout);
+            }
             case "inspect" -> {
                 only(body, "x", "y", "z");
                 for (String axis : List.of("x", "y", "z")) integer(body, axis, Integer.MIN_VALUE, Integer.MAX_VALUE);

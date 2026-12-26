@@ -9,7 +9,11 @@
     "MessageBoxMixin",
     "ClipboardManagerMixin",
     "MiningMixin",
-    "MouseHandlerMixin"
+    "MouseHandlerMixin",
+    "GuiFrameMixin",
+    "ScreenRenderMixin",
+    "TooltipRenderMixin",
+    "TextRenderMixin"
   ],
   "mixins": [],
   "injectors": {
