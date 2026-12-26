@@ -19,6 +19,12 @@ final class DriveLifecycle {
 
     static JsonObject start(Path root, String id, boolean dedicated, boolean headless, Path fixtureFile,
                             RunnerOptions.Loader loader, boolean gradle, Path production, boolean testMod, String previous) throws IOException {
+        return ProcessDiagnostics.monitor(() -> launch(root, id, dedicated, headless, fixtureFile, loader,
+                gradle, production, testMod, previous));
+    }
+
+    private static JsonObject launch(Path root, String id, boolean dedicated, boolean headless, Path fixtureFile,
+                                     RunnerOptions.Loader loader, boolean gradle, Path production, boolean testMod, String previous) throws IOException {
         RunnerOptions.validateLaunch(gradle, production);
         Path profileDir = root.resolve("profile/drive").resolve(id);
         Path artifacts = root.resolve("artifacts/drive").resolve(id);
@@ -73,6 +79,7 @@ final class DriveLifecycle {
             client.waitReady(options.startupTimeoutMs(), clientProcess,
                     profile.clientGameDir().resolve("logs/latest.log"), profile.clientGradleLog());
             if (!gradle) DriveOwnership.save(profile.clientGameDir(), "client", clientProcess, client.port(), clientToken);
+            ProcessDiagnostics.phase(fixture == null ? "title" : "fixture");
             if (fixture == null) {
                 JsonObject title = new JsonObject();
                 title.addProperty("screen", "TitleScreen");
@@ -100,8 +107,10 @@ final class DriveLifecycle {
             if (dedicated) result.addProperty(gradle ? "serverLauncherPid" : "serverPid", serverProcess.pid());
             result.addProperty("profileDir", profileDir.toString());
             result.addProperty("artifactsDir", artifacts.toString());
+            ProcessDiagnostics.check();
             return result;
         } catch (IOException | RuntimeException | Error failure) {
+            ProcessDiagnostics.phase("shutdown");
             try {
                 if (clientProcess != null && clientProcess.isAlive()) {
                     ScenarioRunner.stopClient(client.discoveryMatchesExpected() ? client : null, clientProcess);

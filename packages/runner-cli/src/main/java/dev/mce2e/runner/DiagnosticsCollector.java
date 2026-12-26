@@ -186,9 +186,11 @@ public final class DiagnosticsCollector {
         if (profile == null) {
             return;
         }
+        copyIfExists(profile.profileDir().resolve("client-exit.json"), artifactsDir.resolve("client-exit.json"), repoRoot);
         copyIfExists(profile.clientGameDir().resolve("logs/latest.log"), artifactsDir.resolve("client.log"), repoRoot);
         copyIfExists(profile.clientGradleLog(), artifactsDir.resolve("client-gradle.log"), repoRoot);
         if (dedicated) {
+            copyIfExists(profile.profileDir().resolve("server-exit.json"), artifactsDir.resolve("server-exit.json"), repoRoot);
             copyIfExists(profile.serverGameDir().resolve("logs/latest.log"), artifactsDir.resolve("server.log"), repoRoot);
             copyIfExists(profile.serverGradleLog(), artifactsDir.resolve("server-gradle.log"), repoRoot);
         }

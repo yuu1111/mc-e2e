@@ -66,7 +66,7 @@ public final class SuiteRunner {
                     scenarios.add(skippedSummary(entry, "skipped after previous failure"));
                 }
             } else {
-                GroupResult result = runGroup(group, profile, artifacts);
+                GroupResult result = ProcessDiagnostics.monitor(() -> runGroup(group, profile, artifacts));
                 scenarios.addAll(result.scenarios());
                 metadata.put("artifacts", relative(artifacts));
                 metadata.put("profile", relative(profile));
@@ -192,6 +192,7 @@ public final class SuiteRunner {
                 timings.put("clientStartupMs", ScenarioRunner.elapsedMs(stageStart));
             }
             if (group.fixture() != null) {
+                ProcessDiagnostics.phase("fixture");
                 stageStart = System.nanoTime();
                 try {
                     new FixtureSetup(client, server, profile, options, group.fixture(), clientProcess, serverProcess, group.serverMode())
@@ -258,12 +259,20 @@ public final class SuiteRunner {
                     suiteFailure = new StepFailure("Could not flush world: " + e.getMessage(), null, null, null);
                 }
             }
+            ProcessDiagnostics.phase("shutdown");
             try {
                 ScenarioRunner.stopClient(client, clientProcess);
             } finally {
                 if (dedicated) {
                     DedicatedServerManager.stop(server, serverProcess);
                 }
+            }
+        }
+        if (suiteFailure == null) {
+            try {
+                ProcessDiagnostics.check();
+            } catch (BridgeClient.BridgeStartupException e) {
+                suiteFailure = new StepFailure(e.getMessage(), null, null, null);
             }
         }
         if ((clientProcess != null && clientProcess.isAlive()) || (serverProcess != null && serverProcess.isAlive())

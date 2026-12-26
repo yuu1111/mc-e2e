@@ -16,6 +16,7 @@ final class ClientRuntime {
     private final FootingRender footing = new FootingRender();
     private BridgeHttpServer bridge;
     private ScreenshotService screenshots;
+    private boolean firstTick = true;
 
     void initialize() {
         logJvmStart("client-jvm-start");
@@ -69,6 +70,10 @@ final class ClientRuntime {
     }
 
     void tick(Minecraft minecraft) {
+        if (firstTick) {
+            firstTick = false;
+            logStartup("first-tick");
+        }
         HeadlessMode.guard(minecraft);
         GameInput.tick(minecraft);
         Gameplay.tick(minecraft);
@@ -94,7 +99,7 @@ final class ClientRuntime {
         }
     }
 
-    private static void logStartup(String marker) {
+    static void logStartup(String marker) {
         String epoch = System.getenv("MCE2E_LAUNCH_EPOCH_MS");
         if (epoch == null) {
             return;

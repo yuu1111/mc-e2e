@@ -25,6 +25,10 @@ public final class ScenarioRunner {
     }
 
     public int run(Scenario scenario, Path scenarioPath, WorldFixture fixture) {
+        return ProcessDiagnostics.monitor(() -> runScenario(scenario, scenarioPath, fixture));
+    }
+
+    private int runScenario(Scenario scenario, Path scenarioPath, WorldFixture fixture) {
         try {
             options.validateOutputs();
             options.validateInputs(scenarioPath, scenario.fixture(), fixture);
@@ -104,6 +108,7 @@ public final class ScenarioRunner {
                 timings.put("clientStartupMs", elapsedMs(stageStart));
             }
             if (fixture != null) {
+                ProcessDiagnostics.phase("fixture");
                 stageStart = System.nanoTime();
                 try {
                     new FixtureSetup(client, server, profile, options, fixture, clientProcess, serverProcess, scenario.serverMode())
@@ -175,9 +180,17 @@ public final class ScenarioRunner {
                 System.err.println("Could not flush world before termination: " + e.getMessage());
             }
         }
+        ProcessDiagnostics.phase("shutdown");
         stopClient(client, clientProcess);
         if (dedicated) {
             DedicatedServerManager.stop(server, serverProcess);
+        }
+        if (failure == null) {
+            try {
+                ProcessDiagnostics.check();
+            } catch (BridgeClient.BridgeStartupException e) {
+                failure = new StepFailure(e.getMessage(), null, null, null).withContext(-1, "shutdown");
+            }
         }
         if (preparedFixture != null) {
             try {

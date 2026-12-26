@@ -60,7 +60,7 @@ public final class ProcessLauncher {
         } else {
             environment.remove("MCE2E_HEADLESS");
         }
-        return builder.start();
+        return ProcessDiagnostics.track(builder.start(), options, profile.profileDir(), "client");
     }
 
     public static Process startServer(
@@ -86,7 +86,7 @@ public final class ProcessLauncher {
         environment.put("MCE2E_SERVER_PORT", Integer.toString(serverPort));
         environment.put("MCE2E_SERVER_TOKEN", serverToken);
         installMods(options, profile.serverGameDir(), ModSide.SERVER);
-        return builder.start();
+        return ProcessDiagnostics.track(builder.start(), options, profile.profileDir(), "server");
     }
 
     enum ModSide { CLIENT, SERVER }
@@ -244,6 +244,7 @@ public final class ProcessLauncher {
         if (process == null) {
             return;
         }
+        ProcessDiagnostics.terminating(process);
         List<ProcessHandle> descendants = process.descendants().toList();
         for (ProcessHandle descendant : descendants) {
             descendant.destroy();

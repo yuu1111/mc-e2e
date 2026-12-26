@@ -55,6 +55,7 @@ public final class StepExecutor {
     }
 
     public StepResult execute(ScenarioStep step, int index) {
+        ProcessDiagnostics.phase("steps");
         try {
             return perform(step, index);
         } catch (StepFailure failure) {
@@ -75,6 +76,7 @@ public final class StepExecutor {
     private StepResult perform(ScenarioStep step, int index) {
         long start = System.nanoTime();
         try {
+            ProcessDiagnostics.check();
             Outcome outcome = switch (step) {
                 case ScenarioStep.WaitForScreen s -> waitForScreen(s);
                 case ScenarioStep.WaitForState s -> waitForState(s);

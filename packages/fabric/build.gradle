@@ -144,6 +144,7 @@ tasks.register('writeDirectLaunchArgs') {
                         '-Dlog4j.configurationFile=' + logConfig.toURI(), '-Dfabric.addMods=' + mods,
                         '-classpath', cp, 'net.fabricmc.loader.impl.launch.knot.Knot' + side.capitalize()]
             if (isClient) {
+                args.add(0, '-XX:StackShadowPages=32')
                 args += ['--username', 'Mce2eDev', '--uuid', '00000000-0000-4000-8000-000000000009',
                          '--accessToken', '0', '--version', metadata.minecraft, '--gameDir', '.',
                          '--assetsDir', props.assets_root, '--assetIndex', props.asset_index]

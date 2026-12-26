@@ -9,7 +9,8 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 final class StartupMarkers {
-    private static final Pattern MARKER = Pattern.compile("mc-e2e startup: (\\S+) (\\d+) ms after launch");
+    static final Pattern MARKER = Pattern.compile("mc-e2e startup: (client-jvm-start|client-mod-init|client-started|"
+            + "first-frame|first-present|first-tick|resources-ready|server-jvm-start|server-mod-init|server-ready) ([0-9]{1,12}) ms after launch");
 
     private StartupMarkers() {}
 
@@ -33,6 +34,10 @@ final class StartupMarkers {
             case "client-jvm-start" -> "clientJvmStartAfterLaunchMs";
             case "client-mod-init" -> "clientModInitAfterLaunchMs";
             case "client-started" -> "clientStartedAfterLaunchMs";
+            case "first-frame" -> "firstFrameAfterLaunchMs";
+            case "first-present" -> "firstPresentAfterLaunchMs";
+            case "first-tick" -> "firstTickAfterLaunchMs";
+            case "resources-ready" -> "resourcesReadyAfterLaunchMs";
             case "server-jvm-start" -> "serverJvmStartAfterLaunchMs";
             case "server-mod-init" -> "serverModInitAfterLaunchMs";
             case "server-ready" -> "serverReadyAfterLaunchMs";

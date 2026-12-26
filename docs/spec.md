@@ -1214,13 +1214,34 @@ java -jar $jar drive shot --stage all --out artifacts/view.png
 
 - 固定 sleep ではなく、200ms 間隔の条件ポーリングで画面名・state・要素の出現を待つ。タイトル撮影は `titleFadeComplete: true`、ワールド撮影は `chunksLoaded` / `sectionQueueEmpty` / `playerSectionCompiled` / `firstPersonSettled` / `notificationsClear` を待つ。`firstPersonSettled` には HUD の選択アイテム名ツールチップが消えていることも含まれる。
 - タイムアウト時は失敗メッセージに加えて、現在の画面、クライアント state、サーバー state、直近のクライアントログ（専用サーバーではサーバーログも）を標準エラーと `diagnostics.json` に出す。
-- ブリッジの起動待ち中に子プロセスが終了したら、終了コードが 0 でも失敗とする。対象側、PID、終了コード（10 進と 16 進）、終了を検知した時刻、ログ末尾を報告する。
+- 子プロセスの予期しない終了では、対象側、PID、終了コード（10 進と 16 進）、検出時刻を報告する。
 - ステップは最初の失敗で停止し、後続ステップは実行しない。
 - 失敗時はクライアント／サーバーを停止する前に state / screen / screenshot / diagnostics を収集し、停止後に両方のログをコピーする。停止はクライアント→サーバーの順。 サーバーの `stop` コマンドが応答前に HTTP 接続を閉じるのを防ぐため、サーバー側ブリッジは停止時に処理中の応答を最大 1 秒待つ。コマンドの拒否や通信エラーは引き続き報告する。
 
-Windows で `0xC000041D`（符号付きでは `-1073740771`）が出た場合は、描画スレッドの最終行を確認する。RTX 3060 で 3 プロセスを並列起動した際、Vulkan のデバイス拡張一覧を出した後、SDL のウィンドウ作成成功を記録する前に終了した例がある。Java 例外、JVM のクラッシュログ、Windows の障害記録がなく、同じ設定の 3 並列でも再現しなかった。終了コードだけではドライバーや並列起動を原因と特定できない。ログを残し、対象 PID の終了を確認して別の実行 ID で単独起動する。再発時は PID と観測時刻を Windows のイベントログ、WER、`hs_err_pid*.log` と照合する。自動再試行で元の失敗を隠さない。
+#### 子プロセスが途中で終了したとき
 
-タイトル画面・ワールド・プレイヤーの準備待ちでプロセスが終了した場合、フィクスチャはタイムアウトを待たず PID、終了コードと検出時刻を報告する。`0xC0000409` や `0xC0000005` などの異常終了では、ブリッジが起動済みでもその後のログと OS の記録を確認する。Windows の複数ジョブが同時に `0xC000013A`（`STATUS_CONTROL_C_EXIT`）で終了した場合は、共通のコンソール制御やホストの停止を調べる。4 並列だけでは再現せず、終了コードから送信元やメモリ不足は判定できない。実行ごとに ID を分け、時刻・PID・終了コードとホストのメモリ使用量を残す。ホストが不安定な場合は未完了分を別 ID で直列実行する。通常表示や直列実行でも異常終了は起こり得る。1 件だけ `BindException` になったときは一斉中断とは分けて調べる。
+`run`、`run-suite`、`drive start` はブリッジ起動、タイトル画面、ワールドやプレイヤーの準備、ステップの条件待ちで子プロセスの終了を確認する。専用サーバーでは待機対象と反対側の終了も調べる。停止処理に入る前は終了コード 0 でも失敗とし、自動で再試行しない。停止中の正常終了とランナーが強制終了した結果は障害として記録しない。`drive start` が成功してランナーが終了した後は監視しない。
+
+最初に終了を検出した時点で、実行プロファイル直下に `client-exit.json` または `server-exit.json` を保存する。複数区間の suite は `groups/<番号>/` ごとに分かれる。`run` と suite の失敗時はログと一緒に成果物にもコピーする。ランナーまで同時に停止した場合や書き込みに失敗した場合は記録が残らないことがある。
+
+- `pidKind` が `game` ならゲーム、`gradle-launcher` なら Gradle 起動プロセスの PID と終了コード。後者をゲームの障害コードとして扱わない。`startedAt`（取得できた場合）と `detectedAt` は UTC。後者は例外発生時刻ではなく、ランナーが終了を検出した時刻。
+- `phase` は起動、タイトル待ち、フィクスチャ、ステップ、停止のどこで検出したかを示す。ローダー、起動方式、headless、テスト Mod の指定、外部 Mod ディレクトリ指定の有無、OS、ランナーの Java、論理 CPU 数、取得できた総メモリと空きメモリも記録する。空きメモリは終了検出後の値で、障害時のピークや VRAM ではない。
+- `jvmCrashFile` はゲームディレクトリ直下の `hs_err_pid*.log` の有無。`launcherTail` と `latestTail` は各ログ末尾 64 KiB の最大 20 行を既知の分類名か `[masked]` で示す。`startupMarkers` は同じ範囲に残る既知の起動時刻（起動要求からのミリ秒）。対応する書式があれば Vulkan、GPU ベンダー、ドライバー、SDL の情報も抽出する。引数、トークン、ログ本文はこの JSON に転記しない。元ログやダンプの共有前には秘密情報を確認する。
+
+`timings.json` の `firstFrameAfterLaunchMs` は最初の描画処理への進入、`firstPresentAfterLaunchMs` は最初の `GpuSurface.present()` からの復帰、`firstTickAfterLaunchMs` はエージェントの初回 tick、`resourcesReadyAfterLaunchMs` は初期ロード完了処理への進入を示す。画面表示の成功や操作可能な状態は時刻だけでは判定しない。
+
+#### Windows での切り分け
+
+1. 実行 ID、PID、起動時刻と終了検出時刻を控え、ゲームログと起動ログを保存する。時刻の基準を揃え、イベント ビューアーの Application（Application Error、Windows Error Reporting）と System（ディスプレイ、リソース不足）、WER のレポート、JVM のクラッシュログを照合する。PID は再利用されるため、時刻も照合する。
+2. `0xC000013A`（`STATUS_CONTROL_C_EXIT`）が複数ジョブで重なったら、共通のコンソール制御、ホストの停止やキャンセルを先に調べる。コードだけでは送信元やメモリ不足は分からない。ブリッジの待ち受け前の `BindException` はポートの問題として分ける。
+3. `0xC000041D` では Vulkan 拡張の列挙後、SDL ウィンドウ作成の記録前に終了した例がある。一方 `0xC0000005`（アクセス違反）と `0xC0000409`（高速失敗）では、SDL ウィンドウ作成とブリッジ待ち受けの記録後、OpenAL 初期化の記録前に終了した例がある。最後のログ行は例外を起こしたモジュールを示すものではない。
+4. 元の証拠を残し、対象 PID の停止を確認して別 ID で単独起動する。外部 Mod なしの `title-screen` を基準に、並列数、通常表示と headless、起動方式、ローダー、追加 Mod を一つずつ変える。負荷が高いときは直列化し、RAM・コミット量と VRAM も記録する。直列や通常表示でも再発し得る。
+
+Windows 11、RTX 3060、NVIDIA 617.42 では、外部 Mod なしの Fabric direct・headless の 3 並列で 9 回中 1 回が `0xC0000005` で終了した。デバッガ付きでは 15 回、OBS と Overwolf の Vulkan レイヤーの既定条件と無効条件では各 12 回とも再発しなかった。Epic のレイヤー定義読み込みエラーは成功時にも出た。該当する Windows 障害記録や JVM クラッシュログは確認できず、WER サービスも無効だった。ドライバー、レイヤー、Mixin、ブリッジのいずれが原因かは特定できていない。
+
+Fabric の開発用クライアントは配布版と NeoForge に合わせて `-XX:StackShadowPages=32` を指定する。これで異常終了を防げると確認したわけではない。ランナーにまでこの指定を継承させると Windows の Java 25 で `Process.onExit()` の補助スレッドが `StackOverflowError` になる例があるため、`JDK_JAVA_OPTIONS` で一律に指定しない。
+
+#### 実行結果とログ
 
 `artifacts/runs/<run-id>/<scenario-name>/`（scenario name はファイル名として安全な文字列に正規化）:
 
@@ -1235,6 +1256,7 @@ Windows で `0xC000041D`（符号付きでは `-1073740771`）が出た場合は
 | `diff.png` | snapshot 不一致時 | snapshot と actual の差分画像 |
 | `state.json` / `screen.json` / `server-state.json` | 失敗時 | 取得できた state / UI tree |
 | `diagnostics.json` | 失敗時 | エラー、現在画面、state、直近ログ |
+| `client-exit.json` / `server-exit.json` | 予期しない終了の検出時 | プロセス、起動条件、検出段階、ログの分類と起動時刻 |
 | `client.log` / `client-gradle.log` | 失敗時 | クライアントの Minecraft ログと Gradle 出力 |
 | `server.log` / `server-gradle.log` | 失敗時（専用サーバー） | 専用サーバーの Minecraft ログと Gradle 出力 |
 

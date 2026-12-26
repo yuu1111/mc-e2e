@@ -14,10 +14,12 @@ public final class ConditionPoller {
     public static void await(String description, long timeoutMs, long intervalMs, BooleanSupplier condition) {
         long deadline = System.nanoTime() + timeoutMs * 1_000_000L;
         while (true) {
+            ProcessDiagnostics.check();
             if (condition.getAsBoolean()) {
                 return;
             }
             if (System.nanoTime() >= deadline) {
+                ProcessDiagnostics.check();
                 throw new StepFailure("Timed out after " + timeoutMs + " ms waiting for " + description, null, null, null);
             }
             try {

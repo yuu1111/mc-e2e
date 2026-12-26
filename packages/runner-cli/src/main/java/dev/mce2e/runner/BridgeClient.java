@@ -48,9 +48,9 @@ public final class BridgeClient {
         long deadline = System.nanoTime() + timeoutMs * 1_000_000L;
         String lastError = "discovery file not found";
         while (System.nanoTime() < deadline) {
+            ProcessDiagnostics.check();
             if (process != null && !process.isAlive()) {
-                throw new BridgeStartupException(exitMessage(process) + " while waiting for the " + expectedSide
-                        + " bridge.\n" + logTail(latestLog, gradleLog, 25));
+                throw new BridgeStartupException(exitMessage(process) + " while waiting for the " + expectedSide + " bridge.");
             }
             try {
                 if (Files.isRegularFile(discoveryFile)) {
@@ -75,6 +75,7 @@ public final class BridgeClient {
                 throw new BridgeStartupException("Interrupted while waiting for the " + expectedSide + " bridge");
             }
         }
+        ProcessDiagnostics.check();
         throw new BridgeStartupException("Timed out after " + timeoutMs + " ms waiting for the " + expectedSide
                 + " bridge: " + lastError + "\n" + logTail(latestLog, gradleLog, 25));
     }

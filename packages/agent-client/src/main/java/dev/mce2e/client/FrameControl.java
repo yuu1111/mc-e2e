@@ -15,6 +15,8 @@ import java.util.concurrent.TimeoutException;
 public final class FrameControl {
     private static long frame;
     private static boolean paused;
+    private static boolean firstFrame = true;
+    private static boolean firstPresent = true;
     private static long deadline;
     private static CompletableFuture<Map<String, Object>> pending;
 
@@ -66,7 +68,22 @@ public final class FrameControl {
         return CompletableFuture.completedFuture(result(true, "ok"));
     }
 
+    public static void presented() {
+        if (firstPresent) {
+            firstPresent = false;
+            ClientRuntime.logStartup("first-present");
+        }
+    }
+
+    public static void resourcesReady() {
+        ClientRuntime.logStartup("resources-ready");
+    }
+
     public static boolean skipRender(boolean normalTick) {
+        if (firstFrame) {
+            firstFrame = false;
+            ClientRuntime.logStartup("first-frame");
+        }
         if (!paused) return false;
         if (!normalTick) resume();
         expire();
