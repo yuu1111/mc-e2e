@@ -97,6 +97,7 @@ public final class SuiteRunner {
                 ? mode(first) : "mixed");
         report.put("headless", options.headless());
         report.put("launchMode", options.launchMode());
+        report.put("loader", options.loader().name().toLowerCase(java.util.Locale.ROOT));
         report.put("continueOnFailure", options.continueOnFailure());
         report.put("success", success);
         report.put("error", error);
@@ -154,28 +155,21 @@ public final class SuiteRunner {
                 }
                 timings.put("fixturePrepareMs", ScenarioRunner.elapsedMs(stageStart));
             }
-            clientPort = Ports.freeLoopbackPort();
-            serverPort = Ports.freeLoopbackPort();
-            while (serverPort == clientPort) {
-                serverPort = Ports.freeLoopbackPort();
-            }
-            if (dedicated) {
-                minecraftPort = Ports.freeLoopbackPort();
-                while (minecraftPort == clientPort || minecraftPort == serverPort) {
-                    minecraftPort = Ports.freeLoopbackPort();
-                }
-            }
+            clientPort = 0;
+            serverPort = 0;
             String clientToken = BridgeSettings.generateToken();
             String serverToken = BridgeSettings.generateToken();
             if (dedicated) {
                 stageStart = System.nanoTime();
-                DedicatedServerManager.prepare(group.fixture(), profile, minecraftPort);
+                DedicatedServerManager.prepare(group.fixture(), profile, 0);
                 serverProcess = ProcessLauncher.startServer(options, profile, serverPort, serverToken,
                         DedicatedServerManager.bonusChest(group.fixture()));
                 server = new BridgeClient(profile.serverGameDir().resolve(Protocol.SERVER_DISCOVERY_FILE),
                         "server", serverPort, serverToken);
                 Path serverLatestLog = profile.serverGameDir().resolve("logs/latest.log");
                 server.waitReady(options.startupTimeoutMs(), serverProcess, serverLatestLog, profile.serverGradleLog());
+                serverPort = server.port();
+                minecraftPort = DedicatedServerManager.gamePort(server);
                 timings.put("serverStartupMs", ScenarioRunner.elapsedMs(stageStart));
                 stageStart = System.nanoTime();
                 clientProcess = ProcessLauncher.startClient(options, profile, clientPort, clientToken, serverPort, serverToken,
@@ -379,7 +373,7 @@ public final class SuiteRunner {
         Map<String, Long> scenarioTimings = new LinkedHashMap<>();
         scenarioTimings.put("scenarioStepsMs", scenarioStepsMs);
         scenarioTimings.put("scenarioDurationMs", scenarioDurationMs);
-        ScenarioRunner.writeTimings(artifactsDir, scenarioTimings, dedicated, options.launchMode());
+        ScenarioRunner.writeTimings(artifactsDir, scenarioTimings, dedicated, options);
         int exitCode = failure == null ? 0 : 1;
         try {
             ArtifactWriter.writeResult(artifactsDir, scenario.name(), failure == null, exitCode, scenarioDurationMs,

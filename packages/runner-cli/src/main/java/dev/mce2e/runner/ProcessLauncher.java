@@ -94,15 +94,20 @@ public final class ProcessLauncher {
     private static void installMods(RunnerOptions options, Path gameDir, ModSide side) throws IOException {
         String source = System.getenv("MCE2E_MODS_DIR");
         Path external = source == null || source.isBlank() ? null : options.repoRoot().resolve(source);
-        installMods(external, gameDir, side, options.testModJar());
+        installMods(external, gameDir, side, options.testModJar(),
+                side == ModSide.CLIENT ? options.productionMods() : List.of());
     }
 
     static void installMods(Path source, Path gameDir, ModSide side, Path testMod) throws IOException {
+        installMods(source, gameDir, side, testMod, List.of());
+    }
+
+    private static void installMods(Path source, Path gameDir, ModSide side, Path testMod,
+                                    List<Path> agents) throws IOException {
         Map<Path, Path> jars = new LinkedHashMap<>();
         if (source != null) {
             for (Path jar : jarsIn(source)) addJar(jars, jar);
             boolean found = !jars.isEmpty();
-            // A dependency's side in neoforge.mods.toml does not identify the physical side of the containing jar.
             for (String group : List.of("both", "client", "server")) {
                 Path folder = source.resolve(group);
                 if (Files.notExists(folder)) continue;
@@ -115,6 +120,7 @@ public final class ProcessLauncher {
             if (!found) throw new IOException("No mod jars in " + source);
         }
         if (testMod != null) addJar(jars, testMod);
+        for (Path jar : agents) addJar(jars, jar);
         Path mods = gameDir.resolve("mods");
         if (Files.exists(mods)) {
             for (Path target : jarsIn(mods)) {
@@ -161,16 +167,9 @@ public final class ProcessLauncher {
     }
 
     private static ProcessBuilder productionClient(RunnerOptions options, Path directory) throws IOException {
-        Path mods = Files.createDirectories(directory.resolve("mods"));
-        if (options.headless()) {
+        if (options.headless() && options.loader() == RunnerOptions.Loader.NEOFORGE) {
             Path config = Files.createDirectories(directory.resolve("config"));
             Files.writeString(config.resolve("fml.toml"), "earlyWindowControl = false\n");
-        }
-        String version = options.modVersion();
-        for (String side : List.of("client", "server")) {
-            String file = "mce2e-" + side + "-" + version + ".jar";
-            Path jar = options.repoRoot().resolve("packages/agent-" + side + "/build/libs").resolve(file);
-            Files.copy(jar, mods.resolve(file));
         }
         return javaProcess(options.productionClient(), directory);
     }
@@ -208,7 +207,8 @@ public final class ProcessLauncher {
         if (quickPlayMultiplayer != null && !quickPlayMultiplayer.isBlank()) {
             command.add("-Pmce2eQuickPlayMultiplayer=" + quickPlayMultiplayer);
         }
-        command.add(":packages:agent-client:runClient");
+        command.add(options.loader() == RunnerOptions.Loader.FABRIC
+                ? ":packages:fabric:runClient" : ":packages:agent-client:runClient");
         return command;
     }
 
@@ -231,7 +231,8 @@ public final class ProcessLauncher {
         if (bonusChest) {
             command.add("-Pmce2eBonusChest=true");
         }
-        command.add(":packages:agent-server:runServer");
+        command.add(options.loader() == RunnerOptions.Loader.FABRIC
+                ? ":packages:fabric:runServer" : ":packages:agent-server:runServer");
         return command;
     }
 

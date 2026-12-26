@@ -55,7 +55,11 @@ final class PageScan {
                 var click = client.postData("/infer", next, remaining(end));
                 if (!click.get("success").getAsBoolean()) throw new IOException("Page turn: " + click.get("reason"));
                 wait.addProperty("timeoutMs", remaining(end));
-                client.postData("/waitFrames", wait, remaining(end));
+                var waited = client.postData("/waitFrames", wait, remaining(end));
+                if (!waited.has("success") || !waited.get("success").getAsBoolean()) {
+                    throw new IOException("Page wait: " + (waited.has("reason")
+                            ? waited.get("reason").getAsString() : "missing success"));
+                }
             }
         }
         var result = new JsonObject();

@@ -63,6 +63,8 @@ class SuiteRunnerTest {
         String report = Files.readString(artifacts.resolve("suite.json"));
         JsonObject json = JsonParser.parseString(report).getAsJsonObject();
         assertFalse(json.get("success").getAsBoolean());
+        assertEquals("neoforge", json.get("loader").getAsString());
+        assertEquals("direct", json.get("launchMode").getAsString());
         assertTrue(json.get("error").getAsString().contains("Template directory not found"));
         assertFalse(json.get("error").getAsString().contains(repo.toString()));
         JsonArray results = json.getAsJsonArray("scenarios");

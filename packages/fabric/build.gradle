@@ -1,3 +1,5 @@
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import java.security.MessageDigest
 
 plugins { id 'java' }
@@ -32,6 +34,8 @@ dependencies {
 }
 tasks.register('unpackApi', Sync) {
     def bundle = configurations.apiBundle
+    def loader = configurations.knot.filter { it.name.startsWith('fabric-loader-') }
+    from({ zipTree(loader.singleFile) }) { include 'META-INF/jars/mixinextras-fabric-*.jar' }
     from({ zipTree(bundle.singleFile) }) { include 'META-INF/jars/*.jar' }
     into apiModules
 }
@@ -69,7 +73,7 @@ tasks.register('prepareVanilla') {
                 def tmp = new File(temporaryDir, path.name)
                 new URI(artifact.url).toURL().withInputStream { input -> tmp.withOutputStream { it << input } }
                 verify(tmp, artifact.sha1)
-                tmp.renameTo(path)
+                Files.move(tmp.toPath(), path.toPath())
             }
             verify(path, artifact.sha1)
             path.absolutePath
@@ -152,3 +156,46 @@ tasks.register('writeDirectLaunchArgs') {
 }
 apply from: rootProject.file('gradle/freshness.gradle')
 assemble.dependsOn 'prepareDirectLaunch'
+
+def gameJava = javaToolchains.launcherFor(java.toolchain)
+['client', 'server'].each { side ->
+    def name = side.capitalize()
+    def gameDir = file(providers.gradleProperty("mce2e${name}GameDir").getOrElse('run/' + side))
+    def launch = argsDir.get().file(side + '.args').asFile
+    tasks.register('run' + name, Exec) {
+        group = 'application'
+        dependsOn 'prepareDirectLaunch'
+        executable gameJava.get().executablePath.asFile
+        workingDir gameDir
+        doFirst {
+            // The client Gradle build may replace the jar while Knot is loading server classes lazily.
+            def isolated = new File(gameDir, '.mce2e-launch')
+            Files.createDirectories(isolated.toPath())
+            def source = agent.get().asFile
+            def copy = new File(isolated, source.name)
+            Files.copy(source.toPath(), copy.toPath(), StandardCopyOption.REPLACE_EXISTING)
+            def local = new File(isolated, launch.name)
+            local.setText(launch.getText('UTF-8').replace(source.absolutePath.replace('\\', '/'),
+                    copy.absolutePath.replace('\\', '/')), 'UTF-8')
+        }
+        args('@' + new File(gameDir, '.mce2e-launch/' + launch.name).absolutePath)
+        if (side == 'client') {
+            args '--width', providers.gradleProperty('mce2eWindowWidth').getOrElse('1280')
+            args '--height', providers.gradleProperty('mce2eWindowHeight').getOrElse('720')
+            def world = providers.gradleProperty('mce2eQuickPlayWorld').getOrElse('')
+            def address = providers.gradleProperty('mce2eQuickPlayMultiplayer').getOrElse('')
+            if (world) args '--quickPlaySingleplayer', world
+            if (address) args '--quickPlayMultiplayer', address
+            if (providers.gradleProperty('mce2eHeadless').getOrElse('false').toBoolean()) {
+                environment 'MCE2E_HEADLESS', 'true'
+                environment 'ALSOFT_DRIVERS', 'null'
+                environment 'SDL_AUDIODRIVER', 'dummy'
+            }
+        } else {
+            args '--nogui'
+            if (providers.gradleProperty('mce2eBonusChest').getOrElse('false').toBoolean()) {
+                args '--bonusChest'
+            }
+        }
+    }
+}

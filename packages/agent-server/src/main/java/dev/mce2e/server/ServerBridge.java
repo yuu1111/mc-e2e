@@ -69,6 +69,7 @@ final class ServerBridge {
             LevelData.RespawnData respawn = server.getRespawnData();
             BlockPos spawnPos = respawn.pos();
             return new Api.ServerState(
+                    server.isDedicatedServer() ? gamePort(server) : 0,
                     server.getTickCount(),
                     overworld.dimension().identifier().toString(),
                     dimensions,
@@ -93,6 +94,18 @@ final class ServerBridge {
                     new Api.SpawnPoint(spawnPos.getX(), spawnPos.getY(), spawnPos.getZ(), respawn.yaw(), respawn.pitch())
             );
         });
+    }
+
+    private static int gamePort(MinecraftServer server) {
+        var channels = ((dev.mce2e.server.mixin.ConnectionAccess) server.getConnection()).mce2e$channels();
+        synchronized (channels) {
+            for (var binding : channels) {
+                if (binding.channel().localAddress() instanceof java.net.InetSocketAddress address) {
+                    return address.getPort();
+                }
+            }
+        }
+        return 0;
     }
 
     private static String worldType(ServerLevel level) {

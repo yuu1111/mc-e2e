@@ -9,6 +9,8 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Duration;
 import net.minecraft.client.Minecraft;
 
@@ -62,7 +64,18 @@ final class ServerActions {
         int port;
         try {
             port = Integer.parseInt(System.getenv(Protocol.ENV_SERVER_PREFIX + "_PORT"));
-        } catch (NumberFormatException e) {
+            if (port == 0 && token != null && !token.isBlank()) {
+                var data = JsonParser.parseString(Files.readString(Path.of(Protocol.SERVER_DISCOVERY_FILE))).getAsJsonObject();
+                if (data.get("pid").getAsLong() != ProcessHandle.current().pid()
+                        || !Protocol.VERSION.equals(data.get("protocolVersion").getAsString())
+                        || !Protocol.HOST.equals(data.get("host").getAsString())
+                        || !"server".equals(data.get("side").getAsString())
+                        || !token.equals(data.get("token").getAsString())) {
+                    return failure("server_bridge_not_configured");
+                }
+                port = data.get("port").getAsInt();
+            }
+        } catch (IOException | RuntimeException e) {
             return failure("server_bridge_not_configured");
         }
         if (port < 1 || port > 65535 || token == null || token.isBlank()) {

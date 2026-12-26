@@ -29,7 +29,7 @@ public final class BridgeClient {
 
     private final Path discoveryFile;
     private final String expectedSide;
-    private final int expectedPort;
+    private volatile int expectedPort;
     private final String token;
     private final HttpClient http;
 
@@ -49,10 +49,8 @@ public final class BridgeClient {
         String lastError = "discovery file not found";
         while (System.nanoTime() < deadline) {
             if (process != null && !process.isAlive()) {
-                int code = process.exitValue();
-                throw new BridgeStartupException(expectedSide + " process " + process.pid()
-                        + " exited with code " + code + " (0x%08X)".formatted(code) + " at " + java.time.Instant.now()
-                        + " while waiting for the " + expectedSide + " bridge.\n" + logTail(latestLog, gradleLog, 25));
+                throw new BridgeStartupException(exitMessage(process) + " while waiting for the " + expectedSide
+                        + " bridge.\n" + logTail(latestLog, gradleLog, 25));
             }
             try {
                 if (Files.isRegularFile(discoveryFile)) {
@@ -81,14 +79,27 @@ public final class BridgeClient {
                 + " bridge: " + lastError + "\n" + logTail(latestLog, gradleLog, 25));
     }
 
-    private boolean matchesDiscovery(JsonObject discovery) {
-        return Protocol.VERSION.equals(string(discovery, "protocolVersion"))
+    String exitMessage(Process process) {
+        int code = process.exitValue();
+        return expectedSide + " process " + process.pid() + " exited with code " + code
+                + " (0x%08X)".formatted(code) + " at " + java.time.Instant.now();
+    }
+
+    int port() {
+        return expectedPort;
+    }
+
+    private synchronized boolean matchesDiscovery(JsonObject discovery) {
+        int port = discovery.get("port").getAsInt();
+        boolean valid = Protocol.VERSION.equals(string(discovery, "protocolVersion"))
                 && expectedSide.equals(string(discovery, "side"))
                 && Protocol.HOST.equals(string(discovery, "host"))
-                && discovery.has("port")
-                && discovery.get("port").getAsInt() == expectedPort
+                && port > 0 && port <= 65535
+                && (expectedPort == 0 || port == expectedPort)
                 && discovery.has("token")
                 && token.equals(discovery.get("token").getAsString());
+        if (valid) expectedPort = port;
+        return valid;
     }
 
     public boolean discoveryMatchesExpected() {

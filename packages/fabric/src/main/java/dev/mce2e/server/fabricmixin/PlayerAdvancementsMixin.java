@@ -14,7 +14,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 abstract class PlayerAdvancementsMixin {
     @Shadow private ServerPlayer player;
 
-    // Returning true from award also covers incomplete advancements.
     @Inject(method = "award", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/advancements/AdvancementRewards;grant(Lnet/minecraft/server/level/ServerPlayer;)V"))
     private void mce2e$advancement(AdvancementHolder advancement, String criterion, CallbackInfoReturnable<Boolean> cir) {

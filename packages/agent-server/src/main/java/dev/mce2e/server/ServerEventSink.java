@@ -14,7 +14,7 @@ import net.minecraft.world.level.block.state.BlockState;
 public final class ServerEventSink {
     private ServerEventSink() {}
 
-    static void chat(String sender, String message) {
+    public static void chat(String sender, String message) {
         GameEvents.emit("chat", Map.of("sender", sender, "message", message));
     }
 

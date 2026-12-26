@@ -208,14 +208,17 @@ def check_jei(drive):
     drive("infer", "--kind", "sprite", "--sprite", NEXT)
     total = drive.pages(1)
     drive("infer", "--kind", "item", "--item", LOG, "--count", "1")
-    if drive.loader == "neoforge":
-        check_mekanism_pages(drive, total)
+    check_pages(drive, total)
 
     check_recipe_ui(drive)
 
 
-def check_mekanism_pages(drive, total):
+def check_pages(drive, total):
     scan = drive("pages", "--sprite", NEXT, "--timeout-ms", "60000")
+    if drive.loader == "fabric":
+        check(scan["pages"] == total and scan["items"] == sum(scan["counts"]) and min(scan["counts"]) > 0,
+              f"all {total} pages: {scan['items']} item draws")
+        return
     check(
         scan["pages"] == total and scan["items"] == 2534,
         f"all {total} pages: {scan['items']} item draws",
@@ -278,10 +281,7 @@ def check_recipe_ui(drive):
     check(drive.key("u")["screenAfter"] == "RecipesGui", "stick uses")
     labels = drive("infer", "--kind", "text", "--page", "1", "--all")["elements"]
     total = max(label["pages"] for label in labels)
-    if drive.loader == "neoforge":
-        drive("infer", *output, "minecraft:acacia_fence", "--count", "3")
-    else:
-        check_fence_recipe(drive, total)
+    check_fence_recipe(drive, total)
     for page in (2, 3):
         drive.key("page_down")
         check(drive.pages(page) == total, f"page {page}/{total}")

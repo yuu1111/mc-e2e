@@ -68,7 +68,6 @@ public final class FrameControl {
 
     public static boolean skipRender(boolean normalTick) {
         if (!paused) return false;
-        // Loading and window transitions can require a redraw before the next task is serviced.
         if (!normalTick) resume();
         expire();
         return paused && pending == null;

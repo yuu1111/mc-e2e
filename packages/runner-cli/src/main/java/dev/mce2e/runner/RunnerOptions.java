@@ -41,15 +41,6 @@ public record RunnerOptions(
             };
         }
 
-        void validateLaunch(boolean gradle, Path production) {
-            if (this == FABRIC && (gradle || production != null)) {
-                throw new IllegalArgumentException("--loader fabric excludes --gradle-launch and --production-client");
-            }
-            if (production != null && (gradle || !Files.isRegularFile(production))) {
-                throw new IllegalArgumentException("--production-client requires a Java argument file and excludes --gradle-launch");
-            }
-        }
-
         boolean isRepository(Path root) {
             return Files.isRegularFile(root.resolve("settings.gradle"))
                     && Files.isDirectory(root.resolve(this == FABRIC ? "packages/fabric" : "packages/agent-client"));
@@ -174,7 +165,7 @@ public record RunnerOptions(
                 throw new IllegalArgumentException("Suite file not found: " + suitePath);
             }
         }
-        loader.validateLaunch(gradleLaunch, productionClient);
+        validateLaunch(gradleLaunch, productionClient);
         if (!loader.isRepository(repoRoot)) {
             throw new IllegalArgumentException("--repo-root must point to the mc-e2e repository root: " + repoRoot);
         }
@@ -213,6 +204,22 @@ public record RunnerOptions(
         return version;
     }
 
+    static void validateLaunch(boolean gradle, Path production) {
+        if (production != null && (gradle || !Files.isRegularFile(production))) {
+            throw new IllegalArgumentException("--production-client requires a Java argument file and excludes --gradle-launch");
+        }
+    }
+
+    List<Path> productionMods() throws IOException {
+        if (productionClient == null) return List.of();
+        String version = modVersion();
+        if (loader == Loader.FABRIC) {
+            return List.of(repoRoot.resolve("packages/fabric/build/libs/mce2e-fabric-" + version + ".jar"));
+        }
+        return List.of("client", "server").stream().map(side -> repoRoot.resolve(
+                "packages/agent-" + side + "/build/libs/mce2e-" + side + "-" + version + ".jar")).toList();
+    }
+
     Path testModJar() throws IOException {
         if (!testMod) return null;
         return repoRoot.resolve(loader == Loader.FABRIC
@@ -230,6 +237,7 @@ public record RunnerOptions(
         }
         if (suitePath != null) protectInput(suitePath);
         if (productionClient != null) protectInput(productionClient);
+        for (Path jar : productionMods()) protectInput(jar);
         if (testMod) protectInput(testModJar());
         if (loader == Loader.FABRIC) protectInput(repoRoot.resolve("packages/fabric/build/direct"));
         if (templateOutput != null) protectInput(FixtureManager.templateRoot(this).resolve(templateOutput));
@@ -263,7 +271,6 @@ public record RunnerOptions(
     }
 
     private static Path physicalPath(Path path) throws IOException {
-        // A new output directory cannot be resolved directly, but its parent may already be a link.
         Path absolute = path.toAbsolutePath().normalize();
         Path parent = absolute;
         while (parent.getParent() != null && Files.notExists(parent)) parent = parent.getParent();
@@ -281,9 +288,9 @@ public record RunnerOptions(
                 "       runner-cli run-suite --suite <file> [options]",
                 "       runner-cli drive skill | drive <verb> [options] [--json]",
                 "Options:",
-                "  --loader neoforge|fabric  Select mod loader (default: neoforge; Fabric supports direct launch only)",
+                "  --loader neoforge|fabric  Select mod loader (default: neoforge)",
                 "  --suite <file>            Restart when the fixture or server mode changes",
-                "  --production-client <file> Load both mods from jars using a trusted production Java argument file",
+                "  --production-client <file> Load agents from jars using a trusted production Java argument file",
                 "  --gradle-launch           Use Gradle run tasks instead of direct Java launch",
                 "  --continue-on-failure       Continue remaining suite scenarios after a failure",
                 "  --update-snapshots        Create or overwrite missing/mismatched snapshots",

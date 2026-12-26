@@ -48,11 +48,11 @@ drive state --run-id demo
 drive stop --run-id demo
 ```
 
-[Fabric Meta](https://meta.fabricmc.net/v2/versions/loader/26.4.1) と [Fabric API](https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/maven-metadata.xml) の対象版を固定する。[Fabric ビルド](../packages/fabric/build.gradle) は NeoFormRuntime が取得した未改変の Minecraft とアセットを使う。NeoForge のパッチ済みクラスを Fabric に渡さない。公式の [クライアント](https://meta.fabricmc.net/v2/versions/loader/26.4.1/0.20.1/profile/json)・[サーバー](https://meta.fabricmc.net/v2/versions/loader/26.4.1/0.20.1/server/json) 構成に合わせて Knot を直接起動する。`--gradle-launch` と `--production-client` は NeoForge 専用。
+[Fabric Meta](https://meta.fabricmc.net/v2/versions/loader/26.4.1) と [Fabric API](https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/maven-metadata.xml) の対象版を固定する。[Fabric ビルド](../packages/fabric/build.gradle) は NeoFormRuntime が取得した未改変の Minecraft とアセットを使う。NeoForge のパッチ済みクラスを Fabric に渡さない。公式の [クライアント](https://meta.fabricmc.net/v2/versions/loader/26.4.1/0.20.1/profile/json)・[サーバー](https://meta.fabricmc.net/v2/versions/loader/26.4.1/0.20.1/server/json) 構成に合わせて Knot を直接起動する。`--gradle-launch` と `--production-client` は両ローダーで使える。併用はできない。
 
 Fabric では `mce2e` に両エージェントと protocol を同梱し、クライアント専用の入口と Mixin を物理クライアントだけに適用する。`--test-mod` は別の `mce2e_test` を追加する。シナリオ、fixture、HTTP、意味 UI、推定、NBT、レシピ照合、GameTest の完了通知は共通。GUI の入力は NeoForge の ClientHooks または Fabric Screen API の許可・実行前・実行後の順に通す。ログの `mod` は Fabric でも `mce2e_client`、`mce2e_server` を指定できる。
 
-Fabric の `block_place` は設置主体のいる `BLOCK_PLACE` を観測し、ベッドと上下 2 ブロックの相方を補う。ゲームイベントを送らない独自設置や特殊な複数ブロックでは NeoForge のスナップショットと通知範囲が異なり得る。`/say` は Fabric では配信時、NeoForge ではコマンドの解析時に観測する。
+[統合](../packages/scenario/examples/event-placement-integrated.json)・[専用](../packages/scenario/examples/event-placement-dedicated.json) の共通例で、入れ子の `say`、ベッド、扉、ハーフブロックの重ね置きを検証できる。
 
 <a id="sim"></a>
 ## Minecraft を起動せずにロジックを検証する
@@ -125,7 +125,7 @@ try {
 
 - 統合は既定でタイトル画面まで起動する。`--fixture` でワールドを用意する。専用は `drive start --server dedicated --headless` でサーバー、クライアントの順に起動し、既定では `gameplay` フィクスチャを使う。専用は EULA への同意が前提。通常表示なら `--headless` を省く。
 - 新規とテンプレートを扱える。`source=existing` は対話セッションの異常終了で元ワールドへの書き戻しを保証できないため拒否する。起動後の `drive fixture --file ...` は実行時設定を適用するもので、ワールドの再生成は行わない。
-- `drive list` で接続先を確認する。`profile/drive/<ID>/` と開発起動の `packages/agent-client/run/`、`packages/agent-server/run/` を探す。発見ファイルの PID、ループバックアドレス、認証と `/health` のバージョン・side を確認する。発見ファイルにはトークンが入るため共有しない。
+- `drive list` で接続先を確認する。`profile/drive/<ID>/` と開発起動の `packages/agent-client/run/`、`packages/agent-server/run/`、`packages/fabric/run/client/`、`packages/fabric/run/server/` を探す。開発起動の各ディレクトリは独立した接続先として扱う。発見ファイルの PID、ループバックアドレス、認証と `/health` のバージョン・side を確認する。発見ファイルにはトークンが入るため共有しない。
 - 有効な候補が 1 件なら自動選択する。複数なら `--run-id ID`（drive 専用）か `--profile DIR` で指定する。例：`drive state --profile profile/drive/demo --side server`。`--profile` は `client/` と `server/` の親、または単独のゲームディレクトリ。`run` や suite の実行先は誤操作を避けるため自動選択しない。
 - `start --run-id demo` のように ID を指定できる。省略時は自動生成する。停止後も `profile/drive/<ID>/` と `artifacts/drive/<ID>/` を残し、同じ ID での上書きは拒否する。`quit` と `stop` は同じ操作。クライアントに終了を要求し、専用ではサーバーにも `stop` を送る。
 - 動詞の後に `--json` を付けると、標準出力は成功時 `{"ok":true,"data":{...}}`、失敗時 `{"ok":false,"error":{"code":"...","message":"..."}}`。終了コードは成功 0、操作・接続失敗 1、引数エラー 2。通常は画面をツリー、ログを行ごとに表示する。
@@ -196,7 +196,7 @@ try {
 
 まず `drive stop --run-id ID` を使う。正常停止できない場合だけ、対象を明示して `drive stop --force --run-id ID --side client` または `--side server` を使う。**1 回に 1 JVM を即時終了するため、未保存の変更は失われる。** 統合では client のみ。`--profile` や自動選択による強制終了はできない。
 
-起動時に runner の直接の子で同じ Java 実行ファイルかを検査し、ゲームディレクトリに所有記録を新規作成する。強制停止時は記録、発見ファイル、OS のプロセス情報を照合する。PID・OS 開始時刻・実行ファイルの実パス、ゲームディレクトリ・side・ポート・トークンの SHA-256、ループバックホスト・プロトコル・発見時刻の範囲を検査する。HTTP 応答は不要。不一致、記録なし、既に終了、直接の子がゲーム JVM ではない Gradle 起動では拒否する。PID 単独では終了しない。書き換え可能なローカルファイルを使うため、信頼できるプロファイル内だけで実行する。
+ブリッジの準備が完了したら runner の直接の子で同じ Java 実行ファイルかを検査し、ゲームディレクトリに所有記録を新規作成する。強制停止時は記録、発見ファイル、OS のプロセス情報を照合する。PID・OS 開始時刻・実行ファイルの実パス、ゲームディレクトリ・side・ポート・トークンの SHA-256、ループバックホスト・プロトコル・発見時刻の範囲を検査する。HTTP 応答は不要。不一致、記録なし、既に終了、直接の子がゲーム JVM ではない Gradle 起動では拒否する。PID 単独では終了しない。書き換え可能なローカルファイルを使うため、信頼できるプロファイル内だけで実行する。
 
 <a id="external"></a>
 ## 外部 Mod を使う例：JEI と Mekanism
@@ -261,7 +261,7 @@ python scripts/drive-jei-mekanism.py --server dedicated
 
 JEI の検索欄は `kind:edit`、アイコンは `kind:sprite`、検索結果は `kind:item` で選ぶ。どちらのシナリオも GUI 座標は指定しない。チェストと機械を置くワールド座標は固定する。
 
-先頭で `drive pages --sprite jei:icons/arrow_next_v2 --timeout-ms 60000` を実行すると、最後まで移動して `pages`、ページ別のアイテム件数 `counts`、合計 `items`、素材別の推定件数 `materials`、その他の GUI 描画数 `gpu` を返す。空のチェストで栞と履歴を隠して使う。固定構成の未検索時は 19 ページでアイテム 2534 件、流体 21 件、化学物質 64 件。画面全体が対象で同じ ID も表示ごとに数える。各分類の単位が異なるため、合算して JEI 内部の登録総数とはみなせない。
+先頭で `drive pages --sprite jei:icons/arrow_next_v2 --timeout-ms 60000` を実行すると、最後まで移動して `pages`、ページ別のアイテム件数 `counts`、合計 `items`、素材別の推定件数 `materials`、その他の GUI 描画数 `gpu` を返す。空のチェストで栞と履歴を隠して使う。ページ送り後のフレーム待機が失敗したら部分集計を返さずに終了する。NeoForge の固定構成の未検索時は 19 ページでアイテム 2534 件、流体 21 件、化学物質 64 件。画面全体が対象で同じ ID も表示ごとに数える。各分類の単位が異なるため、合算して JEI 内部の登録総数とはみなせない。
 
 各ページで画面の種類、唯一のページ表示、連番、総ページ数、`drawTruncated:false` を確認する。途中で条件が崩れれば合計を返さない。検索条件が変わってもページ数が変わらない場合は検知できないため、巡回中はほかの操作をしない。
 
@@ -365,9 +365,9 @@ Usage: runner-cli run --scenario <file> [options]
        runner-cli run-suite --suite <file> [options]
        runner-cli drive skill | drive <verb> [options] [--json]
 Options:
-  --loader neoforge|fabric  Select mod loader (default: neoforge; Fabric supports direct launch only)
+  --loader neoforge|fabric  Select mod loader (default: neoforge)
   --suite <file>            Restart when the fixture or server mode changes
-  --production-client <file> Load both mods from jars using a trusted production Java argument file
+  --production-client <file> Load agents from jars using a trusted production Java argument file
   --gradle-launch           Use Gradle run tasks instead of direct Java launch
   --continue-on-failure       Continue remaining suite scenarios after a failure
   --update-snapshots        Create or overwrite missing/mismatched snapshots
@@ -389,6 +389,14 @@ Options:
 
 既定は Java の直接起動。ビルド時に、NeoForge では各エージェントの `build/direct/launch.args`、Fabric は `packages/fabric/build/direct/` の `client.args` と `server.args` を準備する。起動時に再コンパイルはしない。ソース・設定・依存関係・配置を変更したときや `[WARN] stale` が出たときは、全セッションを止めてから再ビルドする。`--gradle-launch` は開発用タスクを使う代替手段で、自動フォールバックはしない。
 
+`run`、`run-suite`、`drive start` で `--gradle-launch` を付けると、Fabric は `:packages:fabric:runServer`（専用のみ）と `:packages:fabric:runClient` を使う。クライアント側の再ビルドが起動中のサーバーのクラス読み込みを壊さないよう、各ゲームディレクトリの `.mce2e-launch/` にエージェントを複製する。テスト Mod を使うときは事前にビルドする。
+
+```bash
+java -jar "$jar" run --loader fabric --gradle-launch --headless --test-mod --scenario packages/scenario/examples/gametest-dedicated.json
+```
+
+`drive start` の応答、`timings.json`、`suite.json` は `launchMode` と別に `loader`（`neoforge` または `fabric`）を記録する。HTTP ブリッジと専用ゲームサーバーはポート 0 でバインドし、OS が割り当てたポートを使う。これで、空き確認から起動までの間に別のプロセスが同じポートを使う競合を避ける。ランナーは発見情報のトークン、side、ホスト、プロトコルを照合して HTTP ポートを固定する。専用の接続先はサーバーの `GET /state` の `minecraftServerPort` に入る。統合では 0。
+
 - 専用サーバーでは、サーバーのブリッジ起動後にクライアントを `--quickPlayMultiplayer 127.0.0.1:<minecraftServerPort>` で接続する。終了時はクライアントへ `/quit`、サーバーへ `stop` コマンドを送り、クライアント→サーバーの順に正常停止する。
 - 統合サーバーでは、`source=template` / `source=existing` は `--quickPlaySingleplayer <worldName>` でワールドに直接入り、`source=new` はタイトル画面で `/world/create` を呼び出す。専用サーバーではクライアントを `--quickPlayMultiplayer 127.0.0.1:<minecraftServerPort>` で接続し、`source=new` はサーバー側の `server.properties` で生成する。
 
@@ -404,7 +412,7 @@ headless は SDL ウィンドウを隠す方式で、GPU を使わないオフ�
 
 ### 配布用 jar での起動
 
-Windows / Linux x64、Python 3.11 以上、Java 25 で、リポジトリルートから次を実行する。[配布環境の準備スクリプト](../scripts/prepare-production.py) は公式 NeoForge インストーラと依存ライブラリを取得・検証し、配布環境用の Java 引数を生成する。既定の Java が異なる場合は `--java` で Java 25 の実行ファイルを指定する。
+Windows / Linux x64、Python 3.11 以上、Java 25 で、リポジトリルートから次を実行する。[配布環境の準備スクリプト](../scripts/prepare-production.py) は既定で公式 NeoForge インストーラと依存ライブラリを取得・検証し、配布環境用の Java 引数を生成する。既定の Java が異なる場合は `--java` で Java 25 の実行ファイルを指定する。
 
 ```powershell
 .\gradlew.bat build :packages:runner-cli:runnerJar
@@ -412,9 +420,14 @@ python scripts/prepare-production.py
 java -jar $jar run `
   --scenario packages/scenario/examples/title-smoke.json --headless `
   --production-client artifacts/production/client.args
+
+python scripts/prepare-production.py --loader fabric
+java -jar $jar run --loader fabric --headless --test-mod `
+  --scenario packages/scenario/examples/gametest-integrated.json `
+  --production-client artifacts/production-fabric/client.args
 ```
 
-ランナーはプロファイルの `client/mods/` に両 Mod の jar をコピーし、NeoForge の配布用クライアントを起動する。DevLaunch や Mod のクラスディレクトリを使わない。アセットのみ開発環境のキャッシュを再利用する。指定ファイルは Java の起動オプションを含むため、自分で生成したものだけを使う。公式ランチャーの GUI、アカウント認証、オンライン接続は検証しない。専用サーバー側は従来の直接起動になる。
+ランナーはプロファイルの `client/mods/` に NeoForge なら両 Mod、Fabric なら両エージェントをまとめた jar をコピーする。Fabric は公式プロファイルの可変日時を除いた内容と各配布物のハッシュを照合し、独立した Minecraft、Loader、ライブラリで KnotClient を起動する。Fabric API は引数ファイルから読み込む。DevLaunch や Mod のクラスディレクトリを使わない。アセットのみ開発環境のキャッシュを再利用する。指定ファイルは Java の起動オプションを含むため、自分で生成したものだけを使う。公式ランチャーの GUI、アカウント認証、オンライン接続は検証しない。専用サーバー側は従来の直接起動になる。
 
 ### ワールド設定をまとめて試す
 
@@ -957,7 +970,7 @@ POST 本文の上限は `1048576` バイト、スクリーンショットの PNG
 | `Error` | `String code`、`String message`、`Map<String, Object> details` |
 | `Health` | `String status`、`String protocolVersion`、`String side`、`String modId`、`String modVersion` |
 | `ClientState` | `boolean inWorld`、`String screen`、`String screenTitle`、`String player`、`String dimension`、`boolean integratedServer`、`String overlay`、`Double playerX`、`Double playerY`、`Double playerZ`、`Float yaw`、`Float pitch`、`Integer loadedChunks`、`Integer maxChunks`、`Integer renderDistance`、`Integer expectedChunks`、`Boolean chunksLoaded`、`Boolean sectionQueueEmpty`、`Boolean playerSectionCompiled`、`Boolean footingSectionRendered`、`Boolean titleFadeComplete`、`Boolean firstPersonSettled`、`Boolean notificationsClear`、`Boolean headless`、`Boolean windowHidden`、`Boolean windowFocused`、`Boolean windowMouseGrabbed`、`Boolean windowMouseRelativeMode` |
-| `ServerState` | `int tick`、`String dimension`、`List<String> dimensions`、`List<PlayerInfo> players`、`TimeInfo time`、`WeatherInfo weather`、`long seed`、`String worldType`、`boolean generateStructures`、`boolean bonusChest`、`String difficulty`、`boolean allowCommands`、`boolean hardcore`、`String defaultGameMode`、`boolean tickFrozen`、`Map<String, String> gameRules`、`SpawnPoint spawnPoint` |
+| `ServerState` | `int minecraftServerPort`、`int tick`、`String dimension`、`List<String> dimensions`、`List<PlayerInfo> players`、`TimeInfo time`、`WeatherInfo weather`、`long seed`、`String worldType`、`boolean generateStructures`、`boolean bonusChest`、`String difficulty`、`boolean allowCommands`、`boolean hardcore`、`String defaultGameMode`、`boolean tickFrozen`、`Map<String, String> gameRules`、`SpawnPoint spawnPoint` |
 | `PlayerInfo` | `String name`、`String uuid`、`String dimension`、`double x`、`double y`、`double z`、`float yaw`、`float pitch`、`String gameMode`、`float health`、`boolean attackReady`、`int food`、`float saturation`、`int selectedSlot`、`Map<String, String> inventory` |
 | `TimeInfo` | `long gameTime`、`long dayTime` |
 | `WeatherInfo` | `boolean raining`、`boolean thundering`、`float rainLevel`、`float thunderLevel` |
@@ -1060,10 +1073,11 @@ POST 本文は UTF-8 の JSON オブジェクトとし、空の本文は `{}` �
 
 ### イベントが示す範囲
 
-- サーバーの `chat` は直接の `say` では実行前の本文を記録する。配信を確かめるにはクライアントの受信を確認する。
+- サーバーの `chat` は両ローダーとも `say` の配信処理を呼び終えた時点で実行主体と本文を記録する。`execute … run say` も対象。解析だけでは通知しない。個別の受信はクライアント側で確認する。
 - `screen` は tick 終了時の画面の変化を記録し、画面がないときは `none` とする。同じ tick 内の中間画面は残らない。`world_enter` と `world_leave` はログインとログアウトを表し、次元間の移動は含まない。
 - `damage` の `amount` は体力の減少量。`item_pickup` の `count` は拾った個数で、`give` による付与は拾得に含まない。
-- `block_place` は設置通知を記録する。`block_break` は破壊通知後の tick 終了時にチャンクが読み込まれ、元の種類のブロックがなくなった場合だけ記録する。`setblock` や同じ種類への即時復元を検証するには、`observe` や `assertState` で最終状態も確認する。
+- `block_place` はサーバーの `BlockItem` 使用中に同じレベルの `Level.setBlock` を通った変更を、操作が受理された後に照合する。空気・置換可能なブロックへの設置と、クリック位置での同種ブロックの重ね置きが対象。最初の書き込み順で座標ごとに 1 回通知し、空気になった座標や元の状態に戻った座標は除く。独自 Mod が同じ操作中に行う副次設置も含み得る。別のアイテム、直接のチャンク書き換え、後続 tick は対象外。
+- `block_break` は破壊通知後の tick 終了時にチャンクが読み込まれ、元の種類のブロックがなくなった場合だけ記録する。`setblock` や同じ種類への即時復元を検証するには、`observe` や `assertState` で最終状態も確認する。
 
 ### Mod 独自のイベント
 
@@ -1206,6 +1220,8 @@ java -jar $jar drive shot --stage all --out artifacts/view.png
 
 Windows で `0xC000041D`（符号付きでは `-1073740771`）が出た場合は、描画スレッドの最終行を確認する。RTX 3060 で 3 プロセスを並列起動した際、Vulkan のデバイス拡張一覧を出した後、SDL のウィンドウ作成成功を記録する前に終了した例がある。Java 例外、JVM のクラッシュログ、Windows の障害記録がなく、同じ設定の 3 並列でも再現しなかった。終了コードだけではドライバーや並列起動を原因と特定できない。ログを残し、対象 PID の終了を確認して別の実行 ID で単独起動する。再発時は PID と観測時刻を Windows のイベントログ、WER、`hs_err_pid*.log` と照合する。自動再試行で元の失敗を隠さない。
 
+タイトル画面・ワールド・プレイヤーの準備待ちでプロセスが終了した場合、フィクスチャはタイムアウトを待たず PID、終了コードと検出時刻を報告する。`0xC0000409` などの異常終了では、ブリッジが起動済みでもその後のログと OS の記録を確認する。Windows の複数ジョブが同時に `0xC000013A`（`STATUS_CONTROL_C_EXIT`）で終了した場合は、共通のコンソール制御やホストの停止を調べる。4 並列だけでは再現せず、終了コードから送信元やメモリ不足は判定できない。実行ごとに ID を分け、時刻・PID・終了コードとホストのメモリ使用量を残す。ホストが不安定な場合は 3 並列以下に減らし、未完了分を別 ID で実行する。1 件だけ `BindException` になったときは一斉中断とは分けて調べる。
+
 `artifacts/runs/<run-id>/<scenario-name>/`（scenario name はファイル名として安全な文字列に正規化）:
 
 | ファイル | タイミング | 内容 |
@@ -1234,7 +1250,7 @@ Windows で `0xC000041D`（符号付きでは `-1073740771`）が出た場合は
 
 GPU がない標準ランナーでは Mesa のソフトウェア Vulkan と Xvfb を使う。この版の Minecraft は既定で CPU デバイスを除外するため、ゲーム起動ステップだけ `JAVA_TOOL_OPTIONS=-Drenderpearl.vulkan.allowcpudevice=true` を指定する。`VK_DRIVER_FILES` は Mesa の Lavapipe ICD、`SDL_VIDEODRIVER` は `x11` に設定する。Xvfb だけでは Vulkan デバイスは用意できない。
 
-[タイトル画面](../packages/scenario/examples/title-screen.json) を実際に開き、フェード完了、設定ボタンの翻訳キー、ワールド外の状態を照合する。両ローダーでタイトル画面を確認し、Fabric ではさらに専用サーバーでテスト Mod の GameTest 完了イベントを検査する。外部 Mod と画像比較はこのチェックに含めない。CI には秘密情報を渡さず、ワールドや診断データもアップロードしない。
+[タイトル画面](../packages/scenario/examples/title-screen.json) を実際に開き、フェード完了、設定ボタンの翻訳キー、ワールド外の状態を照合する。両ローダーでタイトル画面、統合ワールド、専用サーバーへの接続と停止を検査する。統合・専用ともバニラとテスト Mod の GameTest 完了イベントを確認する。外部 Mod と画像比較はこのチェックに含めない。CI には秘密情報を渡さず、ワールドや診断データもアップロードしない。
 
 <a id="maintenance"></a>
 ## 仕様の更新

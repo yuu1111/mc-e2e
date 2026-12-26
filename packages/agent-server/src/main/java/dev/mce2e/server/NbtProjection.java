@@ -65,7 +65,6 @@ final class NbtProjection {
         return projected;
     }
 
-    // NBT cannot distinguish a byte from a JSON boolean in a recipe codec.
     Map<String, Object> projectJson(JsonObject root) {
         projected = new LinkedHashMap<>();
         jsonObject(root, projected, 0);

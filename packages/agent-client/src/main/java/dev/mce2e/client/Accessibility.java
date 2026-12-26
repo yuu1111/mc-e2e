@@ -17,7 +17,6 @@ final class Accessibility {
             collector.update(widget::updateNarration, NarrationTrigger.SYSTEM);
             narration = collector.collectNarrationText(true);
         } catch (RuntimeException ignored) {
-            // A failed mod callback must not hide unrelated controls from the snapshot.
             return;
         }
         if (!narration.isBlank()) entry.put("narration", narration);

@@ -26,6 +26,7 @@ jobs:
         run: |
           python3 -m compileall -q scripts
           python3 scripts/test-trace.py
+          python3 scripts/test-prepare-production.py
           python3 scripts/generate-preset-suites.py --server dedicated
       - name: Run NeoForge and Fabric with software Vulkan
         env:
@@ -38,6 +39,12 @@ jobs:
           test -f "${icds[0]}"
           export VK_DRIVER_FILES="${icds[0]}"
           xvfb-run -a vulkaninfo --summary
-          xvfb-run -a java -jar packages/runner-cli/build/libs/runner-cli-*-all.jar run --scenario packages/scenario/examples/title-screen.json --headless --run-id ci-title
-          xvfb-run -a java -jar packages/runner-cli/build/libs/runner-cli-*-all.jar run --loader fabric --scenario packages/scenario/examples/title-screen.json --headless --run-id ci-fabric
-          xvfb-run -a java -jar packages/runner-cli/build/libs/runner-cli-*-all.jar run --loader fabric --scenario packages/scenario/examples/gametest-dedicated.json --test-mod --headless --run-id ci-fabric-server
+          jar=(packages/runner-cli/build/libs/runner-cli-*-all.jar)
+          for loader in neoforge fabric; do
+            for scenario in title-screen gametest-integrated gametest-dedicated; do
+              flags=()
+              if [[ $scenario == gametest-* ]]; then flags+=(--test-mod); fi
+              xvfb-run -a java -jar "$jar" run --loader "$loader" --headless "${flags[@]}" \
+                --scenario "packages/scenario/examples/$scenario.json" --run-id "ci-$loader-$scenario"
+            done
+          done

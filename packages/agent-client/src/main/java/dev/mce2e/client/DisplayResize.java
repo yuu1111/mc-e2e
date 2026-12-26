@@ -36,7 +36,6 @@ final class DisplayResize {
         mainThread.call(() -> {
             var client = Minecraft.getInstance();
             var window = client.getWindow();
-            // 非表示ウィンドウではサイズ変更通知だけに頼ると古い倍率上限が残る。
             try (var stack = MemoryStack.stackPush()) {
                 var w = stack.mallocInt(1);
                 var h = stack.mallocInt(1);

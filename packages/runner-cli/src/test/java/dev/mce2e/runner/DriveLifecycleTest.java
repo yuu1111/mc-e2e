@@ -126,7 +126,6 @@ class DriveLifecycleTest {
             bridge.register("POST", "/command", body -> {
                 requests.add(body.get("command").getAsString());
                 if (acceptStop) {
-                    // Stopping on the HTTP thread itself would block its own response, unlike the game thread.
                     Thread.startVirtualThread(bridge::stop).join(100);
                 }
                 return Map.of("success", acceptStop);

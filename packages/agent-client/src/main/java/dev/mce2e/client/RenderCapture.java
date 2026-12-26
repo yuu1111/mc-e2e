@@ -25,7 +25,6 @@ public final class RenderCapture {
     private static final MethodHandle SCISSOR = scissorHandle();
 
     private static MethodHandle scissorHandle() {
-        // ScissorStack is a private nested type, so a typed Mixin accessor cannot expose it.
         try {
             var field = GuiGraphicsExtractor.class.getDeclaredField("scissorStack");
             var lookup = MethodHandles.lookup();

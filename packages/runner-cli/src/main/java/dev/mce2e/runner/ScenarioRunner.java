@@ -67,28 +67,21 @@ public final class ScenarioRunner {
                 }
                 timings.put("fixturePrepareMs", elapsedMs(stageStart));
             }
-            clientPort = Ports.freeLoopbackPort();
-            serverPort = Ports.freeLoopbackPort();
-            while (serverPort == clientPort) {
-                serverPort = Ports.freeLoopbackPort();
-            }
-            if (dedicated) {
-                minecraftPort = Ports.freeLoopbackPort();
-                while (minecraftPort == clientPort || minecraftPort == serverPort) {
-                    minecraftPort = Ports.freeLoopbackPort();
-                }
-            }
+            clientPort = 0;
+            serverPort = 0;
             String clientToken = BridgeSettings.generateToken();
             String serverToken = BridgeSettings.generateToken();
             if (dedicated) {
                 stageStart = System.nanoTime();
-                DedicatedServerManager.prepare(fixture, profile, minecraftPort);
+                DedicatedServerManager.prepare(fixture, profile, 0);
                 serverProcess = ProcessLauncher.startServer(options, profile, serverPort, serverToken,
                         DedicatedServerManager.bonusChest(fixture));
                 server = new BridgeClient(profile.serverGameDir().resolve(Protocol.SERVER_DISCOVERY_FILE),
                         "server", serverPort, serverToken);
                 Path serverLatestLog = profile.serverGameDir().resolve("logs/latest.log");
                 server.waitReady(options.startupTimeoutMs(), serverProcess, serverLatestLog, profile.serverGradleLog());
+                serverPort = server.port();
+                minecraftPort = DedicatedServerManager.gamePort(server);
                 timings.put("serverStartupMs", elapsedMs(stageStart));
                 stageStart = System.nanoTime();
                 clientProcess = ProcessLauncher.startClient(options, profile, clientPort, clientToken, serverPort, serverToken,
@@ -221,7 +214,7 @@ public final class ScenarioRunner {
         }
         long durationMs = (System.nanoTime() - started) / 1_000_000L;
         timings.put("totalMs", durationMs);
-        writeTimings(artifactsDir, timings, dedicated, options.launchMode());
+        writeTimings(artifactsDir, timings, dedicated, options);
         int exitCode = failure == null ? 0 : 1;
         try {
             ArtifactWriter.writeResult(artifactsDir, scenario.name(), failure == null, exitCode, durationMs,
@@ -252,10 +245,11 @@ public final class ScenarioRunner {
         return 1;
     }
 
-    static void writeTimings(Path artifactsDir, Map<String, Long> timings, boolean dedicated, String launchMode) {
+    static void writeTimings(Path artifactsDir, Map<String, Long> timings, boolean dedicated, RunnerOptions options) {
         Map<String, Object> report = new LinkedHashMap<>();
         report.put("serverMode", dedicated ? "dedicated" : "integrated");
-        report.put("launchMode", launchMode);
+        report.put("launchMode", options.launchMode());
+        report.put("loader", options.loader().name().toLowerCase(java.util.Locale.ROOT));
         report.putAll(timings);
         Gson gson = new GsonBuilder().setPrettyPrinting().create();
         try {
@@ -301,8 +295,8 @@ public final class ScenarioRunner {
     ) {
         Map<String, Object> bridge = new LinkedHashMap<>();
         bridge.put("serverMode", dedicated ? "dedicated" : "integrated");
-        bridge.put("clientPort", clientPort);
-        bridge.put("serverPort", serverPort);
+        bridge.put("clientPort", client == null ? clientPort : client.port());
+        bridge.put("serverPort", server == null ? serverPort : server.port());
         if (dedicated) {
             bridge.put("minecraftServerPort", minecraftPort);
         }

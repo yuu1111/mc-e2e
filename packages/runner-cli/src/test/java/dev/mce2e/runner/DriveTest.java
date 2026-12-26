@@ -23,7 +23,11 @@ class DriveTest {
     private final List<BridgeHttpServer> servers = new ArrayList<>();
 
     private Path open(String id) throws Exception {
-        Path game = Files.createDirectories(root.resolve("profile/drive/" + id + "/client"));
+        return open(root.resolve("profile/drive/" + id + "/client"), id);
+    }
+
+    private Path open(Path directory, String id) throws Exception {
+        Path game = Files.createDirectories(directory);
         Path file = game.resolve("mce2e-client.json");
         var server = new BridgeHttpServer(new BridgeSettings("client", 0, "private-test-value", file), "test", "1");
         server.register("GET", "/state", request -> Map.of("screen", id));
@@ -58,10 +62,11 @@ class DriveTest {
     }
 
     @Test
-    void fabricStartRejectsGradleBeforeCreatingSessionAndLooksForFabricArguments() throws Exception {
+    void fabricStartRejectsConflictingLaunchesBeforeCreatingSessionAndLooksForFabricArguments() throws Exception {
         Files.createFile(root.resolve("settings.gradle"));
         Files.createDirectories(root.resolve("packages/fabric"));
-        var invalid = run(2, "start", "--loader", "fabric", "--gradle-launch", "--run-id", "session");
+        var invalid = run(2, "start", "--loader", "fabric", "--gradle-launch",
+                "--production-client", root.resolve("settings.gradle").toString(), "--run-id", "session");
         assertTrue(invalid.get("message").getAsString().contains("--gradle-launch"));
         assertFalse(Files.exists(root.resolve("profile/drive/session")));
         var missing = run(1, "start", "--loader", "fabric", "--run-id", "session");
@@ -107,6 +112,22 @@ class DriveTest {
         assertEquals("beta", run(0, "state", "--run-id", "beta").get("screen").getAsString());
         assertEquals("alpha", run(0, "state", "--profile", game.toString()).get("screen").getAsString());
         run(2, "state", "--run-id", "beta", "--profile", game.toString());
+    }
+
+    @Test
+    void fabricDevelopmentLaunchesAreIndependentSessions() throws Exception {
+        Path base = root.resolve("packages/fabric/run");
+        open(base.resolve("client"), "fabric");
+        assertEquals("fabric", run(0, "state").get("screen").getAsString());
+        Path game = Files.createDirectories(base.resolve("server"));
+        var settings = new BridgeSettings("server", 0, "private-test-value", game.resolve("mce2e-server.json"));
+        var server = new BridgeHttpServer(settings, "test", "1");
+        server.register("GET", "/state", request -> Map.of("dedicated", true));
+        server.start();
+        servers.add(server);
+        assertEquals(2, run(0, "list").getAsJsonArray("sessions").size());
+        assertTrue(run(1, "state").get("message").getAsString().contains("Multiple"));
+        assertTrue(run(0, "state", "--profile", "packages/fabric/run/server").get("dedicated").getAsBoolean());
     }
 
     @Test

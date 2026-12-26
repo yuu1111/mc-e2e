@@ -3,6 +3,6 @@
   "minVersion": "0.8",
   "compatibilityLevel": "JAVA_25",
   "package": "dev.mce2e.server.mixin",
-  "mixins": ["GameTestInfoMixin"],
+  "mixins": ["ConnectionAccess", "GameTestInfoMixin", "PlayerListMixin", "ItemStackMixin", "LevelMixin"],
   "injectors": {"defaultRequire": 1}
 }

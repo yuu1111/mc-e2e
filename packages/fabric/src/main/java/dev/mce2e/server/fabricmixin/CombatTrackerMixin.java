@@ -16,7 +16,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 abstract class CombatTrackerMixin {
     @Shadow @Final private LivingEntity mob;
 
-    // Fabric AFTER_DAMAGE omits lethal hits and does not expose post-armor health damage.
     @Inject(method = "recordDamage", at = @At("RETURN"))
     private void mce2e$damage(DamageSource source, float amount, CallbackInfo ci) {
         if (mob.level() instanceof ServerLevel) {

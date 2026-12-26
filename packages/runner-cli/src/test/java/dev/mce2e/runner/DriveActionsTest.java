@@ -63,13 +63,29 @@ class DriveActionsTest {
             clicks.incrementAndGet();
             return Map.of("success", true);
         });
-        client.register("POST", "/waitFrames", request -> request);
+        client.register("POST", "/waitFrames", request -> Map.of("success", true, "frames", 2));
         var bridge = start(client, "client");
         assertThrows(java.io.IOException.class, () -> PageScan.count(bridge, "test:next", 3000));
         assertEquals(1, clicks.get());
         frame.addProperty("drawTruncated", true);
         assertThrows(java.io.IOException.class, () -> PageScan.count(bridge, "test:next", 3000));
         assertEquals(1, clicks.get());
+    }
+
+    @Test
+    void interruptedFrameWaitRejectsEvenAnOtherwiseCompleteScan() throws Exception {
+        client = bridge("client");
+        var page = new AtomicInteger(1);
+        client.register("POST", "/infer", request -> {
+            if (request.isEmpty()) return json("{screen:Chest,drawTruncated:false,elements:[{kind:text,page:"
+                    + page.get() + ",pages:2},{kind:item}]}");
+            page.incrementAndGet();
+            return Map.of("success", true);
+        });
+        client.register("POST", "/waitFrames", request -> Map.of("success", false, "reason", "interrupted"));
+        var bridge = start(client, "client");
+        var error = assertThrows(java.io.IOException.class, () -> PageScan.count(bridge, "test:next", 3000));
+        assertEquals("Page wait: interrupted", error.getMessage());
     }
 
     @Test

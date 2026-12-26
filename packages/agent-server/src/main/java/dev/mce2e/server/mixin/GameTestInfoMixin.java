@@ -13,7 +13,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 abstract class GameTestInfoMixin {
     @Unique private boolean mce2e$reported;
 
-    // A listener copied to a rerun can report the same attempt more than once.
     @Inject(method = "tick", at = @At("RETURN"))
     private void mce2e$reportResult(CallbackInfo ci) {
         var info = (GameTestInfo) (Object) this;

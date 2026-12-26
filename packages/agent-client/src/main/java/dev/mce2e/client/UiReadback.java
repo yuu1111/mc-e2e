@@ -10,7 +10,6 @@ import java.util.concurrent.CompletableFuture;
 final class UiReadback {
     private UiReadback() {}
 
-    // Minecraft の標準スクリーンショットは透明な画素まで不透明に変えてしまう。
     static void capture(RenderTarget target, Rect region, CompletableFuture<byte[]> result) {
         var device = RenderSystem.getDevice();
         var texture = target.getColorTexture();

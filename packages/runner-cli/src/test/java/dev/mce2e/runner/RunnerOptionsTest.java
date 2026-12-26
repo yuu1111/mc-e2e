@@ -112,17 +112,17 @@ class RunnerOptionsTest {
     }
 
     @Test
-    void rejectsUnknownLoaderAndNeoForgeOnlyLaunches() throws Exception {
+    void rejectsUnknownLoaderAndConflictingLaunches() throws Exception {
         Path repo = createRepo();
         Path scenario = Files.writeString(repo.resolve("scenario.json"), "{}");
         for (var flags : List.of(
                 List.of("--loader", "forge"),
-                List.of("--loader", "fabric", "--gradle-launch"),
-                List.of("--production-client", scenario.toString(), "--loader", "fabric"))) {
+                List.of("--loader", "fabric", "--gradle-launch", "--production-client", scenario.toString()),
+                List.of("--production-client", repo.resolve("absent").toString(), "--loader", "fabric"))) {
             var args = new ArrayList<>(List.of("run", "--scenario", scenario.toString(), "--repo-root", repo.toString()));
             args.addAll(flags);
             var failure = assertThrows(IllegalArgumentException.class, () -> RunnerOptions.parse(args.toArray(String[]::new)));
-            assertTrue(failure.getMessage().contains("--loader"));
+            assertTrue(failure.getMessage().contains(flags.contains("forge") ? "--loader" : "--production-client"));
         }
     }
 

@@ -146,7 +146,6 @@ public final class GameEvents {
             return new Stream(this, kind, after, duration);
         }
 
-        // Slow consumers must not block producers or accumulate a private queue.
         private synchronized JsonObject[] await(long cursor, long nanos) throws InterruptedException {
             if (seq == cursor) TimeUnit.NANOSECONDS.timedWait(this, nanos);
             long start = Math.max(cursor, seq - size);

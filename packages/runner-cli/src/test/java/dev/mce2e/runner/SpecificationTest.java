@@ -151,6 +151,13 @@ public class SpecificationTest {
         try (var file = Files.newBufferedReader(root.resolve("gradle.properties"))) {
             properties.load(file);
         }
+        var pinned = java.util.Map.of("MC", "minecraft_version", "VERSION", "neo_version",
+                "FABRIC_LOADER", "fabric_loader", "FABRIC_API", "fabric_api");
+        for (var entry : pinned.entrySet()) {
+            String value = extract(root, "scripts/prepare-production.py",
+                    "(?m)^" + entry.getKey() + " = \"([^\"]+)\"$");
+            assertEquals(properties.getProperty(entry.getValue()), value, entry.getKey());
+        }
         return "Minecraft " + properties.getProperty("minecraft_version") + " / NeoForge "
                 + properties.getProperty("neo_version") + " / Fabric Loader " + properties.getProperty("fabric_loader")
                 + " / Fabric API " + properties.getProperty("fabric_api") + " / Java "

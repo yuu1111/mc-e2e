@@ -73,6 +73,7 @@ public final class Api {
     public record KeyResult(String key, boolean handled, String screenAfter) {}
 
     public record ServerState(
+            int minecraftServerPort,
             int tick,
             String dimension,
             List<String> dimensions,

@@ -69,7 +69,6 @@ final class RecipeRead {
                     }
                 }
             }
-            // The holder codec would only return the key, hiding custom serializer fields.
             entry.add("definition", Recipe.DIRECT_CODEC.encodeStart(ops, recipe).getOrThrow());
             if (standard(recipe)) {
                 var output = output(recipe);

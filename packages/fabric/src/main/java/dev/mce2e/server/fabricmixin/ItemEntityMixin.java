@@ -13,7 +13,6 @@ import org.spongepowered.asm.mixin.injection.callback.LocalCapture;
 
 @Mixin(ItemEntity.class)
 abstract class ItemEntityMixin {
-    // At return, vanilla has restored the original count on discarded stacks.
     @Inject(method = "playerTouch", locals = LocalCapture.CAPTURE_FAILHARD, at = @At(value = "INVOKE",
             target = "Lnet/minecraft/world/entity/player/Player;take(Lnet/minecraft/world/entity/Entity;I)V"))
     private void mce2e$pickup(Player player, CallbackInfo ci, ItemStack stack, Item item, int originalCount) {

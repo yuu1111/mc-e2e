@@ -99,7 +99,6 @@ final class DrawCommands {
     }
 
     private void material(Map<String, Object> entry, Identifier sprite, Identifier candidate) {
-        // Fluids and chemicals can share a tinted icon, so the texture alone cannot identify a fluid.
         String path = sprite.getPath();
         if (candidate != null) {
             entry.put("material", "fluid");

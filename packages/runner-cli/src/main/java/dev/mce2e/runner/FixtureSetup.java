@@ -150,6 +150,7 @@ final class FixtureSetup {
         timings.put("fixtureServerBridgeWaitMs", elapsedMs(bridgeStart));
         long playerStart = System.nanoTime();
         ConditionPoller.await("server player", 30_000L, () -> {
+            requireProcesses("server player");
             try {
                 JsonObject state = server.getState();
                 JsonArray players = state.getAsJsonArray("players");
@@ -395,9 +396,19 @@ final class FixtureSetup {
         }
     }
 
+    private void requireProcesses(String description) {
+        if (clientProcess != null && !clientProcess.isAlive()) {
+            throw new BridgeClient.BridgeStartupException(client.exitMessage(clientProcess) + " while waiting for " + description);
+        }
+        if (serverProcess != null && !serverProcess.isAlive()) {
+            throw new BridgeClient.BridgeStartupException(server.exitMessage(serverProcess) + " while waiting for " + description);
+        }
+    }
+
     private void waitForClientState(JsonObject expected, long timeoutMs, String description) {
         try {
             ConditionPoller.await(description, timeoutMs, () -> {
+                requireProcesses(description);
                 try {
                     return JsonMatcher.matches(expected, client.getState());
                 } catch (RuntimeException e) {

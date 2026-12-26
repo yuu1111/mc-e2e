@@ -77,6 +77,23 @@ class BridgeClientTest {
     }
 
     @Test
+    void dynamicPortIsPinnedOnlyAfterMatchingDiscovery() throws Exception {
+        var client = new BridgeClient(discoveryFile, "client", 0, TOKEN);
+        var original = java.nio.file.Files.readString(discoveryFile);
+        java.nio.file.Files.writeString(discoveryFile, original.replace(TOKEN, "other"));
+        assertTrue(!client.discoveryMatchesExpected());
+        assertEquals(0, client.port());
+        java.nio.file.Files.writeString(discoveryFile, original);
+        client.waitReady(2000, null, null, null);
+        assertEquals(port, client.port());
+        var changed = com.google.gson.JsonParser.parseString(original).getAsJsonObject();
+        changed.addProperty("port", port == 65535 ? 65534 : port + 1);
+        java.nio.file.Files.writeString(discoveryFile, changed.toString());
+        assertTrue(!client.discoveryMatchesExpected());
+        assertEquals(port, client.port());
+    }
+
+    @Test
     void waitReadyTimesOutOnWrongToken() {
         BridgeClient client = new BridgeClient(discoveryFile, "client", port, "wrong-token");
         BridgeClient.BridgeStartupException error = assertThrows(BridgeClient.BridgeStartupException.class,

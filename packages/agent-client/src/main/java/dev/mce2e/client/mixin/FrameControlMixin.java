@@ -13,7 +13,6 @@ abstract class FrameControlMixin {
     @Inject(method = "renderFrame(Z)V", at = @At("HEAD"), cancellable = true)
     private void mce2e$gateRender(boolean normalTick, CallbackInfo ci) {
         if (FrameControl.skipRender(normalTick)) {
-            // Cancelling renderFrame bypasses the normal FPS limiter and would spin the event loop.
             FramerateLimiter.limitDisplayFPS(60);
             ci.cancel();
         }

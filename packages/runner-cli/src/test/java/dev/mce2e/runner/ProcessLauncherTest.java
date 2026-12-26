@@ -101,6 +101,23 @@ class ProcessLauncherTest {
         }
     }
 
+    @Test
+    void fabricLaunchModesUseTheSelectedLoaderInBothProcesses() throws Exception {
+        Files.createFile(tempDir.resolve("settings.gradle"));
+        Files.createFile(tempDir.resolve("gradlew"));
+        Files.writeString(tempDir.resolve("gradle.properties"), "mod_version=4.5.6");
+        Path libs = Files.createDirectories(tempDir.resolve("packages/fabric/build/libs"));
+        Path file = Files.writeString(tempDir.resolve("scenario.json"), "{}");
+        var profile = ProfileManager.prepare(tempDir.resolve("game"), ProfileManager.defaultProfile());
+        var gradle = RunnerOptions.parse(new String[]{"run", "--loader", "fabric", "--gradle-launch",
+                "--repo-root", tempDir.toString(), "--scenario", file.toString()});
+        assertEquals(":packages:fabric:runClient", ProcessLauncher.clientCommand(gradle, profile, false, null, null).getLast());
+        assertEquals(":packages:fabric:runServer", ProcessLauncher.serverCommand(gradle, profile, false, false).getLast());
+        var production = RunnerOptions.parse(new String[]{"run", "--loader", "fabric", "--production-client",
+                file.toString(), "--repo-root", tempDir.toString(), "--scenario", file.toString()});
+        assertEquals(List.of(libs.resolve("mce2e-fabric-4.5.6.jar")), production.productionMods());
+    }
+
     public static class ArgumentPrinter {
         public static void main(String[] args) throws IOException {
             Files.writeString(Path.of("arguments"), String.join(" ", args));

@@ -1,0 +1,31 @@
+{
+  "name": "event-placement-integrated",
+  "server": "integrated",
+  "fixture": "packages/scenario/fixtures/gameplay.json",
+  "steps": [
+    {"action":"markEvents","side":"server"},
+    {"action":"command","command":"execute as @e[type=minecraft:cow,limit=1] run say nested-announcement"},
+    {"action":"waitForEvent","side":"server","type":"chat","expect":{"message":"nested-announcement"},"timeoutMs":5000},
+    {"action":"look","yaw":0,"pitch":0},
+    {"action":"command","command":"item replace entity @p hotbar.0 with minecraft:red_bed"},
+    {"action":"observe","target":"hand","expect":{"item":"minecraft:red_bed"}},
+    {"action":"place","x":0,"y":100,"z":2,"block":"minecraft:red_bed"},
+    {"action":"waitForEvent","side":"server","type":"block_place","expect":{"x":0,"y":100,"z":2,"block":"minecraft:red_bed"},"timeoutMs":5000},
+    {"action":"waitForEvent","side":"server","type":"block_place","expect":{"x":0,"y":100,"z":3,"block":"minecraft:red_bed"},"timeoutMs":5000},
+    {"action":"command","command":"execute if block 0 100 3 minecraft:red_bed[part=head]"},
+    {"action":"command","command":"item replace entity @p hotbar.0 with minecraft:oak_door"},
+    {"action":"observe","target":"hand","expect":{"item":"minecraft:oak_door"}},
+    {"action":"place","x":3,"y":100,"z":3,"block":"minecraft:oak_door"},
+    {"action":"waitForEvent","side":"server","type":"block_place","expect":{"x":3,"y":100,"z":3,"block":"minecraft:oak_door"},"timeoutMs":5000},
+    {"action":"waitForEvent","side":"server","type":"block_place","expect":{"x":3,"y":101,"z":3,"block":"minecraft:oak_door"},"timeoutMs":5000},
+    {"action":"command","command":"execute if block 3 101 3 minecraft:oak_door[half=upper]"},
+    {"action":"command","command":"item replace entity @p hotbar.0 with minecraft:stone_slab"},
+    {"action":"observe","target":"hand","expect":{"item":"minecraft:stone_slab"}},
+    {"action":"place","x":2,"y":100,"z":0,"block":"minecraft:stone_slab"},
+    {"action":"waitForEvent","side":"server","type":"block_place","expect":{"x":2,"y":100,"z":0,"block":"minecraft:stone_slab"},"timeoutMs":5000},
+    {"action":"markEvents","side":"server"},
+    {"action":"interact","target":"block","x":2,"y":100,"z":0,"face":"up"},
+    {"action":"waitForEvent","side":"server","type":"block_place","expect":{"x":2,"y":100,"z":0,"block":"minecraft:stone_slab"},"timeoutMs":5000},
+    {"action":"command","command":"execute if block 2 100 0 minecraft:stone_slab[type=double]"}
+  ]
+}

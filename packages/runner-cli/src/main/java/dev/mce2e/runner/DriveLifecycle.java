@@ -12,16 +12,14 @@ import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
-import java.util.HashSet;
 import java.util.LinkedHashMap;
-import java.util.Set;
 
 final class DriveLifecycle {
     private DriveLifecycle() {}
 
     static JsonObject start(Path root, String id, boolean dedicated, boolean headless, Path fixtureFile,
                             RunnerOptions.Loader loader, boolean gradle, Path production, boolean testMod, String previous) throws IOException {
-        loader.validateLaunch(gradle, production);
+        RunnerOptions.validateLaunch(gradle, production);
         Path profileDir = root.resolve("profile/drive").resolve(id);
         Path artifacts = root.resolve("artifacts/drive").resolve(id);
         if (Files.exists(profileDir, LinkOption.NOFOLLOW_LINKS) || Files.exists(artifacts, LinkOption.NOFOLLOW_LINKS)) {
@@ -48,9 +46,8 @@ final class DriveLifecycle {
         }
         var mode = dedicated ? Scenario.ServerMode.DEDICATED : Scenario.ServerMode.INTEGRATED;
         var prepared = fixture == null ? null : FixtureManager.prepare(fixture, options, profile, mode);
-        Set<Integer> ports = new HashSet<>();
-        int clientPort = allocatePort(ports);
-        int serverPort = allocatePort(ports);
+        int clientPort = 0;
+        int serverPort = 0;
         String clientToken = BridgeSettings.generateToken();
         String serverToken = BridgeSettings.generateToken();
         var client = new BridgeClient(profile.clientGameDir().resolve(Protocol.CLIENT_DISCOVERY_FILE),
@@ -62,20 +59,20 @@ final class DriveLifecycle {
         try {
             String multiplayer = null;
             if (dedicated) {
-                int minecraftPort = allocatePort(ports);
-                DedicatedServerManager.prepare(fixture, profile, minecraftPort);
+                DedicatedServerManager.prepare(fixture, profile, 0);
                 serverProcess = ProcessLauncher.startServer(options, profile, serverPort, serverToken,
                         DedicatedServerManager.bonusChest(fixture));
-                if (!gradle) DriveOwnership.save(serverDir, "server", serverProcess, serverPort, serverToken);
                 server.waitReady(options.startupTimeoutMs(), serverProcess,
                         serverDir.resolve("logs/latest.log"), profile.serverGradleLog());
-                multiplayer = Protocol.HOST + ":" + minecraftPort;
+                if (!gradle) DriveOwnership.save(serverDir, "server", serverProcess, server.port(), serverToken);
+                serverPort = server.port();
+                multiplayer = Protocol.HOST + ":" + DedicatedServerManager.gamePort(server);
             }
             clientProcess = ProcessLauncher.startClient(options, profile, clientPort, clientToken, serverPort, serverToken,
                     prepared == null ? null : prepared.quickPlayWorld(), multiplayer);
-            if (!gradle) DriveOwnership.save(profile.clientGameDir(), "client", clientProcess, clientPort, clientToken);
             client.waitReady(options.startupTimeoutMs(), clientProcess,
                     profile.clientGameDir().resolve("logs/latest.log"), profile.clientGradleLog());
+            if (!gradle) DriveOwnership.save(profile.clientGameDir(), "client", clientProcess, client.port(), clientToken);
             if (fixture == null) {
                 JsonObject title = new JsonObject();
                 title.addProperty("screen", "TitleScreen");
@@ -96,6 +93,7 @@ final class DriveLifecycle {
             JsonObject result = new JsonObject();
             result.addProperty("started", true);
             result.addProperty("launchMode", options.launchMode());
+            result.addProperty("loader", loader.name().toLowerCase(java.util.Locale.ROOT));
             result.addProperty("serverMode", dedicated ? "dedicated" : "integrated");
             result.addProperty("headless", headless);
             result.addProperty(gradle ? "clientLauncherPid" : "clientPid", clientProcess.pid());
@@ -129,14 +127,6 @@ final class DriveLifecycle {
                 Files.copy(file, target);
             }
         }
-    }
-
-    private static int allocatePort(Set<Integer> ports) {
-        int port;
-        do {
-            port = Ports.freeLoopbackPort();
-        } while (!ports.add(port));
-        return port;
     }
 
     static JsonObject stop(BridgeClient client, BridgeClient server, boolean dedicated) {
