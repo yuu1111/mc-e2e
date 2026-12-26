@@ -21,10 +21,20 @@ final class DrawCommands {
     private Identifier stillSprite;
     private Map<String, Object> background;
     private int cell;
+    private final Map<Identifier, Row> rows = new LinkedHashMap<>();
+
+    private record Row(int left, int right, int y, int width, int height, int index) {
+        boolean continuesAt(ScreenRectangle next) {
+            return next.width() == width && next.height() == height
+                    && ((next.left() == right && next.top() == y)
+                    || (next.left() == left && next.top() == y + height));
+        }
+    }
     private boolean truncated;
 
     void begin(int width, int height) {
         entries.clear();
+        rows.clear();
         background = null;
         nextSprite = null;
         fluid = null;
@@ -66,8 +76,15 @@ final class DrawCommands {
             entry.put("kind", "gpu");
             entry.put("type", state.getClass().getName());
         }
-        cell = background != null && sprite != null && sprite.toString().equals(background.get("sprite"))
-                ? cell + 1 : 0;
+        if (sprite != null) {
+            var previous = rows.get(sprite);
+            var bounds = state.bounds();
+            boolean adjacent = previous != null && previous.continuesAt(bounds);
+            boolean consecutive = background != null && sprite.toString().equals(background.get("sprite"));
+            cell = adjacent ? previous.index + 1 : consecutive ? cell + 1 : 0;
+            rows.put(sprite, new Row(adjacent ? previous.left : bounds.left(), bounds.right(), bounds.top(),
+                    bounds.width(), bounds.height(), cell));
+        }
         background = sprite == null ? null : entry;
     }
 

@@ -156,8 +156,7 @@ public final class ProcessLauncher {
             if (fabric) throw new IOException("Missing Fabric " + side + " launch arguments: " + root.relativize(args));
             throw new IOException("Missing " + side + " launch arguments. Run ./gradlew prepareDirectLaunch or use --gradle-launch");
         }
-        if (fabric) BuildFreshness.verify(root, "runner", System.err);
-        else BuildFreshness.check(root, side, System.err);
+        BuildFreshness.check(root, fabric ? "fabric" : side, System.err);
         return javaProcess(args, directory);
     }
 

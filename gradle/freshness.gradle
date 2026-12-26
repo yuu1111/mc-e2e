@@ -1,5 +1,5 @@
 def runner = project.name == 'runner-cli'
-def target = runner ? 'runner' : project.name.substring('agent-'.length())
+def target = runner ? 'runner' : project.name.replaceFirst('^agent-', '')
 def stamp = layout.buildDirectory.file(runner ? 'generated/freshness/runner.sha256' : 'direct/inputs.sha256')
 def source = rootProject.file('packages/runner-cli/src/main/java/dev/mce2e/runner/BuildFreshness.java')
 def toolchainLauncher = javaToolchains.launcherFor(java.toolchain)

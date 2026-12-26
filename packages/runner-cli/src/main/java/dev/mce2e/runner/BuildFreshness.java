@@ -46,12 +46,14 @@ final class BuildFreshness {
     }
 
     private static Path direct(Path root, String side) {
-        return root.resolve("packages/agent-" + side + "/build/direct");
+        String module = side.equals("fabric") ? "fabric" : "agent-" + side;
+        return root.resolve("packages/" + module + "/build/direct");
     }
 
     private static String fingerprint(Path root, String target) throws IOException {
         List<String> modules = switch (target) {
             case "client" -> List.of("protocol", "agent-server", "agent-client");
+            case "fabric" -> List.of("protocol", "agent-server", "agent-client", "fabric", "test-mod");
             case "server" -> List.of("protocol", "agent-server");
             case "runner" -> List.of("protocol", "scenario", "runner-cli");
             default -> throw new IllegalArgumentException("Unknown build target");
@@ -68,9 +70,15 @@ final class BuildFreshness {
         }
         if (!target.equals("runner")) {
             digest.update(root.toRealPath().toString().getBytes(UTF_8));
-            Path args = direct(root, target).resolve("launch.args");
-            digest.update(Files.readAllBytes(args));
-            includeClasspath(digest, Files.readAllLines(args));
+            if (target.equals("fabric")) {
+                include(digest, root, "packages/fabric/src/testMod");
+                include(digest, root, "packages/fabric/log4j2.xml");
+            }
+            for (String file : target.equals("fabric") ? List.of("client.args", "server.args") : List.of("launch.args")) {
+                Path args = direct(root, target).resolve(file);
+                digest.update(Files.readAllBytes(args));
+                includeClasspath(digest, Files.readAllLines(args));
+            }
         }
         return HexFormat.of().formatHex(digest.digest());
     }
@@ -95,6 +103,12 @@ final class BuildFreshness {
             throw new IOException("Unquoted classpath");
         }
         String classpath = quoted.substring(1, quoted.length() - 1).replace("\\\\", "\\");
+        for (String line : args) {
+            String prefix = "\"-Dfabric.addMods=";
+            if (line.startsWith(prefix) && line.endsWith("\"")) {
+                classpath += File.pathSeparator + line.substring(prefix.length(), line.length() - 1);
+            }
+        }
         for (String entry : classpath.split(Pattern.quote(File.pathSeparator))) {
             if (!entry.endsWith(".jar")) continue;
             var attrs = Files.readAttributes(Path.of(entry), BasicFileAttributes.class);

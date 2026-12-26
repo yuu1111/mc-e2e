@@ -101,6 +101,21 @@ class DrawCommandsTest {
     }
 
     @Test
+    void decorationBetweenContiguousCellsDoesNotRestartNumberingOrAttachToAnItem() {
+        frame.begin(120, 50);
+        var pose = new Matrix3x2f();
+        for (int x : new int[]{0, 18, 72}) {
+            frame.sprite(Identifier.parse("test:slot"));
+            frame.add(new BlitRenderState(null, null, pose, x, 0, x + 18, 18, 0, 1, 0, 1, -1, null));
+            frame.item(Identifier.parse("test:rod"), 1, x + 1, 1, pose, null);
+            assertEquals(x == 18 ? 1 : 0, frame.elements().getLast().get("cell"));
+            frame.add(new ColoredRectangleRenderState(null, null, pose, x, 0, x + 18, 18, -1, -1, null));
+            frame.item(Identifier.parse("test:rod"), 1, x + 1, 1, pose, null);
+            assertFalse(frame.elements().getLast().containsKey("background"));
+        }
+    }
+
+    @Test
     void emptyCellsCountButNearbyItemsAreNotRecipeContents() {
         frame.begin(100, 50);
         var pose = new Matrix3x2f();

@@ -119,10 +119,10 @@ def assets = file('../agent-client/build/moddev/minecraft_assets.properties')
 def logConfig = file('log4j2.xml')
 def loaderCp = configurations.knot
 def apiJar = configurations.apiBundle
-tasks.register('prepareDirectLaunch') {
+tasks.register('writeDirectLaunchArgs') {
     dependsOn 'jar', fixtureJar, ':packages:agent-client:downloadAssets'
     inputs.files(assets, agent, loaderCp, apiJar, logConfig)
-    outputs.dir(argsDir)
+    outputs.files(argsDir.map { [it.file('client.args'), it.file('server.args')] })
     outputs.upToDateWhen { false }
     doLast {
         def props = new Properties()
@@ -150,4 +150,5 @@ tasks.register('prepareDirectLaunch') {
         }
     }
 }
+apply from: rootProject.file('gradle/freshness.gradle')
 assemble.dependsOn 'prepareDirectLaunch'

@@ -76,6 +76,26 @@ class BuildFreshnessTest {
         assertCannotVerify();
     }
 
+    @Test
+    void fabricTracksBothLaunchFilesAndSharedSources() throws IOException {
+        var path = "packages/fabric/build/direct/";
+        var agent = write("lib/fabric.jar", "agent");
+        String args = "\"-Dfabric.addMods=" + agent + "\"\n-classpath\n\"classes\"\n";
+        write(path + "client.args", args);
+        var server = write(path + "server.args", args);
+        String[] record = {root.toString(), "fabric", root.resolve(path + "inputs.sha256").toString()};
+        BuildFreshness.main(record);
+        assertEquals("", warnings("fabric"));
+        Files.writeString(server, args + "KnotServer\n");
+        assertStale("fabric");
+        BuildFreshness.main(record);
+        Files.writeString(agent, "updated");
+        assertStale("fabric");
+        BuildFreshness.main(record);
+        write("packages/agent-client/src/main/java/Client.java", "class Client {}");
+        assertStale("fabric");
+    }
+
     private void assertCannotVerify() {
         String warning = warnings("client");
         assertTrue(warning.contains("[WARN] possibly stale client"));

@@ -31,6 +31,10 @@ MODS = (
 
 FABRIC_MODS = (
     (
+        "oP5LtnbM", "client/mezz_config_gui-26.4.1-fabric-mc26.4.1-0.6.8.jar",
+        "35be023728251b1908db191ba0ef47504d56c07060484807f8fef27e455af0d7",
+    ),
+    (
         "91ezNmj9", "jei-26.4.1-fabric-32.5.0.18.jar",
         "14f274c59977b786a181492bb1206604e45d1ad00cabfbafd982d0b859594f66",
     ),

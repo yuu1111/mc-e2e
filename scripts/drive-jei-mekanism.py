@@ -26,9 +26,11 @@ def check(condition, label):
 
 
 class Drive:
-    def __init__(self, java, jar, server, persistence):
+    def __init__(self, java, jar, server, persistence, loader):
         self.command = [java, "-jar", jar, "drive"]
-        self.env = dict(os.environ, MCE2E_MODS_DIR="artifacts/mods20")
+        self.loader = loader
+        mods = "artifacts/mods-fabric" if loader == "fabric" else "artifacts/mods20"
+        self.env = dict(os.environ, MCE2E_MODS_DIR=mods)
         if persistence:
             self.env["MCE2E_LANGUAGE"] = "en_us"
         self.server = server
@@ -62,6 +64,8 @@ class Drive:
         self(
             "start",
             "--headless",
+            "--loader",
+            self.loader,
             "--server",
             self.server,
             "--fixture",
@@ -204,6 +208,13 @@ def check_jei(drive):
     drive("infer", "--kind", "sprite", "--sprite", NEXT)
     total = drive.pages(1)
     drive("infer", "--kind", "item", "--item", LOG, "--count", "1")
+    if drive.loader == "neoforge":
+        check_mekanism_pages(drive, total)
+
+    check_recipe_ui(drive)
+
+
+def check_mekanism_pages(drive, total):
     scan = drive("pages", "--sprite", NEXT, "--timeout-ms", "60000")
     check(
         scan["pages"] == total and scan["items"] == 2534,
@@ -214,6 +225,25 @@ def check_jei(drive):
         "21 fluid and 64 chemical draws",
     )
 
+
+def check_fence_recipe(drive, total):
+    for page in range(1, total + 1):
+        result = drive(
+            "infer", "--kind", "item", "--background", "jei:output_slot",
+            "--item", "minecraft:acacia_fence", "--count", "3", "--all",
+        )
+        if result["matches"] == 1 and not result["drawTruncated"]:
+            print(f"PASS 3 acacia fences on page {page}", flush=True)
+            for _ in range(page - 1):
+                drive.key("page_up")
+            return
+        if page < total:
+            drive.key("page_down")
+            check(drive.pages(page + 1) == total, f"page {page + 1}/{total}")
+    raise AssertionError("Missing stick use: 3 acacia fences")
+
+
+def check_recipe_ui(drive):
     drive("resize", "--width", "1600", "--height", "900", "--gui-scale", "3")
     drive.search("diamond pick|ダイヤ ツル")
     check(drive.pages(1) == 1, "page 1/1")
@@ -248,14 +278,17 @@ def check_jei(drive):
     check(drive.key("u")["screenAfter"] == "RecipesGui", "stick uses")
     labels = drive("infer", "--kind", "text", "--page", "1", "--all")["elements"]
     total = max(label["pages"] for label in labels)
-    drive("infer", *output, "minecraft:acacia_fence", "--count", "3")
+    if drive.loader == "neoforge":
+        drive("infer", *output, "minecraft:acacia_fence", "--count", "3")
+    else:
+        check_fence_recipe(drive, total)
     for page in (2, 3):
         drive.key("page_down")
         check(drive.pages(page) == total, f"page {page}/{total}")
     drive.key("escape")
 
     drive.search("#logs", clear=True)
-    drive.check_items(56)
+    drive.check_items(57 if drive.loader == "fabric" else 56)
     drive.hover(LOG)
     drive.key("a")
     drive.check_items(2, LOG)
@@ -354,22 +387,24 @@ def main():
         action="store_true",
         help="Check JEI settings across a restart in English instead",
     )
+    parser.add_argument("--loader", choices=("neoforge", "fabric"), default="neoforge")
     args = parser.parse_args()
     jars = list((ROOT / "packages/runner-cli/build/libs").glob("runner-cli-*-all.jar"))
     if len(jars) != 1:
         raise RuntimeError(f"Expected one runner-cli-*-all.jar, found {len(jars)}")
     subprocess.run(
-        [sys.executable, Path(__file__).resolve().with_name("fetch-mods.py")],
+        [sys.executable, Path(__file__).with_name("fetch-mods.py"), "--loader", args.loader],
         cwd=ROOT,
         check=True,
     )
-    drive = Drive(args.java, jars[0], args.server, args.check_persistence)
+    drive = Drive(args.java, jars[0], args.server, args.check_persistence, args.loader)
     if args.check_persistence:
         check_persistence(drive)
     else:
         with drive.session():
             check_jei(drive)
-            check_mekanism(drive)
+            if args.loader == "neoforge":
+                check_mekanism(drive)
 
 
 if __name__ == "__main__":

@@ -201,9 +201,17 @@ try {
 <a id="external"></a>
 ## 外部 Mod を使う例：JEI と Mekanism
 
-Fabric では `python scripts/fetch-mods.py --loader fabric` で JEI と MezzConfig を `artifacts/mods-fabric` に取得する。`MCE2E_MODS_DIR=artifacts/mods-fabric` と `--loader fabric` を併用する。Loader と Fabric API はランナー側で用意する。ローダーの違う配布物を混ぜない。以下の Mekanism と設定 GUI を含む一連の検証は NeoForge 用。
+Fabric では `python scripts/fetch-mods.py --loader fabric` で JEI、MezzConfig、MezzConfig GUI を `artifacts/mods-fabric` に取得する。`MCE2E_MODS_DIR=artifacts/mods-fabric` と `--loader fabric` を併用する。Loader と Fabric API はランナー側で用意する。ローダーの違う配布物を混ぜない。
 
-[取得スクリプト](../scripts/fetch-mods.py) は Modrinth のバージョン ID から配布 URL を取得し、SHA-256 が一致した jar だけを `artifacts/mods20` に置く。既存ファイルも検証し、不一致なら上書きせず停止する。配布物はリポジトリに含めない。各 Mod のライセンスは配布元で確認する。
+[JEI の操作例](../scripts/drive-jei-mekanism.py) は次のコマンドで実行する。Fabric の棒の用途一覧は順序が固定されないため、アカシアの柵 3 個が見つかるまでページを送る。Mekanism を含む検証は NeoForge 専用。
+
+```bash
+python scripts/drive-jei-mekanism.py --loader fabric --server integrated
+python scripts/drive-jei-mekanism.py --loader fabric --server dedicated
+python scripts/drive-jei-mekanism.py --loader fabric --check-persistence
+```
+
+[取得スクリプト](../scripts/fetch-mods.py) は Modrinth のバージョン ID から配布 URL を取得し、SHA-256 が一致した jar だけを指定先（既定の NeoForge では `artifacts/mods20`） に置く。既存ファイルも検証し、不一致なら上書きせず停止する。配布物はリポジトリに含めない。各 Mod のライセンスは配布元で確認する。
 
 <!-- generated:external-mods -->
 
@@ -213,6 +221,7 @@ Fabric では `python scripts/fetch-mods.py --loader fabric` で JEI と MezzCon
 | [Mekanism-26.4.1-10.8.0.89.jar](https://api.modrinth.com/v2/version/AAe7Bgtb) | `bb24c3d0161b71c16dc74879093edf32034a54d0b23d110e9c571d2ae98a788d` |
 | [mezz_config-26.4.1-neoforge-0.7.6-standalone.jar](https://api.modrinth.com/v2/version/kfdIZlNI) | `28bf391066c7a8f7ee14da007f3022d33f1f4425934c5a720c17b97dd6fbaedf` |
 | [mezz_config_gui-26.4.1-neoforge-mc26.4.1-0.6.8.jar](https://api.modrinth.com/v2/version/8dIqO7e8) | `8c1faa77411afc1345d25a30c095444d9d5e16a41ca7a2bf2993cf16fd78925a` |
+| [mezz_config_gui-26.4.1-fabric-mc26.4.1-0.6.8.jar](https://api.modrinth.com/v2/version/oP5LtnbM) | `35be023728251b1908db191ba0ef47504d56c07060484807f8fef27e455af0d7` |
 | [jei-26.4.1-fabric-32.5.0.18.jar](https://api.modrinth.com/v2/version/91ezNmj9) | `14f274c59977b786a181492bb1206604e45d1ad00cabfbafd982d0b859594f66` |
 | [mezz_config-26.4.1-fabric-0.7.6.jar](https://api.modrinth.com/v2/version/KqcEYBc0) | `6b3c11ea83df96c6bcceca4e5cf08e4e57da77d1a1759c55f772fd5208b15243` |
 
@@ -378,7 +387,7 @@ Options:
 
 ### 起動と停止
 
-既定は Java の直接起動。ビルドがNeoForge は各エージェントの `build/direct/launch.args`、Fabric は `packages/fabric/build/direct/` の `client.args` と `server.args` を準備する。起動時に再コンパイルはしない。ソース・設定・依存関係・配置を変更したときや `[WARN] stale` が出たときは、全セッションを止めてから再ビルドする。`--gradle-launch` は開発用タスクを使う代替手段で、自動フォールバックはしない。
+既定は Java の直接起動。ビルド時に、NeoForge では各エージェントの `build/direct/launch.args`、Fabric は `packages/fabric/build/direct/` の `client.args` と `server.args` を準備する。起動時に再コンパイルはしない。ソース・設定・依存関係・配置を変更したときや `[WARN] stale` が出たときは、全セッションを止めてから再ビルドする。`--gradle-launch` は開発用タスクを使う代替手段で、自動フォールバックはしない。
 
 - 専用サーバーでは、サーバーのブリッジ起動後にクライアントを `--quickPlayMultiplayer 127.0.0.1:<minecraftServerPort>` で接続する。終了時はクライアントへ `/quit`、サーバーへ `stop` コマンドを送り、クライアント→サーバーの順に正常停止する。
 - 統合サーバーでは、`source=template` / `source=existing` は `--quickPlaySingleplayer <worldName>` でワールドに直接入り、`source=new` はタイトル画面で `/world/create` を呼び出す。専用サーバーではクライアントを `--quickPlayMultiplayer 127.0.0.1:<minecraftServerPort>` で接続し、`source=new` はサーバー側の `server.properties` で生成する。
@@ -669,7 +678,7 @@ suite にはシナリオのファイルパスを文字列の配列で 1 件以�
 
 - `all:true`（`--all`）は読み取り専用。`elements` と一致数 `matches` を返す。0 件も成功なので、存在確認では件数も照合する。`index`（`--index`）は絞り込み後の 0 始まりの番号。`all:true` と併用できない。
 - `kind:text` で `現在/総数` の形をした行には `page` と `pages` を付ける。正整数で現在値が総数以下のときに限る。分数や残量と区別できないので画面も確認する。
-- `kind:item` は標準のアイテム描画から `item`（登録 ID）、`count`（スタック数）、描画領域を返す。直前の名前付き背景スプライトが領域を含む場合、`background` と同じ背景の連続描画番号 `cell` を付ける。これは配置の推定で、内部のレシピやスロット情報ではない。`matches` は別ページを含まず、同じアイテムが複数の場所にあれば別々に数える。
+- `kind:item` は標準のアイテム描画から `item`（登録 ID）、`count`（スタック数）、描画領域を返す。直前の名前付き背景スプライトが領域を含む場合、`background` と同じ背景の連続描画番号 `cell` を付ける。装飾など別の描画が挟まっても、同じ大きさの同一背景が右隣か次の行の先頭に続く場合は連番を維持する。これは配置の推定で、内部のレシピやスロット情報ではない。`matches` は別ページを含まず、同じアイテムが複数の場所にあれば別々に数える。
 - `kind:edit` は標準の EditBox を描画した位置、クラス名 `type` とフォーカス `focused` を返す。入力値はこの要素に含めない。`item` と `edit` も `draw/番号` を使い、変換とクリップ後の領域を返す。
 - `kind:sprite` のタイル描画では、直前に参照した流体モデルと静止画像が一致すると `material:fluid` と登録 ID `fluid` を付ける。例：`drive infer --fluid mekanism:heavy_water`。水の画像だけで水と断定しない。化学物質用の共有画像は `chemical`、明示的な `gas/` パスは `gas` と推定する。共通画像だけでは気体かどうかや物質の ID を確定できない。
 - `kind:gpu` は矩形・画像に分類できない GUI 描画状態や画面内の別描画（Picture in Picture）の型名 `type` と領域を返す。装飾も含み、描画 API を直接呼ぶものや領域が取れないものは拾えない。

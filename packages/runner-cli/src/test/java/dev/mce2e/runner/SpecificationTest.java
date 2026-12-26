@@ -79,7 +79,7 @@ public class SpecificationTest {
                     .append(files.group(1)).append(") | `").append(files.group(3)).append("` |");
             count++;
         }
-        if (count != 6) throw new IOException("Expected six pinned external mods");
+        if (count != 7) throw new IOException("Expected seven pinned external mods");
         return table.toString();
     }
 
