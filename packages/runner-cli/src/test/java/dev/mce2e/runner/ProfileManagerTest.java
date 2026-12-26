@@ -2,12 +2,14 @@ package dev.mce2e.runner;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -16,9 +18,38 @@ class ProfileManagerTest {
     Path tempDir;
 
     @Test
+    void customDisplaySettingsReachClientOptionsAndMetadata() throws Exception {
+        var profile = ProfileManager.fromEnvironment(Map.of(
+                "MCE2E_WINDOW_WIDTH", "1600", "MCE2E_WINDOW_HEIGHT", "900", "MCE2E_GUI_SCALE", "3"));
+        var prepared = ProfileManager.prepare(tempDir.resolve("custom"), profile);
+        var options = Files.readAllLines(prepared.clientOptionsFile());
+        assertTrue(options.contains("overrideWidth:1600"));
+        assertTrue(options.contains("overrideHeight:900"));
+        assertTrue(options.contains("guiScale:3"));
+        var metadata = JsonParser.parseString(Files.readString(prepared.profileJson())).getAsJsonObject();
+        assertEquals(1600, metadata.get("windowWidth").getAsInt());
+        assertEquals(900, metadata.get("windowHeight").getAsInt());
+        assertEquals(3, metadata.get("guiScale").getAsInt());
+    }
+
+    @Test
+    void displayOverridesAreIndependentAndRejectInvalidValues() {
+        var profile = ProfileManager.fromEnvironment(Map.of("MCE2E_GUI_SCALE", "1", "MCE2E_WINDOW_WIDTH", " "));
+        assertEquals(1280, profile.windowWidth());
+        assertEquals(720, profile.windowHeight());
+        assertEquals(1, profile.guiScale());
+        Map.of("MCE2E_WINDOW_WIDTH", "-1", "MCE2E_WINDOW_HEIGHT", "720.5", "MCE2E_GUI_SCALE", "0")
+                .forEach((key, value) -> {
+                    var error = assertThrows(IllegalArgumentException.class,
+                            () -> ProfileManager.fromEnvironment(Map.of(key, value)));
+                    assertTrue(error.getMessage().contains(key));
+                });
+    }
+
+    @Test
     void preparesProfileAndResetsClientDirectory() throws Exception {
         Path profileDir = tempDir.resolve("profile");
-        ProfileManager.PreparedProfile prepared = ProfileManager.prepare(profileDir);
+        ProfileManager.PreparedProfile prepared = ProfileManager.prepare(profileDir, ProfileManager.defaultProfile());
         assertTrue(Files.isRegularFile(prepared.profileJson()));
         assertTrue(Files.isRegularFile(prepared.optionsFile()));
         assertTrue(Files.isRegularFile(prepared.clientOptionsFile()));
@@ -47,7 +78,7 @@ class ProfileManagerTest {
         Path stale = prepared.clientGameDir().resolve("saves/stale.txt");
         Files.createDirectories(stale.getParent());
         Files.writeString(stale, "stale");
-        ProfileManager.prepare(profileDir);
+        ProfileManager.prepare(profileDir, ProfileManager.defaultProfile());
         assertFalse(Files.exists(stale));
     }
 }

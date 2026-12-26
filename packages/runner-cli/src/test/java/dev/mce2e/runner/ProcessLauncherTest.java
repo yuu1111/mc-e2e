@@ -40,14 +40,16 @@ class ProcessLauncherTest {
         RunnerOptions options = RunnerOptions.parse(new String[] {
                 "run", "--scenario", scenario.toString(), "--repo-root", tempDir.toString()
         });
-        ProfileManager.PreparedProfile profile = ProfileManager.prepare(tempDir.resolve("profile"));
+        var display = ProfileManager.fromEnvironment(java.util.Map.of(
+                "MCE2E_WINDOW_WIDTH", "1600", "MCE2E_WINDOW_HEIGHT", "900"));
+        ProfileManager.PreparedProfile profile = ProfileManager.prepare(tempDir.resolve("profile"), display);
         List<String> unix = ProcessLauncher.clientCommand(options, profile, false, null, null);
         assertTrue(unix.get(0).endsWith("gradlew"));
         assertTrue(unix.contains("--no-daemon"));
         assertTrue(unix.contains("--no-configuration-cache"));
         assertTrue(unix.contains("-Pmce2eClientGameDir=" + profile.clientGameDir().toAbsolutePath()));
-        assertTrue(unix.contains("-Pmce2eWindowWidth=1280"));
-        assertTrue(unix.contains("-Pmce2eWindowHeight=720"));
+        assertTrue(unix.contains("-Pmce2eWindowWidth=1600"));
+        assertTrue(unix.contains("-Pmce2eWindowHeight=900"));
         assertEquals(":packages:agent-client:runClient", unix.get(unix.size() - 1));
 
         List<String> windows = ProcessLauncher.clientCommand(options, profile, true, null, null);

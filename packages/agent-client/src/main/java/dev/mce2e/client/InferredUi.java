@@ -23,15 +23,21 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.component.ItemLore;
 
 final class InferredUi {
-    private static final Set<String> STRINGS = Set.of("kind", "labelKey", "text", "id", "path", "sprite");
-    private static final Set<String> NUMBERS = Set.of("slot", "x", "y");
-    private static final Set<String> DRAW_ONLY = Set.of("text", "tooltip", "rect", "sprite");
+    private static final Set<String> STRINGS = Set.of("kind", "labelKey", "text", "id", "path", "sprite", "item", "background");
+    private static final Set<String> NUMBERS = Set.of("slot", "cell", "count", "page", "index", "x", "y");
+    private static final Set<String> DRAW_ONLY = Set.of("text", "tooltip", "rect", "sprite", "item", "edit");
+    private static final java.util.regex.Pattern PAGE = java.util.regex.Pattern.compile("([1-9][0-9]{0,8})/([1-9][0-9]{0,8})");
 
     private InferredUi() {}
 
     static Map<String, ?> execute(Screen screen, JsonObject request) {
         var filters = selectors(request);
+        boolean center = Boolean.TRUE.equals(filters.remove("center"));
+        boolean all = Boolean.TRUE.equals(filters.remove("all"));
+        Integer index = (Integer) filters.remove("index");
         String op = request.has("op") ? request.get("op").getAsString() : "read";
+        if (center && (op.equals("read") || !filters.containsKey("kind"))) return rejected("invalid_center");
+        if (all && (!op.equals("read") || index != null)) return rejected("invalid_all");
         if (!Set.of("read", "hover", "click").contains(op)) return rejected("unsupported_action");
         if (screen == null) return rejected("no_screen");
         if (!op.equals("read") && filters.size() == 2 && filters.containsKey("x")) {
@@ -40,17 +46,27 @@ final class InferredUi {
         var snapshot = ClientUiTree.snapshot(screen);
         var elements = new ArrayList<Map<String, Object>>();
         collect(screen, snapshot.root(), elements);
-        elements.addAll(RenderCapture.elements(screen));
-        if (filters.isEmpty()) {
+        for (var element : RenderCapture.elements(screen)) elements.add(withPage(element));
+        if (filters.isEmpty() && !all && index == null) {
             if (!op.equals("read")) return rejected("missing_selector");
             return Map.of("success", true, "screen", snapshot.screen(), "title", snapshot.title(),
                     "menuType", menuType(screen), "elements", elements, "drawTruncated", RenderCapture.drawTruncated(screen));
         }
-        var matches = candidates(elements, filters, op, screen.width, screen.height);
+        if (filters.isEmpty() && !op.equals("read")) return rejected("missing_selector");
+        var matches = candidates(elements, filters, center ? "read" : op, screen.width, screen.height);
+        if (all) return Map.of("success", true, "elements", matches, "matches", matches.size(),
+                "drawTruncated", RenderCapture.drawTruncated(screen));
+        if (index != null) {
+            if (index >= matches.size()) return rejected("not_found");
+            matches = List.of(matches.get(index));
+        }
         if (matches.isEmpty()) return rejected("not_found");
         if (matches.size() != 1) return rejected("ambiguous");
         var element = matches.getFirst();
         if (op.equals("read")) return Map.of("success", true, "element", element);
+        if (center && Set.of("sprite", "rect", "item", "edit").contains(element.get("kind"))) {
+            return interact(screen, element, op, true);
+        }
         if (op.equals("click") && element.containsKey("id")) {
             var node = ClientUiTree.semantic(screen, (String) element.get("id"));
             var result = ClientBridge.operate(screen, node, request);
@@ -73,6 +89,19 @@ final class InferredUi {
         return usable.isEmpty() ? matches : usable;
     }
 
+    static Map<String, Object> withPage(Map<String, Object> element) {
+        if (!"text".equals(element.get("kind"))) return element;
+        var page = PAGE.matcher((String) element.get("text"));
+        if (!page.matches()) return element;
+        int current = Integer.parseInt(page.group(1));
+        int total = Integer.parseInt(page.group(2));
+        if (current > total) return element;
+        var result = new LinkedHashMap<>(element);
+        result.put("page", current);
+        result.put("pages", total);
+        return result;
+    }
+
     private static Map<String, Object> selectors(JsonObject request) {
         var filters = new LinkedHashMap<String, Object>();
         for (var field : request.entrySet()) {
@@ -80,6 +109,10 @@ final class InferredUi {
             var value = field.getValue();
             if (value.isJsonPrimitive()) {
                 var primitive = value.getAsJsonPrimitive();
+                if (primitive.isBoolean() && (key.equals("center") || key.equals("all"))) {
+                    filters.put(key, primitive.getAsBoolean());
+                    continue;
+                }
                 if (primitive.isString() && (STRINGS.contains(key) || key.equals("op"))) {
                     if (!key.equals("op")) filters.put(key, value.getAsString());
                     continue;
@@ -95,8 +128,10 @@ final class InferredUi {
             }
             throw BridgeException.badRequest(Protocol.INVALID_REQUEST, "Invalid infer field: " + key);
         }
-        if (filters.get("slot") instanceof Integer index && index < 0) {
-            throw BridgeException.badRequest(Protocol.INVALID_REQUEST, "Negative slot");
+        for (String name : List.of("slot", "index", "count", "page", "cell")) {
+            if (filters.get(name) instanceof Integer n && n < (name.equals("page") ? 1 : 0)) {
+                throw BridgeException.badRequest(Protocol.INVALID_REQUEST, "Invalid " + name);
+            }
         }
         if (filters.containsKey("x") != filters.containsKey("y")) {
             throw BridgeException.badRequest(Protocol.INVALID_REQUEST, "Specify both x and y");
@@ -165,9 +200,13 @@ final class InferredUi {
     }
 
     private static String rejection(Map<String, Object> element, String op, int screenWidth, int screenHeight) {
+        return rejection(element, op, screenWidth, screenHeight, false);
+    }
+
+    private static String rejection(Map<String, Object> element, String op, int screenWidth, int screenHeight, boolean draw) {
         if (Boolean.FALSE.equals(element.get("visible"))) return "not_visible";
         if (op.equals("click") && Boolean.FALSE.equals(element.get("enabled"))) return "not_actionable";
-        if (element.get("kind") instanceof String kind && DRAW_ONLY.contains(kind)) return "not_actionable";
+        if (!draw && element.get("kind") instanceof String kind && DRAW_ONLY.contains(kind)) return "not_actionable";
         int width = (int) element.getOrDefault("width", 1);
         int height = (int) element.getOrDefault("height", 1);
         if (width <= 0 || height <= 0) return "not_actionable";
@@ -182,7 +221,11 @@ final class InferredUi {
     }
 
     private static Map<String, ?> interact(Screen screen, Map<String, Object> element, String op) {
-        String reason = rejection(element, op, screen.width, screen.height);
+        return interact(screen, element, op, false);
+    }
+
+    private static Map<String, ?> interact(Screen screen, Map<String, Object> element, String op, boolean draw) {
+        String reason = rejection(element, op, screen.width, screen.height, draw);
         if (reason != null) return rejected(reason);
         double x = center(element, "x", "width");
         double y = center(element, "y", "height");
@@ -195,8 +238,8 @@ final class InferredUi {
                 if (hovered == null || !element.get("slot").equals(hovered.index)) return rejected("not_hovered");
             }
             var event = new MouseButtonEvent(x, y, new MouseButtonInfo(1, 0));
-            boolean handled = screen.mouseClicked(event, false);
-            if (mc.gui.screen() == screen) screen.mouseReleased(event);
+            boolean handled = GameInput.mouseClicked(screen, event);
+            if (mc.gui.screen() == screen) GameInput.mouseReleased(screen, event);
             if (!handled) return rejected("not_actionable");
         }
         return Map.of("success", true, "element", element);

@@ -46,6 +46,41 @@ class DrawCommandsTest {
     }
 
     @Test
+    void itemsAndEditFieldsUseScreenCoordinatesAndOnlyIndexVisibleContent() {
+        frame.begin(48, 40);
+        var pose = new Matrix3x2f().translation(10, 4).scale(2);
+        var scissor = new ScreenRectangle(18, 10, 60, 50);
+        var id = Identifier.parse("minecraft:diamond_pickaxe");
+        frame.item(id, 0, 5, 5, pose, scissor);
+        frame.item(id, 1, -20, 0, pose, scissor);
+        frame.item(id, 3, 4, 2, pose, scissor);
+        frame.edit("SearchField", true, new ScreenRectangle(1, 11, 30, 9), pose, scissor);
+        assertEquals(2, frame.elements().size());
+        assertEquals(Map.of("source", "inferred", "kind", "item", "path", "draw/0",
+                "x", 18, "y", 10, "width", 30, "height", 30, "item", id.toString(), "count", 3),
+                frame.elements().getFirst());
+        assertEquals(Map.of("source", "inferred", "kind", "edit", "path", "draw/1",
+                "x", 18, "y", 26, "width", 30, "height", 14, "type", "SearchField", "focused", true),
+                frame.elements().getLast());
+    }
+
+    @Test
+    void emptyCellsCountButNearbyItemsAreNotRecipeContents() {
+        frame.begin(100, 50);
+        var pose = new Matrix3x2f();
+        for (int x : new int[]{0, 18}) {
+            frame.sprite(Identifier.parse("test:slot"));
+            frame.add(new BlitRenderState(null, null, pose, x, 0, x + 18, 18, 0, 1, 0, 1, -1, null));
+        }
+        var item = Identifier.parse("test:rod");
+        frame.item(item, 1, 19, 1, pose, null);
+        assertEquals("test:slot", frame.elements().getLast().get("background"));
+        assertEquals(1, frame.elements().getLast().get("cell"));
+        frame.item(item, 1, 35, 1, pose, null);
+        assertFalse(frame.elements().getLast().containsKey("background"));
+    }
+
+    @Test
     void overflowOnlyAffectsTheCurrentFrameAndNeverReusesItsIdentifiers() {
         frame.begin(100, 50);
         var blit = new BlitRenderState(null, null, new Matrix3x2f(), 0, 0, 20, 10, 0, 1, 0, 1, -1, null);

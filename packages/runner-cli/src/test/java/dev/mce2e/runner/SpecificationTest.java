@@ -33,6 +33,16 @@ public class SpecificationTest {
     private static String generate(Path root, String text) throws IOException {
         text = replace(text, "environment", environment(root));
         text = replace(text, "external-mods", externalMods(root));
+        var recipe = new com.google.gson.JsonArray();
+        for (var step : com.google.gson.JsonParser.parseString(read(root.resolve(
+                "packages/scenario/examples/jei-mekanism-integrated.json"))).getAsJsonObject().getAsJsonArray("steps")) {
+            var action = step.getAsJsonObject();
+            if (action.has("key") && action.get("key").getAsString().equals("u")) break;
+            if (action.has("background")) recipe.add(action);
+        }
+        if (recipe.size() != 2) throw new IOException("Expected recipe inputs and output");
+        String json = new com.google.gson.GsonBuilder().setPrettyPrinting().create().toJson(recipe);
+        text = replace(text, "recipe", "```json\n" + json + "\n```");
         String example = read(root.resolve("packages/sim-host/src/test/java/dev/mce2e/sim/MachineExample.java"));
         String usage = example.lines().dropWhile(line -> !line.stripLeading().startsWith("var initial ="))
                 .takeWhile(line -> !line.stripLeading().startsWith("long done ="))

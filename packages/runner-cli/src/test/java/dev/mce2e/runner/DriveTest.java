@@ -27,7 +27,7 @@ class DriveTest {
         Path file = game.resolve("mce2e-client.json");
         var server = new BridgeHttpServer(new BridgeSettings("client", 0, "private-test-value", file), "test", "1");
         server.register("GET", "/state", request -> Map.of("screen", id));
-        for (String path : List.of("/mouse", "/key", "/logs", "/events", "/goto")) {
+        for (String path : List.of("/infer", "/mouse", "/key", "/logs", "/events", "/goto")) {
             server.register("POST", path, request -> request);
         }
         server.register("POST", "/gameplay", request -> request.get("action").getAsString().equals("look")
@@ -55,6 +55,18 @@ class DriveTest {
         var envelope = JsonParser.parseString(output).getAsJsonObject();
         assertEquals(exit == 0, envelope.get("ok").getAsBoolean());
         return envelope.getAsJsonObject(exit == 0 ? "data" : "error");
+    }
+
+    @Test
+    void drawSelectionRequiresAnExplicitTargetAndUnambiguousMode() throws Exception {
+        open("draw");
+        var hover = run(0, "infer", "--op", "hover", "--center", "--kind", "item",
+                "--item", "minecraft:stick", "--index", "0");
+        assertTrue(hover.get("center").getAsBoolean());
+        assertEquals(0, hover.get("index").getAsInt());
+        run(2, "infer", "--op", "click", "--kind", "sprite", "--all");
+        run(2, "infer", "--center", "--op", "hover");
+        run(2, "infer", "--index", "-1");
     }
 
     @Test

@@ -43,7 +43,7 @@ class StepExecutorTest {
     @BeforeEach
     void setUp() throws Exception {
         Path discoveryFile = tempDir.resolve("mce2e-client.json");
-        profile = ProfileManager.prepare(tempDir.resolve("profile"));
+        profile = ProfileManager.prepare(tempDir.resolve("profile"), ProfileManager.defaultProfile());
         state.set(json("{\"inWorld\":false,\"screen\":\"TitleScreen\"}"));
         screenshotBytes.set(png(0xFF112233));
         screenshotLanguage.set("en_us");

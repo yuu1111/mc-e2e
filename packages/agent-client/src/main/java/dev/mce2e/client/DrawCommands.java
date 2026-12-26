@@ -10,16 +10,20 @@ import net.minecraft.client.renderer.state.gui.ColoredRectangleRenderState;
 import net.minecraft.client.renderer.state.gui.GuiElementRenderState;
 import net.minecraft.client.renderer.state.gui.TiledBlitRenderState;
 import net.minecraft.resources.Identifier;
+import org.joml.Matrix3x2fc;
 
 final class DrawCommands {
     static final int LIMIT = 512;
     private final List<Map<String, Object>> entries = new ArrayList<>();
     private ScreenRectangle viewport;
     private Identifier nextSprite;
+    private Map<String, Object> background;
+    private int cell;
     private boolean truncated;
 
     void begin(int width, int height) {
         entries.clear();
+        background = null;
         nextSprite = null;
         truncated = false;
         viewport = new ScreenRectangle(0, 0, width, height);
@@ -35,19 +39,8 @@ final class DrawCommands {
         if (truncated || state.bounds() == null) return;
         if (!(state instanceof ColoredRectangleRenderState || state instanceof BlitRenderState
                 || state instanceof TiledBlitRenderState)) return;
-        ScreenRectangle bounds = viewport.intersection(state.bounds());
-        if (bounds == null) return;
-        if (entries.size() >= LIMIT) {
-            truncated = true;
-            return;
-        }
-        var entry = new LinkedHashMap<String, Object>();
-        entry.put("source", "inferred");
-        entry.put("path", "draw/" + entries.size());
-        entry.put("x", bounds.left());
-        entry.put("y", bounds.top());
-        entry.put("width", bounds.width());
-        entry.put("height", bounds.height());
+        var entry = entry(state.bounds());
+        if (entry == null) return;
         if (state instanceof ColoredRectangleRenderState rect) {
             entry.put("kind", "rect");
             entry.put("color", rect.col1());
@@ -59,7 +52,61 @@ final class DrawCommands {
             entry.put("tileWidth", tile.tileWidth());
             entry.put("tileHeight", tile.tileHeight());
         }
+        cell = background != null && sprite != null && sprite.toString().equals(background.get("sprite"))
+                ? cell + 1 : 0;
+        background = sprite == null ? null : entry;
+    }
+
+    void item(Identifier item, int count, int x, int y, Matrix3x2fc pose, ScreenRectangle scissor) {
+        if (count <= 0) return;
+        var entry = transformed(new ScreenRectangle(x, y, 16, 16), pose, scissor);
+        if (entry == null) return;
+        entry.put("kind", "item");
+        entry.put("item", item.toString());
+        entry.put("count", count);
+        if (background != null && contains(background, entry, "x", "width")
+                && contains(background, entry, "y", "height")) {
+            entry.put("background", background.get("sprite"));
+            entry.put("cell", cell);
+        }
+    }
+
+    private static boolean contains(Map<String, Object> outer, Map<String, Object> inner, String axis, String size) {
+        int offset = (int) inner.get(axis) - (int) outer.get(axis);
+        return offset >= 0 && offset + (int) inner.get(size) <= (int) outer.get(size);
+    }
+
+    void edit(String type, boolean focused, ScreenRectangle area, Matrix3x2fc pose, ScreenRectangle scissor) {
+        var entry = transformed(area, pose, scissor);
+        if (entry == null) return;
+        entry.put("kind", "edit");
+        entry.put("type", type);
+        entry.put("focused", focused);
+    }
+
+    private Map<String, Object> transformed(ScreenRectangle area, Matrix3x2fc pose, ScreenRectangle scissor) {
+        if (truncated) return null;
+        ScreenRectangle bounds = area.transformMaxBounds(pose);
+        return entry(scissor == null ? bounds : scissor.intersection(bounds));
+    }
+
+    private Map<String, Object> entry(ScreenRectangle area) {
+        if (area == null) return null;
+        ScreenRectangle bounds = viewport.intersection(area);
+        if (bounds == null) return null;
+        if (entries.size() >= LIMIT) {
+            truncated = true;
+            return null;
+        }
+        var entry = new LinkedHashMap<String, Object>();
+        entry.put("source", "inferred");
+        entry.put("path", "draw/" + entries.size());
+        entry.put("x", bounds.left());
+        entry.put("y", bounds.top());
+        entry.put("width", bounds.width());
+        entry.put("height", bounds.height());
         entries.add(entry);
+        return entry;
     }
 
     private static void blit(Map<String, Object> entry, Identifier sprite, int color,

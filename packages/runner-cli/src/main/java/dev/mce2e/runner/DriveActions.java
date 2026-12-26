@@ -24,7 +24,7 @@ final class DriveActions {
 
     static Map<String, String> usage() {
         Map<String, String> usage = new LinkedHashMap<>();
-        usage.put("infer", "セレクタなしで画面全体を読む。--kind / --sprite / --slot / --label-key / --text / --id / --path / --x と --y で絞る。--op read|hover|click（既定 read）。");
+        usage.put("infer", "セレクタなしで画面全体を読む。--kind / --sprite / --item / --background / --cell / --count / --page / --slot / --label-key / --text / --id / --path / --x と --y で絞る。--op read|hover|click（既定 read）。--all で全一致、--index で 0 始まりの候補、--center で描画領域の中心を操作。");
         usage.put("read", "サーバーの状態を読む。--target player|world|blockEntity|entity。blockEntity は --x --y --z、entity は --entity minecraft:cow または --entity-id 数値を指定。--player でプレイヤーを指定でき、player 以外の対象では --dimension も指定できる。任意の上限は --max-bytes、--max-depth、--max-nodes。--fields は互換用で結果を絞らない。");
         usage.put("inspect", "サーバーの公開状態を取得。`drive inspect --x 0 --y 100 --z 2`");
         usage.put("operate", "`drive operate --id slider --op set --amount 4`。scroll は相対量、drag は --target ID、click は引数なし。");

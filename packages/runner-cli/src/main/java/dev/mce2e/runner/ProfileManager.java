@@ -47,11 +47,31 @@ public final class ProfileManager {
     ) {}
 
     public static Profile defaultProfile() {
-        return new Profile(1280, 720, 2, "en_us", true, false, false, "none", false, 0.0, 2, 5, 0.0, 30);
+        return fromEnvironment(Map.of());
+    }
+
+    static Profile fromEnvironment(Map<String, String> environment) {
+        int width = positive(environment, "MCE2E_WINDOW_WIDTH", 1280);
+        int height = positive(environment, "MCE2E_WINDOW_HEIGHT", 720);
+        int scale = positive(environment, "MCE2E_GUI_SCALE", 2);
+        return new Profile(width, height, scale, "en_us", true, false, false, "none", false, 0.0, 2, 5, 0.0, 30);
+    }
+
+    private static int positive(Map<String, String> environment, String name, int fallback) {
+        String value = environment.get(name);
+        if (value == null || value.isBlank()) return fallback;
+        int number;
+        try {
+            number = Integer.parseInt(value.strip());
+        } catch (NumberFormatException e) {
+            throw new IllegalArgumentException(name + " must be a positive integer", e);
+        }
+        if (number <= 0) throw new IllegalArgumentException(name + " must be a positive integer");
+        return number;
     }
 
     public static PreparedProfile prepare(Path profileDir) throws IOException {
-        return prepare(profileDir, defaultProfile());
+        return prepare(profileDir, fromEnvironment(System.getenv()));
     }
 
     public static PreparedProfile prepare(Path profileDir, Profile profile) throws IOException {

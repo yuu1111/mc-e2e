@@ -92,7 +92,7 @@ try {
 - `skill` この手順を表示 (help, --help も可)
 - `start` [--headless] [--test-mod] [--server integrated|dedicated] [--fixture FILE] [--run-id ID] [--gradle-launch | --production-client FILE]
 - `list` 接続可能なプロファイルを列挙
-- `infer` セレクタなしで画面全体を読む。--kind / --sprite / --slot / --label-key / --text / --id / --path / --x と --y で絞る。--op read|hover|click（既定 read）。
+- `infer` セレクタなしで画面全体を読む。--kind / --sprite / --item / --background / --cell / --count / --page / --slot / --label-key / --text / --id / --path / --x と --y で絞る。--op read|hover|click（既定 read）。--all で全一致、--index で 0 始まりの候補、--center で描画領域の中心を操作。
 - `read` サーバーの状態を読む。--target player|world|blockEntity|entity。blockEntity は --x --y --z、entity は --entity minecraft:cow または --entity-id 数値を指定。--player でプレイヤーを指定でき、player 以外の対象では --dimension も指定できる。任意の上限は --max-bytes、--max-depth、--max-nodes。--fields は互換用で結果を絞らない。
 - `inspect` サーバーの公開状態を取得。`drive inspect --x 0 --y 100 --z 2`
 - `operate` `drive operate --id slider --op set --amount 4`。scroll は相対量、drag は --target ID、click は引数なし。
@@ -168,7 +168,7 @@ JEI には MezzConfig が必要。設定 GUI は任意で、この例では使�
 
 `MCE2E_MODS_DIR` を指定すると、`run`、`run-suite`、`drive start` は直下の `.jar` をクライアントと専用サーバーの各 `mods` にコピーする。相対パスはリポジトリ直下が基準。空のディレクトリや同名で内容が異なるファイルはエラーになる。依存解決やクライアント専用 Mod の選別はしない。信頼できる両側対応の jar だけを置き、組み合わせを変えるときは新しい実行 ID を使う。環境変数を解除しても既存プロファイルの jar は消えない。
 
-Java 25 を PATH に置き、標準の英語・GUI スケール 2 で実行する。以下は [統合](../packages/scenario/examples/jei-mekanism-integrated.json) と [専用](../packages/scenario/examples/jei-mekanism-dedicated.json) のシナリオを順に起動する。
+Java 25 を PATH に置き、英語表示 で実行する。以下は [統合](../packages/scenario/examples/jei-mekanism-integrated.json) と [専用](../packages/scenario/examples/jei-mekanism-dedicated.json) のシナリオを順に起動する。
 
 ```powershell
 .\gradlew.bat build prepareDirectLaunch :packages:runner-cli:runnerJar
@@ -191,9 +191,87 @@ try {
 .\scripts\drive-jei-mekanism.ps1 -Server dedicated
 ```
 
-- JEI：チェストで矢印とページ番号を読み、次ページに進む。検索欄をクリックし `drive key --key type --text "diamond pickaxe"` で文字を送る。これはフォーカス先への文字入力で、`handled` は配送を示す。入力結果は `infer` で別に確かめる。検索欄の外をクリックしてから候補をホバーし、ツールチップを読んで R を押す。`RecipesGui` と `Crafting` を照合する。ページ数や座標は Mod 構成・表示設定で変わる。
+JEI の検索欄は `kind:edit`、アイコンは `kind:sprite`、検索結果は `kind:item` で選ぶ。どちらのシナリオも GUI 座標は指定しない。チェストと機械を置くワールド座標は固定する。
+
+```powershell
+drive infer --kind text --page 1
+drive infer --op click --kind sprite --sprite jei:icons/arrow_next_v2 --center
+drive infer --op click --kind edit --center
+drive key --key type --text "diamond pickaxe"
+drive key --key escape
+drive infer --kind item --all
+drive infer --op hover --kind item --item minecraft:diamond_pickaxe --center
+drive key --key r
+drive infer --kind item --background jei:slot --all
+drive infer --kind item --background jei:output_slot
+```
+
+`key type` の `handled` は配送を示す。入力した文字列と検索結果は別に読む。Escape で検索欄のフォーカスを外してから R を押す。次はシナリオから抜き出したダイヤのツルハシの照合条件。中央のレシピと右の一覧には同じ完成品が出るため、背景も照合する。
+
+<!-- generated:recipe -->
+
+```json
+[
+  {
+    "action": "waitForInferred",
+    "kind": "item",
+    "all": true,
+    "background": "jei:slot",
+    "expect": {
+      "matches": 5,
+      "drawTruncated": false,
+      "elements": [
+        {
+          "cell": 0,
+          "item": "minecraft:diamond",
+          "count": 1
+        },
+        {
+          "cell": 1,
+          "item": "minecraft:diamond",
+          "count": 1
+        },
+        {
+          "cell": 2,
+          "item": "minecraft:diamond",
+          "count": 1
+        },
+        {
+          "cell": 4,
+          "item": "minecraft:stick",
+          "count": 1
+        },
+        {
+          "cell": 7,
+          "item": "minecraft:stick",
+          "count": 1
+        }
+      ]
+    }
+  },
+  {
+    "action": "waitForInferred",
+    "kind": "item",
+    "background": "jei:output_slot",
+    "expect": {
+      "element": {
+        "source": "inferred",
+        "item": "minecraft:diamond_pickaxe",
+        "count": 1
+      }
+    }
+  }
+]
+```
+
+<!-- end:recipe -->
+
+- 材料は上段のダイヤ 3 個、中央と下段中央の棒各 1 個。`cell` は背景の描画順なので、空きマスも数える。ここでは 3 × 3 の左上から行順だが、他の画面でも同じとは限らない。
+- `@minecraft stick` は 4 件。棒に U を送り、用途のページを PageDown とレシピ用の次ページ矢印で送る。同じ矢印はカテゴリ、レシピ、一覧の順に描画されるので 2 番目（`index:1`）を使う。`#logs` は 56 件。件数はこの構成の空のチェスト画面で、全件が 1 ページに収まる場合の描画数。
+- 原木に A を送り、ブックマーク欄を隠して戻す。履歴を表示してツルハシを確認し、非表示に戻す。設定アイコンからは `JEI Config` を確認できる。設定を編集するには別途 MezzConfig GUI が必要。
+
 - Mekanism：濃縮室を設置し、赤石制御を `high` にして砂 1 個とレッドストーンブロック 20 個を入れる。`low` に変えると蓄電量 900 を使い切って進行度 180 で止まる。3 個を追加し、出力スロット 3 と保存 NBT の `items`（`container:1`）で砂利 1 個、残量 35 を確認する。給電が空のときは `energy_container` が省略される。
-- どちらも明示登録は不要。JEI の一覧は通常のメニュースロットではないため、各候補をスロット番号で取得する代わりにツールチップを使う。濃縮室のスロットはホバーが反映されてからクリックする。
+- どちらも明示登録は不要。濃縮室のスロットはホバーが反映されてからクリックする。
 
 <a id="runner"></a>
 ## run / run-suite：シナリオを実行する
@@ -343,7 +421,7 @@ java -jar $jar run `
 
 ### 推定要素とサーバー照合の引数
 
-推定要素の検索条件: `kind`, `sprite`, `slot`, `labelKey`, `text`, `id`, `path`, `x`, `y`。
+推定要素の検索条件: `kind`, `sprite`, `item`, `background`, `cell`, `count`, `page`, `index`, `center`, `all`, `slot`, `labelKey`, `text`, `id`, `path`, `x`, `y`。
 
 | `assertServer.target` | 指定できる引数（`action`, `expect`, `timeoutMs` を除く） |
 | --- | --- |
@@ -381,7 +459,7 @@ java -jar $jar run `
 - 状態と `expect` は、指定したキーだけを再帰的に照合する。期待値 `null` はキーの欠落にも一致する。配列は長さと順序も照合し、数値は値で比較する。
 - `expect` は照合用のオブジェクトで、操作の引数としては送らない。意味情報とイベントを除き、`success` を省略すると `true` を期待する。拒否の例は `{"action":"give","item":"minecraft:dirt","slot":0,"expect":{"success":false,"reason":"slot_occupied"}}`。
 - `waitForElement`、`click`、`type` のセレクターには、ツリーの `path`、表示文字列の `label`、翻訳キーの `labelKey` のどれか一つを指定する。空文字や空白だけの値は使えない。ラベルはルート画面を除いて完全一致で探す。複数一致したら `"path":"screen/0/1"` のようにパスで指定する。
-- 推定要素では検索条件を組み合わせられる。`slot` は非負の整数、`x` と `y` は整数の組、ほかは空白でない文字列。`clickInferred` と `hover` には検索条件が必要。`op` は `action` で決まるため指定できない。推定要素と `assertServer` は一覧にない引数を拒否する。
+- 推定要素では検索条件を組み合わせられる。`slot`, `count`, `index`, `cell` は非負の整数、`page` は正整数、`all` と `center` は真偽値、`x` と `y` は整数の組、ほかは空白でない文字列。`clickInferred` と `hover` には検索条件が必要。`op` は `action` で決まるため指定できない。推定要素と `assertServer` は一覧にない引数を拒否する。
 - `assertServer` には `target` が必要。`blockEntity` は整数の `x`, `y`, `z`、`entity` は種類 `entity`（文字列）と個体番号 `entityId`（整数）のどちらか一つを指定する。`player` はプレイヤー名、`dimension` はディメンション ID。`fields` は配列として受け付けるが、サーバーは返却項目を絞り込まない。
 - イベントの `side` は `client`（既定）か `server`。`waitForEvent` と `assertEvent` は `type` にイベント名を指定し、イベントの `data` を `expect` と照合する。`after` は指定した連番より後を検索する非負整数で、省略時は同じ側の `markEvents` の連番、未記録なら 0 を使う。
 
@@ -513,7 +591,12 @@ suite にはシナリオのファイルパスを文字列の配列で 1 件以�
 
 `waitForInferred` は条件を満たすまで待つ。`assertInferred` は即時照合、`clickInferred` と `hover` は 1 回だけ操作する。`expect` は応答全体に対する部分一致で、`success:true` が既定。配列は長さと順序も照合する。文字列は言語設定で変わるため、選べるなら `labelKey` や `id` を使う。
 
-要素は `kind`, `sprite`, `slot`, `labelKey`, `text`, `id`, `path`, `x` と `y` で絞り込む。条件はすべて完全一致。候補が複数なら明示登録を優先し、操作時は操作可能な候補があればそれに絞る。明示登録が操作を禁じた要素を自動取得した要素で代用しない。それでも複数なら `ambiguous` を返す。`slot` はメニュー全体での通し番号で、プレイヤーのインベントリ内の番号とは限らない。`hover` とクリックに座標だけを指定すると、その GUI 座標に直接入力する。操作結果の `element` は操作前の値なので、効果は別の読み取りで確認する。
+要素は `kind`, `sprite`, `item`, `count`, `background`, `cell`, `page`, `slot`, `labelKey`, `text`, `id`, `path`, `x` と `y` で絞り込む。条件はすべて完全一致。候補が複数なら明示登録を優先し、操作時は操作可能な候補があればそれに絞る。明示登録が操作を禁じた要素を自動取得した要素で代用しない。それでも複数なら `ambiguous` を返す。`slot` はメニュー全体での通し番号で、プレイヤーのインベントリ内の番号とは限らない。`hover` とクリックに座標だけを指定すると、その GUI 座標に直接入力する。操作結果の `element` は操作前の値なので、効果は別の読み取りで確認する。
+
+- `all:true`（`--all`）は読み取り専用。`elements` と一致数 `matches` を返す。0 件も成功なので、存在確認では件数も照合する。`index`（`--index`）は絞り込み後の 0 始まりの番号。`all:true` と併用できない。
+- `kind:text` で `現在/総数` の形をした行には `page` と `pages` を付ける。正整数で現在値が総数以下のときに限る。分数や残量と区別できないので画面も確認する。
+- `kind:item` は標準のアイテム描画から `item`（登録 ID）、`count`（スタック数）、描画領域を返す。直前の名前付き背景スプライトが領域を含む場合、`background` と同じ背景の連続描画番号 `cell` を付ける。これは配置の推定で、内部のレシピやスロット情報ではない。`matches` は別ページを含まず、同じアイテムが複数の場所にあれば別々に数える。
+- `kind:edit` は標準の EditBox を描画した位置、クラス名 `type` とフォーカス `focused` を返す。入力値はこの要素に含めない。`item` と `edit` も `draw/番号` を使い、変換とクリップ後の領域を返す。
 
 `Screen.children()` からたどれる Widget と `SlotWidget` を対象にする。`kind:text` と `kind:tooltip` は直近の画面で標準の文字描画処理を通った行で、座標は変換後の描画原点を GUI 単位で丸めた値。ツールチップは遅延描画された行を区別する。完全にクリップされた行は除くが、後の描画で覆われたかは判定しない。文字の描画位置だけではクリック可能とは判断しない。ログイン画面など入力値や機密情報を含む画面での取得・結果の共有は避ける。
 
@@ -533,7 +616,7 @@ java -jar $jar drive infer --kind sprite --sprite minecraft:hud/heart/full
 java -jar $jar drive infer --kind rect --x 270 --y 168
 ```
 
-描画命令は読み取り専用。矩形の幅だけから単位や最大値、クリック可否は決められない。画像化された文字はリソース ID と描画範囲までで、文字列には復元しない。標準 GUI を通らない独自の GPU 描画、シェーダー内で生成される図形、後から覆われる部分は判定できない。安定した意味や操作が必要なら `SemanticUi` を使う。
+描画命令は既定で読み取り専用。`clickInferred` と `hover` で `center:true`（drive では `--center`）と `kind` を指定すると、`sprite`, `rect`, `item`, `edit` の描画範囲の中心に入力できる。文字やツールチップは対象外。矩形の幅だけから単位や最大値、クリック可否は決められない。画像化された文字はリソース ID と描画範囲までで、文字列には復元しない。標準 GUI を通らない独自の GPU 描画、シェーダー内で生成される図形、後から覆われる部分は判定できない。安定した意味や操作が必要なら `SemanticUi` を使う。
 
 スクリーンショットや録画では撮影時にカーソルを左上に移す。`hovered` やツールチップは撮影前に確認する。
 
@@ -876,6 +959,15 @@ GameEvents.emitClient("example:panel", Map.of("tab", "energy"));
 ## 撮影と画像比較
 
 起動時にプロファイルを作り直す。次はパック適用前の標準設定。ウィンドウの幅と高さは起動引数でも指定する。
+
+`MCE2E_WINDOW_WIDTH`, `MCE2E_WINDOW_HEIGHT`, `MCE2E_GUI_SCALE` はそれぞれ正整数で個別に上書きできる。未設定・空白は既定値。画面サイズに対して大きすぎる倍率はゲームが補正することがある。次は別の PowerShell で実行する例。標準解像度の画像比較には適用しない。
+
+```powershell
+$env:MCE2E_WINDOW_WIDTH = 1600
+$env:MCE2E_WINDOW_HEIGHT = 900
+$env:MCE2E_GUI_SCALE = 3
+.\scripts\drive-jei-mekanism.ps1 -Server dedicated
+```
 
 <!-- generated:profile -->
 

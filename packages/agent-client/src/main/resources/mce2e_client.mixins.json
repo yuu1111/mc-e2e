@@ -13,6 +13,8 @@
     "GuiFrameMixin",
     "ShotGuiMixin",
     "DrawCommandMixin",
+    "ItemRenderMixin",
+    "EditRenderMixin",
     "SpriteNameMixin",
     "ScreenRenderMixin",
     "TooltipRenderMixin",

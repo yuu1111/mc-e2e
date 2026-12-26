@@ -12,6 +12,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.regex.Pattern;
 
 public final class ScenarioParser {
@@ -250,19 +251,29 @@ public final class ScenarioParser {
     }
 
     public static void validateInfer(JsonObject body, String context) {
-        only(body, context, "op", "kind", "sprite", "slot", "labelKey", "text", "id", "path", "x", "y");
+        only(body, context, "op", "kind", "sprite", "item", "background", "cell", "count", "page", "index", "center", "all", "slot", "labelKey", "text", "id", "path", "x", "y");
         String op = body.has("op") ? requiredString(body, "op", context) : "read";
         if (!List.of("read", "click", "hover").contains(op)) {
             throw new ScenarioFormatException(context + ": unknown infer operation");
         }
-        if (!op.equals("read") && body.size() == 1) {
+        boolean all = optionalBoolean(body, "all", false, context);
+        boolean center = optionalBoolean(body, "center", false, context);
+        if (all && (!op.equals("read") || body.has("index"))) {
+            throw new ScenarioFormatException(context + ": all requires read without index");
+        }
+        if (center && (op.equals("read") || !body.has("kind"))) {
+            throw new ScenarioFormatException(context + ": center requires click or hover with kind");
+        }
+        if (!op.equals("read") && body.keySet().stream().allMatch(Set.of("op", "center", "index", "all")::contains)) {
             throw new ScenarioFormatException(context + ": " + op + " requires a selector");
         }
-        for (String key : List.of("kind", "sprite", "labelKey", "text", "id", "path")) {
+        for (String key : List.of("kind", "sprite", "item", "background", "labelKey", "text", "id", "path")) {
             if (body.has(key)) requiredString(body, key, context);
         }
-        if (body.has("slot") && requiredInt(body, "slot", context) < 0) {
-            throw new ScenarioFormatException(context + ": negative slot");
+        for (String key : List.of("slot", "count", "index", "page", "cell")) {
+            if (body.has(key) && requiredInt(body, key, context) < (key.equals("page") ? 1 : 0)) {
+                throw new ScenarioFormatException(context + ": invalid " + key);
+            }
         }
         if (body.has("x") || body.has("y")) {
             requiredInt(body, "x", context);

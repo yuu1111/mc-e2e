@@ -3,11 +3,15 @@ package dev.mce2e.client;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.renderer.state.gui.GuiElementRenderState;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.FormattedCharSequence;
+import net.minecraft.world.item.ItemStack;
 import org.joml.Matrix3x2fc;
 import org.joml.Vector2f;
 
@@ -37,6 +41,18 @@ public final class RenderCapture {
 
     public static void draw(GuiElementRenderState state) {
         if (collecting) draws.add(state);
+    }
+
+    public static void item(GuiGraphicsExtractor graphics, ItemStack stack, int x, int y) {
+        if (!collecting || stack.isEmpty()) return;
+        draws.item(BuiltInRegistries.ITEM.getKey(stack.getItem()), stack.getCount(), x, y,
+                graphics.pose(), graphics.peekScissorStack());
+    }
+
+    public static void edit(GuiGraphicsExtractor graphics, EditBox field) {
+        if (!collecting) return;
+        draws.edit(field.getClass().getSimpleName(), field.isFocused(), field.getRectangle(),
+                graphics.pose(), graphics.peekScissorStack());
     }
 
     public static void begin(Screen screen) {
