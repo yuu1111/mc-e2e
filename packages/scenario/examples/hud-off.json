@@ -1,0 +1,15 @@
+{
+  "name": "hud-off",
+  "description": "Wait for the HUD without clearing toasts or adjusting the vignette",
+  "fixture": "packages/scenario/fixtures/new-normal-hud-off.json",
+  "steps": [
+    {
+      "action": "assertState",
+      "client": {
+        "inWorld": true,
+        "firstPersonSettled": true,
+        "notificationsClear": true
+      }
+    }
+  ]
+}

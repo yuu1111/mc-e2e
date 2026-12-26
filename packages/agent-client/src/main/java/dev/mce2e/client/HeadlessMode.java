@@ -1,7 +1,10 @@
 package dev.mce2e.client;
 
+import com.mojang.blaze3d.Blaze3D;
 import com.mojang.blaze3d.platform.ClipboardManager;
+import com.mojang.blaze3d.platform.MessageBox;
 import com.mojang.logging.LogUtils;
+import java.net.URI;
 import net.minecraft.client.Minecraft;
 import org.lwjgl.sdl.SDLError;
 import org.lwjgl.sdl.SDLHints;
@@ -20,6 +23,10 @@ public final class HeadlessMode {
     private static volatile boolean urlMixinActive;
     private static volatile boolean messageBoxMixinActive;
     private static volatile boolean mouseHandlerMixinActive;
+    private static final URI URL_PROBE = URI.create("https://mce2e.invalid/headless-probe");
+    private static final String ERROR_PROBE = "mc-e2e headless error probe";
+    private static final String CONTINUE_PROBE = "mc-e2e headless continue probe";
+    private static Object cancelledProbe;
 
     private HeadlessMode() {}
 
@@ -60,6 +67,7 @@ public final class HeadlessMode {
             fail("simulated headless initialization failure");
         }
         verifyMixinMarkers();
+        verifyOsSuppression();
         ClipboardManager clipboard = new ClipboardManager();
         String probe = "mce2e-headless-" + System.nanoTime();
         clipboard.setClipboard(probe);
@@ -138,6 +146,39 @@ public final class HeadlessMode {
         }
         if ((flags & SDLVideo.SDL_WINDOW_FULLSCREEN) != 0L) {
             throw new IllegalStateException("HEADLESS_FAILED: window is fullscreen (flags=0x" + Long.toHexString(flags) + ")");
+        }
+    }
+
+    private static void verifyOsSuppression() {
+        Blaze3D.openUri(URL_PROBE);
+        requireCancellation(URL_PROBE, "Blaze3D.openUri");
+        MessageBox.error(ERROR_PROBE);
+        requireCancellation(ERROR_PROBE, "MessageBox.error");
+        boolean proceed = MessageBox.errorWithContinue(CONTINUE_PROBE);
+        requireCancellation(CONTINUE_PROBE, "MessageBox.errorWithContinue");
+        if (proceed) {
+            fail("MessageBox.errorWithContinue returned true");
+        }
+        LOGGER.info("mc-e2e headless live probe: Blaze3D.openUri=cancelled MessageBox.error=cancelled "
+                + "MessageBox.errorWithContinue=cancelled(false) URL submissions=0 SDL dialogs=0");
+    }
+
+    public static void recordCancellation(Object argument) {
+        if (argument == URL_PROBE || argument == ERROR_PROBE || argument == CONTINUE_PROBE) {
+            cancelledProbe = argument;
+        }
+    }
+
+    private static void requireCancellation(Object expected, String method) {
+        if (cancelledProbe != expected) {
+            fail(method + " cancellation was not observed");
+        }
+        cancelledProbe = null;
+    }
+
+    public static void guardOsDispatch(String method) {
+        if (requested()) {
+            fail(method + " reached OS dispatch despite headless suppression");
         }
     }
 

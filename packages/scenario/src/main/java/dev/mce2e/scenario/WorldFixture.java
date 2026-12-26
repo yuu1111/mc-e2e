@@ -12,7 +12,8 @@ public record WorldFixture(
         String existingWorld,
         boolean acknowledgeDestructive,
         Generation generation,
-        Runtime runtime
+        Runtime runtime,
+        boolean hudStabilize
 ) {
     public enum Source {
         NEW, TEMPLATE, EXISTING;
@@ -28,25 +29,7 @@ public record WorldFixture(
     }
 
     public enum WorldType {
-        NORMAL("Default"),
-        FLAT("Superflat"),
-        VOID("Superflat"),
-        LARGE_BIOMES("Large Biomes"),
-        AMPLIFIED("AMPLIFIED");
-
-        private final String uiLabel;
-
-        WorldType(String uiLabel) {
-            this.uiLabel = uiLabel;
-        }
-
-        public String uiLabel() {
-            return uiLabel;
-        }
-
-        public boolean needsFlatCustomize() {
-            return this == VOID;
-        }
+        NORMAL, FLAT, VOID, LARGE_BIOMES, AMPLIFIED;
 
         public static WorldType parse(String value) {
             return switch (value) {
@@ -61,24 +44,18 @@ public record WorldFixture(
     }
 
     public enum GameMode {
-        SURVIVAL("Survival", "survival", false),
-        CREATIVE("Creative", "creative", false),
-        HARDCORE("Hardcore", "survival", true),
-        ADVENTURE("Survival", "adventure", false),
-        SPECTATOR("Survival", "spectator", false);
+        SURVIVAL("survival", false),
+        CREATIVE("creative", false),
+        HARDCORE("survival", true),
+        ADVENTURE("adventure", false),
+        SPECTATOR("spectator", false);
 
-        private final String uiLabel;
         private final String gameTypeName;
         private final boolean hardcore;
 
-        GameMode(String uiLabel, String gameTypeName, boolean hardcore) {
-            this.uiLabel = uiLabel;
+        GameMode(String gameTypeName, boolean hardcore) {
             this.gameTypeName = gameTypeName;
             this.hardcore = hardcore;
-        }
-
-        public String uiLabel() {
-            return uiLabel;
         }
 
         public String gameTypeName() {
@@ -102,21 +79,15 @@ public record WorldFixture(
     }
 
     public enum Difficulty {
-        PEACEFUL("Peaceful", "peaceful"),
-        EASY("Easy", "easy"),
-        NORMAL("Normal", "normal"),
-        HARD("Hard", "hard");
+        PEACEFUL("peaceful"),
+        EASY("easy"),
+        NORMAL("normal"),
+        HARD("hard");
 
-        private final String uiLabel;
         private final String serializedName;
 
-        Difficulty(String uiLabel, String serializedName) {
-            this.uiLabel = uiLabel;
+        Difficulty(String serializedName) {
             this.serializedName = serializedName;
-        }
-
-        public String uiLabel() {
-            return uiLabel;
         }
 
         public String serializedName() {

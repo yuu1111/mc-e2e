@@ -14,8 +14,19 @@ abstract class Blaze3DMixin {
     private static void mce2e$suppressOpenUri(URI uri, CallbackInfo ci) {
         if (HeadlessMode.requested()) {
             ci.cancel();
+            if (ci.isCancelled()) {
+                HeadlessMode.recordCancellation(uri);
+            }
         }
     }
+
+    // SDL_OpenURL runs asynchronously, so a check after openUri returns would be too late.
+    @Inject(method = "openUri", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/TracingExecutor;execute(Ljava/lang/Runnable;)V"), require = 1)
+    private static void mce2e$guardUrlSubmission(URI uri, CallbackInfo ci) {
+        HeadlessMode.guardOsDispatch("Blaze3D.openUri");
+    }
+
     @Inject(method = "<clinit>", at = @At("RETURN"))
     private static void mce2e$markMixin(CallbackInfo ci) {
         HeadlessMode.markUrlMixinActive();

@@ -78,3 +78,5 @@ neoForge.ideSyncTask generateModMetadata
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
 }
+
+apply from: rootProject.file('gradle/direct-launch.gradle')

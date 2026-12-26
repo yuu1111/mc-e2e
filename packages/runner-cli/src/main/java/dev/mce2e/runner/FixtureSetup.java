@@ -12,11 +12,9 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.function.Predicate;
 
 final class FixtureSetup {
     private static final Gson PRETTY = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
@@ -52,16 +50,18 @@ final class FixtureSetup {
 
     void setup(Path artifactsDir, Map<String, Long> timings) {
         if (fixture.source() == WorldFixture.Source.NEW && serverMode != Scenario.ServerMode.DEDICATED) {
-            createWorldViaUi(timings);
-        } else {
-            long worldStart = System.nanoTime();
-            waitForWorldState(120_000L);
-            timings.put("fixtureWorldReadyMs", elapsedMs(worldStart));
+            long createStart = System.nanoTime();
+            createWorld();
+            timings.put("fixtureWorldCreateMs", elapsedMs(createStart));
         }
+        long worldStart = System.nanoTime();
+        waitForWorldState(120_000L);
+        timings.put("fixtureWorldReadyMs", elapsedMs(worldStart));
         long serverStart = System.nanoTime();
         waitForServerReady(timings);
         timings.put("fixtureServerReadyMs", elapsedMs(serverStart));
         JsonObject request = buildApplyRequest();
+        JsonObject hudCalls = new JsonObject();
         if (!request.isEmpty()) {
             long applyStart = System.nanoTime();
             try {
@@ -73,25 +73,27 @@ final class FixtureSetup {
             long serverVerifyStart = System.nanoTime();
             verifyServerState(request);
             timings.put("fixtureServerVerifyMs", elapsedMs(serverVerifyStart));
-            long toastStart = System.nanoTime();
-            try {
-                client.postData("/toasts/clear", new JsonObject(), 10_000L);
-                client.postData("/hud/vignette/settle", new JsonObject(), 10_000L);
-            } catch (RuntimeException e) {
-                throw new StepFailure("Fixture HUD settle failed: " + e.getMessage(), null, null, null);
+            if (fixture.hudStabilize()) {
+                long toastStart = System.nanoTime();
+                try {
+                    for (String path : List.of("/toasts/clear", "/hud/vignette/settle")) {
+                        hudCalls.add(path, client.postData(path, new JsonObject(), 10_000L));
+                    }
+                } catch (RuntimeException e) {
+                    throw new StepFailure("Fixture HUD settle failed: " + e.getMessage(), null, null, null);
+                }
+                timings.put("fixtureToastClearMs", elapsedMs(toastStart));
             }
-            timings.put("fixtureToastClearMs", elapsedMs(toastStart));
             long clientVerifyStart = System.nanoTime();
             verifyClientState(request);
             timings.put("fixtureClientVerifyMs", elapsedMs(clientVerifyStart));
         }
         long reportStart = System.nanoTime();
-        writeFixtureReport(artifactsDir, request);
+        writeFixtureReport(artifactsDir, request, hudCalls);
         timings.put("fixtureReportMs", elapsedMs(reportStart));
     }
 
-    private void createWorldViaUi(Map<String, Long> timings) {
-        long uiStart = System.nanoTime();
+    private void createWorld() {
         WorldFixture.Generation generation = fixture.generation();
         if (generation == null) {
             throw new StepFailure("Fixture source=new requires generation", null, null, null);
@@ -99,39 +101,20 @@ final class FixtureSetup {
         JsonObject title = new JsonObject();
         title.addProperty("screen", "TitleScreen");
         title.add("overlay", JsonNull.INSTANCE);
-        title.addProperty("titleFadeComplete", true);
         waitForClientState(title, 60_000L, "title screen");
-        clickLabelKey("menu.singleplayer", 10_000L);
-        waitForScreen("CreateWorldScreen", 15_000L);
-        setTextByLabelKey("selectWorld.enterName", "text_input", fixture.worldName(), 10_000L);
-        setCycleByPrefix("Game Mode:", generation.gameMode().uiLabel(), 10_000L);
-        if (!generation.gameMode().hardcore()) {
-            setCycleByPrefix("Difficulty:", generation.difficulty().uiLabel(), 10_000L);
+        JsonObject request = new JsonObject();
+        request.addProperty("worldName", fixture.worldName());
+        request.addProperty("seed", generation.seed());
+        request.addProperty("worldType", generation.worldType().name());
+        request.addProperty("gameMode", generation.gameMode().name());
+        request.addProperty("difficulty", generation.difficulty().serializedName());
+        request.addProperty("structures", generation.structures());
+        request.addProperty("bonusChest", generation.bonusChest());
+        request.addProperty("allowCheats", generation.allowCheats());
+        JsonObject response = client.postData("/world/create", request, 135_000L);
+        if (!response.has("created") || !response.get("created").getAsBoolean()) {
+            throw new StepFailure("Integrated world creation failed", null, null, null);
         }
-        setCycleByPrefix("Allow Commands:", generation.allowCheats() ? "ON" : "OFF", 10_000L);
-        clickLabelKey("createWorld.tab.world.title", 10_000L);
-        waitForTextInput("selectWorld.enterSeed", 10_000L);
-        setCycleByPrefix("World Type:", generation.worldType().uiLabel(), 10_000L);
-        if (generation.worldType().needsFlatCustomize()) {
-            clickLabelKey("selectWorld.customizeType", 10_000L);
-            waitForScreen("CreateFlatWorldScreen", 10_000L);
-            clickLabelKey("createWorld.customize.presets", 10_000L);
-            waitForScreen("PresetFlatWorldScreen", 10_000L);
-            setTextByLabelKey("createWorld.customize.presets.share", "text_input", "1*minecraft:air;minecraft:the_void", 10_000L);
-            clickLabelKey("createWorld.customize.presets.select", 10_000L);
-            waitForScreen("CreateFlatWorldScreen", 10_000L);
-            clickLabelKey("gui.done", 10_000L);
-            waitForScreen("CreateWorldScreen", 10_000L);
-            waitForTextInput("selectWorld.enterSeed", 10_000L);
-        }
-        setTextByLabelKey("selectWorld.enterSeed", "text_input", Long.toString(generation.seed()), 10_000L);
-        setCycleByPath("screen/8", generation.structures() ? "ON" : "OFF", 10_000L);
-        setCycleByPath("screen/10", generation.bonusChest() ? "ON" : "OFF", 10_000L);
-        clickLabelKey("selectWorld.create", 15_000L);
-        timings.put("fixtureUiAutomationMs", elapsedMs(uiStart));
-        long worldStart = System.nanoTime();
-        waitForWorldState(120_000L);
-        timings.put("fixtureWorldReadyMs", elapsedMs(worldStart));
     }
 
     private void waitForWorldState(long timeoutMs) {
@@ -420,144 +403,13 @@ final class FixtureSetup {
         }
     }
 
-    private void waitForScreen(String screen, long timeoutMs) {
-        JsonObject expected = new JsonObject();
-        expected.addProperty("screen", screen);
-        waitForClientState(expected, timeoutMs, "screen " + screen);
-    }
-
-    private JsonObject waitForTextInput(String labelKey, long timeoutMs) {
-        return findNode(node -> "text_input".equals(string(node, "kind")) && labelKey.equals(string(node, "labelKey")), "text input " + labelKey, timeoutMs);
-    }
-
-    private void clickLabelKey(String labelKey, long timeoutMs) {
-        JsonObject node = findNode(candidate -> !"screen".equals(string(candidate, "path")) && labelKey.equals(string(candidate, "labelKey")), "element " + labelKey, timeoutMs);
-        clickNode(node);
-    }
-
-    private void setTextByLabelKey(String labelKey, String kind, String text, long timeoutMs) {
-        JsonObject node = findNode(candidate -> kind.equals(string(candidate, "kind")) && labelKey.equals(string(candidate, "labelKey")), "text input " + labelKey, timeoutMs);
-        setTextNode(node, text);
-    }
-
-    private void setCycleByPrefix(String prefix, String desired, long timeoutMs) {
-        long deadline = System.nanoTime() + timeoutMs * 1_000_000L;
-        String lastLabel = null;
-        while (System.nanoTime() < deadline) {
-            JsonObject node = findNode(candidate -> "CycleButton".equals(string(candidate, "type")) && labelStartsWith(string(candidate, "label"), prefix), "cycle button " + prefix, 5_000L);
-            lastLabel = string(node, "label");
-            if (lastLabel != null && lastLabel.contains(desired)) {
-                return;
-            }
-            clickNode(node);
-            sleep(150L);
-        }
-        throw new StepFailure("Timed out setting cycle button '" + prefix + "' to '" + desired + "', last label=" + lastLabel, null, null, null);
-    }
-
-    private void setCycleByPath(String path, String desired, long timeoutMs) {
-        long deadline = System.nanoTime() + timeoutMs * 1_000_000L;
-        String lastLabel = null;
-        while (System.nanoTime() < deadline) {
-            JsonObject node = findNode(candidate -> path.equals(string(candidate, "path")), "cycle button " + path, 5_000L);
-            lastLabel = string(node, "label");
-            if (desired.equals(lastLabel)) {
-                return;
-            }
-            clickNode(node);
-            sleep(150L);
-        }
-        throw new StepFailure("Timed out setting cycle button at " + path + " to '" + desired + "', last label=" + lastLabel, null, null, null);
-    }
-
-    private void clickNode(JsonObject node) {
-        String path = string(node, "path");
-        JsonObject request = new JsonObject();
-        request.addProperty("path", path);
-        client.postData("/click", request, 10_000L);
-    }
-
-    private void setTextNode(JsonObject node, String text) {
-        String path = string(node, "path");
-        JsonObject request = new JsonObject();
-        request.addProperty("path", path);
-        request.addProperty("text", text);
-        client.postData("/text", request, 10_000L);
-    }
-
-    private JsonObject findNode(Predicate<JsonObject> predicate, String description, long timeoutMs) {
-        JsonObject[] found = new JsonObject[1];
-        try {
-            ConditionPoller.await(description, timeoutMs, () -> {
-                try {
-                    JsonObject screen = client.getScreen();
-                    JsonElement rootElement = screen.get("root");
-                    if (rootElement == null || !rootElement.isJsonObject()) {
-                        return false;
-                    }
-                    List<JsonObject> matches = new ArrayList<>();
-                    collectMatches(rootElement.getAsJsonObject(), predicate, matches);
-                    if (matches.size() > 1) {
-                        throw new StepFailure("Ambiguous element for " + description + ": " + matches.size() + " matches", null, null, null);
-                    }
-                    if (matches.size() != 1) {
-                        return false;
-                    }
-                    JsonObject node = matches.get(0);
-                    if (node.has("enabled") && !node.get("enabled").getAsBoolean()) {
-                        return false;
-                    }
-                    found[0] = node;
-                    return true;
-                } catch (BridgeClient.BridgeCallException e) {
-                    if ("NO_SCREEN".equals(e.code())) {
-                        return false;
-                    }
-                    throw e;
-                }
-            });
-        } catch (StepFailure failure) {
-            if (failure.getMessage() != null && failure.getMessage().startsWith("Ambiguous element")) {
-                throw failure;
-            }
-            throw new StepFailure("Timed out waiting for " + description, null, null, null);
-        }
-        return found[0];
-    }
-
-    private static void collectMatches(JsonObject node, Predicate<JsonObject> predicate, List<JsonObject> matches) {
-        if (predicate.test(node)) {
-            matches.add(node);
-        }
-        JsonElement children = node.get("children");
-        if (children != null && children.isJsonArray()) {
-            for (JsonElement child : children.getAsJsonArray()) {
-                if (child.isJsonObject()) {
-                    collectMatches(child.getAsJsonObject(), predicate, matches);
-                }
-            }
-        }
-    }
-
-    private static boolean labelStartsWith(String label, String prefix) {
-        return label != null && label.startsWith(prefix);
-    }
-
-    private static void sleep(long millis) {
-        try {
-            Thread.sleep(millis);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new StepFailure("Interrupted while waiting for fixture UI", null, null, null);
-        }
-    }
-
-    private void writeFixtureReport(Path artifactsDir, JsonObject request) {
+    private void writeFixtureReport(Path artifactsDir, JsonObject request, JsonObject hudCalls) {
         Map<String, Object> report = new LinkedHashMap<>();
         report.put("runId", options.runId());
         report.put("serverMode", serverMode == Scenario.ServerMode.DEDICATED ? "dedicated" : "integrated");
         report.put("fixture", fixture);
         report.put("applyRequest", request);
+        report.put("hudCalls", hudCalls);
         try {
             report.put("serverState", server.getState());
             report.put("clientState", client.getState());
@@ -579,10 +431,5 @@ final class FixtureSetup {
     private static String canonicalItem(String item) {
         String[] parts = item.trim().split("\\s+");
         return parts.length == 2 && parts[1].equals("1") ? parts[0] : item.trim();
-    }
-
-    private static String string(JsonObject object, String name) {
-        JsonElement element = object.get(name);
-        return element == null || element.isJsonNull() ? null : element.getAsString();
     }
 }

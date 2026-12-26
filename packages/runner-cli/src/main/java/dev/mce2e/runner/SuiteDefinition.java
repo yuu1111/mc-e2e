@@ -15,44 +15,14 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
+import java.util.Objects;
 import java.util.Set;
 
-final class SuiteDefinition {
+record SuiteDefinition(String name, List<Group> groups) {
     record Entry(Path path, Scenario scenario) {}
 
-    private final String name;
-    private final List<Entry> entries;
-    private final Scenario.ServerMode serverMode;
-    private final Path fixturePath;
-    private final WorldFixture fixture;
-
-    private SuiteDefinition(String name, List<Entry> entries, Scenario.ServerMode serverMode, Path fixturePath, WorldFixture fixture) {
-        this.name = name;
-        this.entries = entries;
-        this.serverMode = serverMode;
-        this.fixturePath = fixturePath;
-        this.fixture = fixture;
-    }
-
-    String name() {
-        return name;
-    }
-
-    List<Entry> entries() {
-        return entries;
-    }
-
-    Scenario.ServerMode serverMode() {
-        return serverMode;
-    }
-
-    Path fixturePath() {
-        return fixturePath;
-    }
-
-    WorldFixture fixture() {
-        return fixture;
-    }
+    record Group(Scenario.ServerMode serverMode, Path fixturePath, WorldFixture fixture, List<Entry> entries) {}
 
     static SuiteDefinition load(Path suitePath, Path repoRoot) throws IOException {
         JsonElement root = JsonParser.parseString(Files.readString(suitePath, StandardCharsets.UTF_8));
@@ -78,12 +48,11 @@ final class SuiteDefinition {
         if (scenarioArray.isEmpty()) {
             throw new IllegalArgumentException("Suite must contain at least one scenario");
         }
-        List<Entry> entries = new ArrayList<>();
+        List<Group> groups = new ArrayList<>();
         Set<String> names = new HashSet<>();
-        Scenario.ServerMode serverMode = null;
-        Path commonFixturePath = null;
-        boolean sawFixture = false;
-        boolean sawNoFixture = false;
+        List<Entry> entries = new ArrayList<>();
+        Path currentFixture = null;
+        Scenario.ServerMode currentMode = null;
         for (JsonElement element : scenarioArray) {
             if (!element.isJsonPrimitive() || !element.getAsJsonPrimitive().isString()) {
                 throw new IllegalArgumentException("Suite scenario entries must be strings");
@@ -93,35 +62,28 @@ final class SuiteDefinition {
                 throw new IllegalArgumentException("Suite scenario file not found: " + scenarioPath);
             }
             Scenario scenario = ScenarioParser.parse(scenarioPath);
-            if (!names.add(scenario.name())) {
+            String artifactName = ArtifactWriter.sanitizeName(scenario.name()).toLowerCase(Locale.ROOT);
+            if (!names.add(artifactName)) {
                 throw new IllegalArgumentException("Suite has duplicate scenario name: " + scenario.name());
             }
-            if (serverMode == null) {
-                serverMode = scenario.serverMode();
-            } else if (serverMode != scenario.serverMode()) {
-                throw new IllegalArgumentException("Suite scenarios must use the same server mode");
+            Path fixture = scenario.fixture() == null ? null : resolve(repoRoot, Path.of(scenario.fixture()));
+            if (scenario.serverMode() == Scenario.ServerMode.DEDICATED && fixture == null) {
+                throw new IllegalArgumentException("Dedicated server scenarios require a fixture: " + scenario.name());
             }
-            if (scenario.fixture() == null) {
-                sawNoFixture = true;
-            } else {
-                Path fixturePath = resolve(repoRoot, Path.of(scenario.fixture()));
-                if (commonFixturePath == null) {
-                    commonFixturePath = fixturePath;
-                } else if (!commonFixturePath.equals(fixturePath)) {
-                    throw new IllegalArgumentException("Suite scenarios must use the same fixture");
-                }
-                sawFixture = true;
+            if (!entries.isEmpty() && (currentMode != scenario.serverMode() || !Objects.equals(currentFixture, fixture))) {
+                groups.add(group(currentMode, currentFixture, entries));
+                entries.clear();
             }
-            if (sawFixture && sawNoFixture) {
-                throw new IllegalArgumentException("Suite scenarios must either all declare a fixture or all omit it");
-            }
+            currentMode = scenario.serverMode();
+            currentFixture = fixture;
             entries.add(new Entry(scenarioPath, scenario));
         }
-        if (serverMode == Scenario.ServerMode.DEDICATED && commonFixturePath == null) {
-            throw new IllegalArgumentException("Dedicated server scenarios require a fixture");
-        }
-        WorldFixture fixture = commonFixturePath == null ? null : WorldFixtureParser.parse(commonFixturePath);
-        return new SuiteDefinition(name, entries, serverMode, commonFixturePath, fixture);
+        groups.add(group(currentMode, currentFixture, entries));
+        return new SuiteDefinition(name, List.copyOf(groups));
+    }
+
+    private static Group group(Scenario.ServerMode mode, Path fixture, List<Entry> entries) throws IOException {
+        return new Group(mode, fixture, fixture == null ? null : WorldFixtureParser.parse(fixture), List.copyOf(entries));
     }
 
     private static Path resolve(Path repoRoot, Path path) {

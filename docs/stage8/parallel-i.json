@@ -1,0 +1,90 @@
+{
+  "name": "title-smoke-suite",
+  "serverMode": "integrated",
+  "headless": true,
+  "launchMode": "direct",
+  "continueOnFailure": false,
+  "success": true,
+  "fixture": "packages/scenario/fixtures/new-normal.json",
+  "groups": [
+    {
+      "index": 1,
+      "serverMode": "integrated",
+      "fixture": "packages/scenario/fixtures/new-normal.json",
+      "artifacts": "artifacts/runs/s8-parallel-i",
+      "profile": "profile/runs/s8-parallel-i",
+      "status": "passed",
+      "timings": {
+        "profilePrepareMs": 21,
+        "fixturePrepareMs": 1,
+        "clientStartupMs": 18683,
+        "fixtureWorldCreateMs": 6724,
+        "fixtureWorldReadyMs": 3420,
+        "fixtureServerBridgeWaitMs": 16,
+        "fixturePlayerWaitMs": 39,
+        "fixtureServerReadyMs": 56,
+        "fixtureApplyMs": 54,
+        "fixtureServerVerifyMs": 20,
+        "fixtureToastClearMs": 47,
+        "fixtureClientVerifyMs": 2141,
+        "fixtureReportMs": 49,
+        "fixtureSetupMs": 12518,
+        "shutdownMs": 1806,
+        "serverJvmStartAfterLaunchMs": 88,
+        "serverModInitAfterLaunchMs": 14156,
+        "clientJvmStartAfterLaunchMs": 88,
+        "clientModInitAfterLaunchMs": 14156,
+        "clientStartedAfterLaunchMs": 18317,
+        "serverReadyAfterLaunchMs": 25187,
+        "totalMs": 33502
+      }
+    }
+  ],
+  "scenarios": [
+    {
+      "name": "title-smoke",
+      "path": "packages/scenario/examples/title-smoke.json",
+      "status": "passed",
+      "success": true,
+      "durationMs": 389,
+      "stepsMs": 388,
+      "artifacts": "artifacts/runs/s8-parallel-i/title-smoke",
+      "group": 1
+    },
+    {
+      "name": "title-smoke-state",
+      "path": "packages/scenario/examples/title-smoke-state.json",
+      "status": "passed",
+      "success": true,
+      "durationMs": 8,
+      "stepsMs": 8,
+      "artifacts": "artifacts/runs/s8-parallel-i/title-smoke-state",
+      "group": 1
+    }
+  ],
+  "timings": {
+    "profilePrepareMs": 21,
+    "fixturePrepareMs": 1,
+    "clientStartupMs": 18683,
+    "fixtureWorldCreateMs": 6724,
+    "fixtureWorldReadyMs": 3420,
+    "fixtureServerBridgeWaitMs": 16,
+    "fixturePlayerWaitMs": 39,
+    "fixtureServerReadyMs": 56,
+    "fixtureApplyMs": 54,
+    "fixtureServerVerifyMs": 20,
+    "fixtureToastClearMs": 47,
+    "fixtureClientVerifyMs": 2141,
+    "fixtureReportMs": 49,
+    "fixtureSetupMs": 12518,
+    "shutdownMs": 1806,
+    "serverJvmStartAfterLaunchMs": 88,
+    "serverModInitAfterLaunchMs": 14156,
+    "clientJvmStartAfterLaunchMs": 88,
+    "clientModInitAfterLaunchMs": 14156,
+    "clientStartedAfterLaunchMs": 18317,
+    "serverReadyAfterLaunchMs": 25187,
+    "totalMs": 33503
+  },
+  "totalMs": 33503
+}

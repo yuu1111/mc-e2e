@@ -7,7 +7,6 @@ import dev.mce2e.protocol.BridgeSettings;
 import dev.mce2e.protocol.Protocol;
 import dev.mce2e.scenario.Scenario;
 import dev.mce2e.scenario.ScenarioStep;
-import dev.mce2e.scenario.WorldFixture;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -24,10 +23,99 @@ public final class SuiteRunner {
         this.options = options;
     }
 
+    private record GroupResult(Map<String, Long> timings, List<Map<String, Object>> scenarios,
+                               String error, boolean unsafeToRestart) {
+        boolean passed() {
+            return error == null && scenarios.stream().allMatch(s -> Boolean.TRUE.equals(s.get("success")));
+        }
+    }
+
     public int run(SuiteDefinition suite) {
-        long suiteStarted = System.nanoTime();
-        Path artifactsDir = options.artifactsDir();
-        boolean dedicated = suite.serverMode() == Scenario.ServerMode.DEDICATED;
+        long started = System.nanoTime();
+        boolean mixed = suite.groups().size() > 1;
+        List<Map<String, Object>> groups = new ArrayList<>();
+        List<Map<String, Object>> scenarios = new ArrayList<>();
+        Map<String, Long> timings = new LinkedHashMap<>();
+        boolean success = true;
+        boolean abort = false;
+        String error = null;
+        for (SuiteDefinition.Group group : suite.groups()) {
+            int index = groups.size() + 1;
+            Path suffix = mixed ? Path.of("groups", Integer.toString(index)) : Path.of("");
+            Path profile = options.profileDir().resolve(suffix);
+            Path artifacts = options.artifactsDir().resolve(suffix);
+            Map<String, Object> metadata = new LinkedHashMap<>();
+            metadata.put("index", index);
+            metadata.put("serverMode", mode(group));
+            metadata.put("fixture", relative(group.fixturePath()));
+            groups.add(metadata);
+            if (abort) {
+                metadata.put("status", "skipped");
+                for (SuiteDefinition.Entry entry : group.entries()) {
+                    scenarios.add(skippedSummary(entry, "skipped after previous failure"));
+                }
+            } else {
+                GroupResult result = runGroup(group, profile, artifacts);
+                scenarios.addAll(result.scenarios());
+                metadata.put("artifacts", relative(artifacts));
+                metadata.put("profile", relative(profile));
+                metadata.put("status", result.passed() ? "passed" : "failed");
+                metadata.put("error", result.error());
+                metadata.put("timings", result.timings());
+                if (!mixed) {
+                    timings.putAll(result.timings());
+                }
+                if (!result.passed()) {
+                    success = false;
+                    abort = result.unsafeToRestart() || !options.continueOnFailure();
+                    if (error == null) {
+                        error = result.error();
+                    }
+                }
+            }
+            for (int i = scenarios.size() - group.entries().size(); i < scenarios.size(); i++) {
+                scenarios.get(i).put("group", index);
+            }
+        }
+        long totalMs = ScenarioRunner.elapsedMs(started);
+        timings.put("totalMs", totalMs);
+        Map<String, Object> report = new LinkedHashMap<>();
+        report.put("name", suite.name());
+        SuiteDefinition.Group first = suite.groups().getFirst();
+        report.put("serverMode", suite.groups().stream().allMatch(g -> g.serverMode() == first.serverMode())
+                ? mode(first) : "mixed");
+        report.put("headless", options.headless());
+        report.put("launchMode", options.gradleLaunch() ? "gradle" : "direct");
+        report.put("continueOnFailure", options.continueOnFailure());
+        report.put("success", success);
+        report.put("error", error);
+        report.put("fixture", mixed ? null : relative(first.fixturePath()));
+        report.put("groups", groups);
+        report.put("scenarios", scenarios);
+        report.put("timings", timings);
+        report.put("totalMs", totalMs);
+        Gson gson = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
+        try {
+            String json = gson.toJson(ReportSanitizer.sanitizeObject(report, options.repoRoot()));
+            Files.writeString(options.artifactsDir().resolve("suite.json"), json + System.lineSeparator(), StandardCharsets.UTF_8);
+        } catch (IOException e) {
+            System.err.println("Could not write suite report: " + e.getMessage());
+            return 1;
+        }
+        var output = success ? System.out : System.err;
+        output.println((success ? "Suite PASSED: " : "Suite FAILED: ") + suite.name() + " in " + totalMs + " ms");
+        output.println("Artifacts: " + options.artifactsDir());
+        return success ? 0 : 1;
+    }
+
+    private static String mode(SuiteDefinition.Group group) {
+        return group.serverMode() == Scenario.ServerMode.DEDICATED ? "dedicated" : "integrated";
+    }
+
+    private GroupResult runGroup(SuiteDefinition.Group group, Path profileDir, Path artifactsDir) {
+        long groupStarted = System.nanoTime();
+        boolean unsafeToRestart = false;
+        boolean dedicated = group.serverMode() == Scenario.ServerMode.DEDICATED;
         Map<String, Long> timings = new LinkedHashMap<>();
         List<Map<String, Object>> scenarioSummaries = new ArrayList<>();
         ProfileManager.PreparedProfile profile = null;
@@ -43,12 +131,12 @@ public final class SuiteRunner {
         long stageStart = System.nanoTime();
         try {
             Files.createDirectories(artifactsDir);
-            profile = ProfileManager.prepare(options.profileDir());
+            profile = ProfileManager.prepare(profileDir);
             timings.put("profilePrepareMs", ScenarioRunner.elapsedMs(stageStart));
-            if (suite.fixture() != null) {
+            if (group.fixture() != null) {
                 stageStart = System.nanoTime();
                 try {
-                    preparedFixture = FixtureManager.prepare(suite.fixture(), options, profile, suite.serverMode());
+                    preparedFixture = FixtureManager.prepare(group.fixture(), options, profile, group.serverMode());
                 } catch (IOException e) {
                     throw new StepFailure("Fixture preparation failed: " + e.getMessage(), null, null, null)
                             .withContext(-1, "fixture");
@@ -70,9 +158,9 @@ public final class SuiteRunner {
             String serverToken = BridgeSettings.generateToken();
             if (dedicated) {
                 stageStart = System.nanoTime();
-                DedicatedServerManager.prepare(suite.fixture(), profile, minecraftPort);
+                DedicatedServerManager.prepare(group.fixture(), profile, minecraftPort);
                 serverProcess = ProcessLauncher.startServer(options, profile, serverPort, serverToken,
-                        DedicatedServerManager.bonusChest(suite.fixture()));
+                        DedicatedServerManager.bonusChest(group.fixture()));
                 server = new BridgeClient(profile.serverGameDir().resolve(Protocol.SERVER_DISCOVERY_FILE),
                         "server", serverPort, serverToken);
                 Path serverLatestLog = profile.serverGameDir().resolve("logs/latest.log");
@@ -98,10 +186,10 @@ public final class SuiteRunner {
                         profile.clientGameDir().resolve("logs/latest.log"), profile.clientGradleLog());
                 timings.put("clientStartupMs", ScenarioRunner.elapsedMs(stageStart));
             }
-            if (suite.fixture() != null) {
+            if (group.fixture() != null) {
                 stageStart = System.nanoTime();
                 try {
-                    new FixtureSetup(client, server, profile, options, suite.fixture(), clientProcess, serverProcess, suite.serverMode())
+                    new FixtureSetup(client, server, profile, options, group.fixture(), clientProcess, serverProcess, group.serverMode())
                             .setup(artifactsDir, timings);
                 } catch (StepFailure stepFailure) {
                     throw stepFailure.stepIndex() >= 0 || stepFailure.action() != null
@@ -125,53 +213,64 @@ public final class SuiteRunner {
                     .withContext(-1, "suite");
         }
 
-        if (suiteFailure == null) {
-            boolean abort = false;
-            for (SuiteDefinition.Entry entry : suite.entries()) {
-                if (abort) {
-                    scenarioSummaries.add(skippedSummary(entry, "skipped after previous failure"));
-                    continue;
+        long shutdownStart;
+        try {
+            if (suiteFailure == null) {
+                boolean abort = false;
+                for (SuiteDefinition.Entry entry : group.entries()) {
+                    if (abort) {
+                        scenarioSummaries.add(skippedSummary(entry, "skipped after previous failure"));
+                        continue;
+                    }
+                    Map<String, Object> summary = runScenario(entry, group, artifactsDir, profile, client, server,
+                            clientPort, serverPort, dedicated, minecraftPort);
+                    scenarioSummaries.add(summary);
+                    if (!Boolean.TRUE.equals(summary.get("success")) && !options.continueOnFailure()) {
+                        abort = true;
+                    }
                 }
-                Map<String, Object> summary = runScenario(entry, suite, artifactsDir, profile, client, server,
-                        clientPort, serverPort, dedicated, minecraftPort);
-                scenarioSummaries.add(summary);
-                if (!Boolean.TRUE.equals(summary.get("success")) && !options.continueOnFailure()) {
-                    abort = true;
+            } else {
+                for (SuiteDefinition.Entry entry : group.entries()) {
+                    scenarioSummaries.add(notRunSummary(entry, suiteFailure.getMessage()));
                 }
             }
-        } else {
-            for (SuiteDefinition.Entry entry : suite.entries()) {
-                scenarioSummaries.add(notRunSummary(entry, suiteFailure.getMessage()));
-            }
-        }
 
-        if (suiteFailure != null) {
-            writeSuiteFailureDiagnostics(artifactsDir, suiteFailure, client, server, profile, dedicated);
-        }
-        ScenarioRunner.writeBridgeMetadata(artifactsDir, client, server, clientPort, serverPort, dedicated, minecraftPort);
-        long shutdownStart = System.nanoTime();
-        if (preparedFixture != null && server != null
-                && (preparedFixture.existingSource() != null || preparedFixture.templateOutputDir() != null)) {
+            if (suiteFailure != null) {
+                writeSuiteFailureDiagnostics(artifactsDir, suiteFailure, client, server, profile, dedicated);
+            }
+            ScenarioRunner.writeBridgeMetadata(artifactsDir, client, server, clientPort, serverPort, dedicated, minecraftPort);
+        } catch (RuntimeException e) {
+            suiteFailure = new StepFailure("Group execution failed: " + e.getMessage(), null, null, null);
+            for (int i = scenarioSummaries.size(); i < group.entries().size(); i++) {
+                scenarioSummaries.add(notRunSummary(group.entries().get(i), suiteFailure.getMessage()));
+            }
+        } finally {
+            shutdownStart = System.nanoTime();
+            if (preparedFixture != null && preparedFixture.existingSource() != null && server != null && suiteFailure == null) {
+                try {
+                    server.postData("/save", new JsonObject(), 30_000L);
+                } catch (RuntimeException e) {
+                    suiteFailure = new StepFailure("Could not flush world: " + e.getMessage(), null, null, null);
+                }
+            }
             try {
-                server.postData("/save", new JsonObject(), 30_000L);
-            } catch (RuntimeException e) {
-                System.err.println("Could not flush world before termination: " + e.getMessage());
+                ScenarioRunner.stopClient(client, clientProcess);
+            } finally {
+                if (dedicated) {
+                    DedicatedServerManager.stop(server, serverProcess);
+                }
             }
         }
-        ScenarioRunner.stopClient(client, clientProcess);
-        if (dedicated) {
-            DedicatedServerManager.stop(server, serverProcess);
-        }
-        if (preparedFixture != null) {
+        if ((clientProcess != null && clientProcess.isAlive()) || (serverProcess != null && serverProcess.isAlive())
+                || Thread.currentThread().isInterrupted()) {
+            suiteFailure = new StepFailure("Group shutdown incomplete; refusing to restart", null, null, null);
+            unsafeToRestart = true;
+        } else if (preparedFixture != null && suiteFailure == null) {
             try {
                 FixtureManager.persistExisting(preparedFixture);
             } catch (IOException e) {
-                if (suiteFailure == null) {
-                    suiteFailure = new StepFailure("Could not persist existing world: " + e.getMessage(), null, null, null)
-                            .withContext(-1, "fixture");
-                } else {
-                    System.err.println("Could not persist existing world: " + e.getMessage());
-                }
+                suiteFailure = new StepFailure("Could not persist existing world: " + e.getMessage(), null, null, null);
+                unsafeToRestart = true;
             }
         }
         timings.put("shutdownMs", ScenarioRunner.elapsedMs(shutdownStart));
@@ -184,27 +283,17 @@ public final class SuiteRunner {
         if (suiteFailure != null && profile != null) {
             DiagnosticsCollector.copyLogs(artifactsDir, profile, dedicated, options.repoRoot());
         }
-        long suiteDurationMs = ScenarioRunner.elapsedMs(suiteStarted);
-        timings.put("totalMs", suiteDurationMs);
-        boolean anyFailure = suiteFailure != null
-                || scenarioSummaries.stream().anyMatch(summary -> !Boolean.TRUE.equals(summary.get("success")));
-        writeSuiteReport(artifactsDir, suite, dedicated, suiteFailure, timings, scenarioSummaries, anyFailure, suiteDurationMs);
-        if (anyFailure) {
-            System.err.println("Suite FAILED: " + suite.name() + " in " + suiteDurationMs + " ms");
-            if (suiteFailure != null) {
-                System.err.println(suiteFailure.getMessage());
-            }
-            System.err.println("Artifacts: " + artifactsDir);
-            return 1;
+        timings.put("totalMs", ScenarioRunner.elapsedMs(groupStarted));
+        if (suiteFailure != null) {
+            System.err.println(ReportSanitizer.sanitize(suiteFailure.getMessage(), options.repoRoot()));
         }
-        System.out.println("Suite PASSED: " + suite.name() + " in " + suiteDurationMs + " ms");
-        System.out.println("Artifacts: " + artifactsDir);
-        return 0;
+        return new GroupResult(timings, scenarioSummaries, suiteFailure == null ? null : suiteFailure.getMessage(),
+                unsafeToRestart);
     }
 
     private Map<String, Object> runScenario(
             SuiteDefinition.Entry entry,
-            SuiteDefinition suite,
+            SuiteDefinition.Group group,
             Path suiteArtifactsDir,
             ProfileManager.PreparedProfile profile,
             BridgeClient client,
@@ -231,7 +320,7 @@ public final class SuiteRunner {
         long stepsStart = System.nanoTime();
         if (failure == null) {
             try {
-                StepExecutor executor = new StepExecutor(client, server, entry.path(), profile, options.updateSnapshots(), suite.serverMode());
+                StepExecutor executor = new StepExecutor(client, server, entry.path(), profile, options.updateSnapshots(), group.serverMode());
                 for (int i = 0; i < scenario.steps().size(); i++) {
                     ScenarioStep step = scenario.steps().get(i);
                     long stepStart = System.nanoTime();
@@ -279,7 +368,7 @@ public final class SuiteRunner {
         Map<String, Long> scenarioTimings = new LinkedHashMap<>();
         scenarioTimings.put("scenarioStepsMs", scenarioStepsMs);
         scenarioTimings.put("scenarioDurationMs", scenarioDurationMs);
-        ScenarioRunner.writeTimings(artifactsDir, scenarioTimings, dedicated);
+        ScenarioRunner.writeTimings(artifactsDir, scenarioTimings, dedicated, options.gradleLaunch());
         int exitCode = failure == null ? 0 : 1;
         try {
             ArtifactWriter.writeResult(artifactsDir, scenario.name(), failure == null, exitCode, scenarioDurationMs,
@@ -357,35 +446,6 @@ public final class SuiteRunner {
             DiagnosticsCollector.writeFailureArtifacts(artifactsDir, failure, diagnostics, client, profile, options.repoRoot());
         } catch (IOException e) {
             System.err.println("Could not write suite failure artifacts: " + e.getMessage());
-        }
-    }
-
-    private void writeSuiteReport(
-            Path artifactsDir,
-            SuiteDefinition suite,
-            boolean dedicated,
-            StepFailure suiteFailure,
-            Map<String, Long> timings,
-            List<Map<String, Object>> scenarioSummaries,
-            boolean anyFailure,
-            long suiteDurationMs
-    ) {
-        Map<String, Object> report = new LinkedHashMap<>();
-        report.put("name", suite.name());
-        report.put("serverMode", dedicated ? "dedicated" : "integrated");
-        report.put("headless", options.headless());
-        report.put("continueOnFailure", options.continueOnFailure());
-        report.put("success", !anyFailure);
-        report.put("error", suiteFailure == null ? null : suiteFailure.getMessage());
-        report.put("fixture", suite.fixturePath() == null ? null : relative(suite.fixturePath()));
-        report.put("scenarios", scenarioSummaries);
-        report.put("timings", timings);
-        report.put("totalMs", suiteDurationMs);
-        Gson gson = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
-        try {
-            Files.writeString(artifactsDir.resolve("suite.json"), gson.toJson(report) + System.lineSeparator(), StandardCharsets.UTF_8);
-        } catch (IOException e) {
-            System.err.println("Could not write suite report: " + e.getMessage());
         }
     }
 

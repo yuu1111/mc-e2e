@@ -1,0 +1,59 @@
+{
+  "name": "new-normal-hud-off",
+  "hudStabilize": false,
+  "description": "Allow HUD notifications and vignette to settle naturally",
+  "source": "new",
+  "worldName": "mce2e-new-normal",
+  "generation": {
+    "seed": 1234567890,
+    "worldType": "normal",
+    "structures": true,
+    "bonusChest": false,
+    "gameMode": "survival",
+    "difficulty": "normal",
+    "allowCheats": true
+  },
+  "runtime": {
+    "gamerules": {
+      "advance_time": false,
+      "advance_weather": false,
+      "spawn_mobs": false,
+      "keep_inventory": true,
+      "mob_griefing": false
+    },
+    "commands": [
+      "fill 3 99 -10 11 99 -1 minecraft:stone"
+    ],
+    "time": 6000,
+    "weather": "clear",
+    "tickFreeze": true,
+    "spawnPoint": {
+      "x": 7,
+      "y": 69,
+      "z": -6,
+      "yaw": 0,
+      "pitch": 0
+    },
+    "player": {
+      "position": {
+        "x": 7.5,
+        "y": 100,
+        "z": -5.5
+      },
+      "rotation": {
+        "yaw": 0,
+        "pitch": 90
+      },
+      "gameMode": "survival",
+      "health": 20,
+      "food": 20,
+      "saturation": 5,
+      "inventory": {
+        "hotbar.0": "minecraft:stone 64",
+        "hotbar.1": "minecraft:diamond_pickaxe"
+      },
+      "selectedSlot": 0,
+      "clearInventory": true
+    }
+  }
+}

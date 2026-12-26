@@ -46,6 +46,7 @@ final class ClientBridge {
         server.register("POST", "/key", request -> key(mainThread, request));
         server.register("POST", "/screenshot", request -> screenshot(screenshotService, request));
         server.register("POST", "/quit", request -> quit(mainThread));
+        server.register("POST", "/world/create", new IntegratedWorldCreator(minecraft)::create);
         server.register("POST", "/toasts/clear", request -> clearToasts(mainThread));
         server.register("POST", "/hud/vignette/settle", request -> settleVignette(mainThread));
     }

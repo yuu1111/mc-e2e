@@ -1,0 +1,37 @@
+def side = project.name.substring('agent-'.length())
+def runTask = tasks.named('run' + side.capitalize()).get()
+def program = layout.buildDirectory.file("moddev/${side}RunProgramArgs.txt")
+def vm = layout.buildDirectory.file("moddev/${side}RunVmArgs.txt")
+def launch = layout.buildDirectory.file('direct/launch.args')
+def runtime = runTask.classpathProvider
+def main = runTask.mainClass
+def modArgs = runTask.jvmArgumentProviders.collectMany { it.asArguments() as List }
+
+tasks.register('prepareDirectLaunch') {
+    dependsOn 'classes', "prepare${side.capitalize()}Run"
+    if (side == 'client') dependsOn ':packages:agent-server:classes'
+    inputs.files(runtime)
+    inputs.files(program, vm)
+    inputs.property('main', main)
+    inputs.property('modArgs', modArgs)
+    inputs.property('environmentKeys', runTask.environmentProperty.map { it.keySet() })
+    outputs.file(launch)
+    // Gradle のファイル指紋だけではローカルキャッシュの移動を検出できない。
+    outputs.upToDateWhen { false }
+    doLast { task ->
+        if (!task.inputs.properties.environmentKeys.empty) {
+            throw new GradleException('New ModDev environment variables require an explicit direct launch mapping')
+        }
+        def args = program.get().asFile.readLines('UTF-8')
+        // runClient の Quick Play やポートを次の実行へ引き継がない。
+        int boundary = args.indexOf('# User Supplied Program Arguments')
+        if (boundary < 0) throw new GradleException('Unknown ModDev program argument format')
+        def quote = { String value -> '"' + value.replace('\\', '\\\\').replace('"', '\"') + '"' }
+        def lines = vm.get().asFile.readLines('UTF-8') + modArgs.collect(quote)
+        lines += ['-classpath', quote(runtime.asPath), main.get()]
+        lines += args.take(boundary)
+        launch.get().asFile.setText(lines.join('\n') + '\n', 'UTF-8')
+    }
+}
+
+tasks.named('assemble') { dependsOn 'prepareDirectLaunch' }

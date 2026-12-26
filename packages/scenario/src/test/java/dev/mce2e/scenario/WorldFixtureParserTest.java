@@ -14,6 +14,7 @@ class WorldFixtureParserTest {
     void parsesNewNormalFixture() throws Exception {
         WorldFixture fixture = WorldFixtureParser.parse(Path.of("fixtures/new-normal.json"));
         assertEquals("new-normal", fixture.name());
+        assertTrue(fixture.hudStabilize());
         assertEquals(WorldFixture.Source.NEW, fixture.source());
         assertEquals("mce2e-new-normal", fixture.worldName());
         assertTrue(fixture.acknowledgeDestructive() == false);
@@ -48,6 +49,14 @@ class WorldFixtureParserTest {
         assertEquals("minecraft:stone 64", player.inventory().get("hotbar.0"));
         assertEquals(0, player.selectedSlot());
         assertTrue(player.clearInventory());
+    }
+
+    @Test
+    void rejectsNonBooleanHudStabilize() {
+        FixtureFormatException error = assertThrows(FixtureFormatException.class, () -> WorldFixtureParser.parse("""
+                {"source":"template","worldName":"world","template":"void","hudStabilize":"false"}
+                """, "fixture"));
+        assertTrue(error.getMessage().contains("hudStabilize"));
     }
 
     @Test

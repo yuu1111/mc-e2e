@@ -214,7 +214,7 @@ public final class ScenarioRunner {
         }
         long durationMs = (System.nanoTime() - started) / 1_000_000L;
         timings.put("totalMs", durationMs);
-        writeTimings(artifactsDir, timings, dedicated);
+        writeTimings(artifactsDir, timings, dedicated, options.gradleLaunch());
         int exitCode = failure == null ? 0 : 1;
         try {
             ArtifactWriter.writeResult(artifactsDir, scenario.name(), failure == null, exitCode, durationMs,
@@ -245,9 +245,10 @@ public final class ScenarioRunner {
         return 1;
     }
 
-    static void writeTimings(Path artifactsDir, Map<String, Long> timings, boolean dedicated) {
+    static void writeTimings(Path artifactsDir, Map<String, Long> timings, boolean dedicated, boolean gradleLaunch) {
         Map<String, Object> report = new LinkedHashMap<>();
         report.put("serverMode", dedicated ? "dedicated" : "integrated");
+        report.put("launchMode", gradleLaunch ? "gradle" : "direct");
         report.putAll(timings);
         Gson gson = new GsonBuilder().setPrettyPrinting().create();
         try {

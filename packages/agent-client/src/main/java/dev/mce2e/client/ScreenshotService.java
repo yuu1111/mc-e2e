@@ -43,8 +43,15 @@ final class ScreenshotService {
                             Protocol.SCREENSHOT_IN_PROGRESS, "Another screenshot is already pending"));
                     return;
                 }
-                if (minecraft.gui.screen() != null && !HeadlessMode.active()) {
-                    SDLMouse.SDL_WarpMouseInWindow(minecraft.getWindow().handle(), 1.0f, 1.0f);
+                if (minecraft.gui.screen() != null) {
+                    long handle = minecraft.getWindow().handle();
+                    if (HeadlessMode.active()) {
+                        // A native warp could move the desktop pointer even though the window is hidden.
+                        minecraft.mouseHandler.setIgnoreFirstMove();
+                        minecraft.mouseHandler.onMove(handle, 1, 1, 0, 0);
+                    } else {
+                        SDLMouse.SDL_WarpMouseInWindow(handle, 1.0f, 1.0f);
+                    }
                 }
                 if (freezePanorama && minecraft.gui.screen() instanceof TitleScreen) {
                     minecraft.gameRenderer.panorama().holdSpin();

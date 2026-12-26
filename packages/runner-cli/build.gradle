@@ -25,6 +25,7 @@ test {
 }
 
 tasks.register('runnerJar', Jar) {
+    dependsOn ':packages:agent-client:prepareDirectLaunch', ':packages:agent-server:prepareDirectLaunch'
     archiveClassifier = 'all'
     manifest {
         attributes 'Main-Class': 'dev.mce2e.runner.Main'

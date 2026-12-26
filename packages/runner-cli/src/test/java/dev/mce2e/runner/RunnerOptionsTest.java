@@ -28,6 +28,7 @@ class RunnerOptionsTest {
         assertEquals(repo.resolve("profile/runs").resolve(defaults.runId()).toAbsolutePath(), defaults.profileDir());
         assertEquals(repo.resolve("artifacts/runs").resolve(defaults.runId()).toAbsolutePath(), defaults.artifactsDir());
         assertFalse(defaults.updateSnapshots());
+        assertFalse(defaults.gradleLaunch());
         assertEquals(RunnerOptions.DEFAULT_STARTUP_TIMEOUT_MS, defaults.startupTimeoutMs());
 
         RunnerOptions other = RunnerOptions.parse(new String[] {
@@ -43,10 +44,12 @@ class RunnerOptionsTest {
                 "--artifacts-dir", "custom-artifacts",
                 "--run-id", "test-run",
                 "--template-output", "void",
+                "--gradle-launch",
                 "--update-snapshots",
                 "--startup-timeout-ms", "5000"
         });
         assertTrue(custom.updateSnapshots());
+        assertTrue(custom.gradleLaunch());
         assertEquals(5000L, custom.startupTimeoutMs());
         assertEquals("test-run", custom.runId());
         assertEquals("void", custom.templateOutput());
@@ -60,6 +63,10 @@ class RunnerOptionsTest {
         Path scenario = repo.resolve("scenario.json");
         Files.writeString(scenario, "{}");
         assertThrows(IllegalArgumentException.class, () -> RunnerOptions.parse(new String[] {"run"}));
+        assertThrows(IllegalArgumentException.class, () -> RunnerOptions.parse(new String[] {
+                "run", "--scenario", scenario.toString(), "--repo-root", repo.toString(),
+                "--profile-dir", "run", "--artifacts-dir", "run/results"
+        }));
         assertThrows(IllegalArgumentException.class, () -> RunnerOptions.parse(new String[] {
                 "run", "--scenario", scenario.toString(), "--repo-root", repo.toString(),
                 "--profile-dir", repo.toString()

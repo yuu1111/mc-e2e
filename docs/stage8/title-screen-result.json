@@ -1,0 +1,58 @@
+{
+  "scenario": "title-screen",
+  "success": true,
+  "exitCode": 0,
+  "durationMs": 4577,
+  "updateSnapshots": false,
+  "steps": [
+    {
+      "index": 0,
+      "action": "waitForScreen",
+      "success": true,
+      "durationMs": 1175,
+      "message": "screen=TitleScreen",
+      "details": {}
+    },
+    {
+      "index": 1,
+      "action": "waitForState",
+      "success": true,
+      "durationMs": 3050,
+      "message": "state matched",
+      "details": {}
+    },
+    {
+      "index": 2,
+      "action": "expectScreenshot",
+      "success": true,
+      "durationMs": 350,
+      "message": "snapshot matched: title-screen-snapshots\\title.png",
+      "details": {
+        "snapshot": "title-screen-snapshots\\title.png",
+        "width": 1280,
+        "height": 720,
+        "bytes": 1033835,
+        "sha256": "864a24ea1e52009a20fcd0918a4acf458beb5744c792f3ef9544fef5b12d00bf",
+        "screen": "TitleScreen",
+        "windowWidth": 1280,
+        "windowHeight": 720,
+        "guiScale": 2,
+        "language": "en_us",
+        "result": {
+          "match": true,
+          "sameDimensions": true,
+          "snapshotWidth": 1280,
+          "snapshotHeight": 720,
+          "actualWidth": 1280,
+          "actualHeight": 720,
+          "totalPixels": 921600,
+          "diffPixels": 0,
+          "diffPixelRatio": 0.0,
+          "maxChannelDelta": 0,
+          "channelThreshold": 8,
+          "maxDiffPixelRatio": 0.001
+        }
+      }
+    }
+  ]
+}

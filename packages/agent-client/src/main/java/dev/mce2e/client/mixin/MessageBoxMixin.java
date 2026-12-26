@@ -14,6 +14,9 @@ abstract class MessageBoxMixin {
     private static void mce2e$suppressError(String message, CallbackInfo ci) {
         if (HeadlessMode.requested()) {
             ci.cancel();
+            if (ci.isCancelled()) {
+                HeadlessMode.recordCancellation(message);
+            }
         }
     }
 
@@ -21,9 +24,26 @@ abstract class MessageBoxMixin {
     private static void mce2e$suppressErrorWithContinue(String message, CallbackInfoReturnable<Boolean> cir) {
         if (HeadlessMode.requested()) {
             cir.setReturnValue(false);
-            cir.cancel();
+            if (cir.isCancelled()) {
+                HeadlessMode.recordCancellation(message);
+            }
         }
     }
+
+    @Inject(method = "error", at = @At(value = "INVOKE",
+            target = "Lorg/lwjgl/sdl/SDLMessageBox;SDL_ShowSimpleMessageBox(ILjava/lang/CharSequence;Ljava/lang/CharSequence;J)Z"),
+            require = 1)
+    private static void mce2e$guardError(String message, CallbackInfo ci) {
+        HeadlessMode.guardOsDispatch("MessageBox.error");
+    }
+
+    @Inject(method = "errorWithContinue", at = @At(value = "INVOKE",
+            target = "Lorg/lwjgl/sdl/SDLMessageBox;SDL_ShowMessageBox(Lorg/lwjgl/sdl/SDL_MessageBoxData;Ljava/nio/IntBuffer;)Z"),
+            require = 1)
+    private static void mce2e$guardContinue(String message, CallbackInfoReturnable<Boolean> cir) {
+        HeadlessMode.guardOsDispatch("MessageBox.errorWithContinue");
+    }
+
     @Inject(method = "<clinit>", at = @At("RETURN"))
     private static void mce2e$markMixin(CallbackInfo ci) {
         HeadlessMode.markMessageBoxMixinActive();

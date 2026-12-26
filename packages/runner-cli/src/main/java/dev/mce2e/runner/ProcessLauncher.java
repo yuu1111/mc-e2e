@@ -1,6 +1,8 @@
 package dev.mce2e.runner;
 
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -20,10 +22,21 @@ public final class ProcessLauncher {
             String quickPlayWorld,
             String quickPlayMultiplayer
     ) throws IOException {
-        boolean windows = isWindows();
-        List<String> command = clientCommand(options, profile, windows, quickPlayWorld, quickPlayMultiplayer);
-        ProcessBuilder builder = new ProcessBuilder(command);
-        builder.directory(options.repoRoot().toFile());
+        ProcessBuilder builder;
+        if (options.gradleLaunch()) {
+            builder = new ProcessBuilder(clientCommand(options, profile, isWindows(), quickPlayWorld, quickPlayMultiplayer))
+                    .directory(options.repoRoot().toFile());
+        } else {
+            builder = direct(options.repoRoot(), "client", profile.clientGameDir());
+            builder.command().addAll(List.of("--width", Integer.toString(profile.profile().windowWidth()),
+                    "--height", Integer.toString(profile.profile().windowHeight())));
+            if (quickPlayWorld != null && !quickPlayWorld.isBlank()) {
+                builder.command().addAll(List.of("--quickPlaySingleplayer", quickPlayWorld));
+            }
+            if (quickPlayMultiplayer != null && !quickPlayMultiplayer.isBlank()) {
+                builder.command().addAll(List.of("--quickPlayMultiplayer", quickPlayMultiplayer));
+            }
+        }
         builder.redirectErrorStream(true);
         builder.redirectOutput(profile.clientGradleLog().toFile());
         Map<String, String> environment = builder.environment();
@@ -49,10 +62,15 @@ public final class ProcessLauncher {
             String serverToken,
             boolean bonusChest
     ) throws IOException {
-        boolean windows = isWindows();
-        List<String> command = serverCommand(options, profile, windows, bonusChest);
-        ProcessBuilder builder = new ProcessBuilder(command);
-        builder.directory(options.repoRoot().toFile());
+        ProcessBuilder builder;
+        if (options.gradleLaunch()) {
+            builder = new ProcessBuilder(serverCommand(options, profile, isWindows(), bonusChest))
+                    .directory(options.repoRoot().toFile());
+        } else {
+            builder = direct(options.repoRoot(), "server", profile.serverGameDir());
+            builder.command().add("--nogui");
+            if (bonusChest) builder.command().add("--bonusChest");
+        }
         builder.redirectErrorStream(true);
         builder.redirectOutput(profile.serverGradleLog().toFile());
         Map<String, String> environment = builder.environment();
@@ -60,6 +78,15 @@ public final class ProcessLauncher {
         environment.put("MCE2E_SERVER_PORT", Integer.toString(serverPort));
         environment.put("MCE2E_SERVER_TOKEN", serverToken);
         return builder.start();
+    }
+
+    private static ProcessBuilder direct(Path root, String side, Path directory) throws IOException {
+        Path args = root.resolve("packages/agent-" + side + "/build/direct/launch.args");
+        if (!Files.isRegularFile(args) || Files.size(args) == 0) {
+            throw new IOException("Missing " + side + " launch arguments. Run ./gradlew prepareDirectLaunch or use --gradle-launch");
+        }
+        Path java = Path.of(System.getProperty("java.home"), "bin", isWindows() ? "java.exe" : "java");
+        return new ProcessBuilder(java.toString(), "@" + args.toAbsolutePath()).directory(directory.toFile());
     }
 
     static List<String> clientCommand(

@@ -21,7 +21,8 @@ public record RunnerOptions(
         long startupTimeoutMs,
         boolean headless,
         Path suitePath,
-        boolean continueOnFailure
+        boolean continueOnFailure,
+        boolean gradleLaunch
 ) {
     public RunnerOptions(
             Path repoRoot,
@@ -33,7 +34,7 @@ public record RunnerOptions(
             boolean updateSnapshots,
             long startupTimeoutMs
     ) {
-        this(repoRoot, scenarioPath, profileDir, artifactsDir, runId, templateOutput, updateSnapshots, startupTimeoutMs, false, null, false);
+        this(repoRoot, scenarioPath, profileDir, artifactsDir, runId, templateOutput, updateSnapshots, startupTimeoutMs, false, null, false, false);
     }
 
     public RunnerOptions(
@@ -47,7 +48,7 @@ public record RunnerOptions(
             long startupTimeoutMs,
             boolean headless
     ) {
-        this(repoRoot, scenarioPath, profileDir, artifactsDir, runId, templateOutput, updateSnapshots, startupTimeoutMs, headless, null, false);
+        this(repoRoot, scenarioPath, profileDir, artifactsDir, runId, templateOutput, updateSnapshots, startupTimeoutMs, headless, null, false, false);
     }
 
     public static final long DEFAULT_STARTUP_TIMEOUT_MS = 180_000L;
@@ -72,6 +73,7 @@ public record RunnerOptions(
         boolean updateSnapshots = false;
         boolean headless = false;
         boolean continueOnFailure = false;
+        boolean gradleLaunch = false;
         long startupTimeoutMs = DEFAULT_STARTUP_TIMEOUT_MS;
         for (int i = 0; i < args.size(); i++) {
             String arg = args.get(i);
@@ -86,6 +88,7 @@ public record RunnerOptions(
                 case "--template-output" -> templateOutput = requireValue(args, ++i, arg);
                 case "--update-snapshots" -> updateSnapshots = true;
                 case "--headless" -> headless = true;
+                case "--gradle-launch" -> gradleLaunch = true;
                 case "--startup-timeout-ms" -> {
                     String value = requireValue(args, ++i, arg);
                     try {
@@ -141,13 +144,16 @@ public record RunnerOptions(
         }
         profileDir = resolveUnder(repoRoot, profileDir == null ? Path.of("profile", "runs", runId) : profileDir);
         artifactsDir = resolveUnder(repoRoot, artifactsDir == null ? Path.of("artifacts", "runs", runId) : artifactsDir);
+        if (profileDir.startsWith(artifactsDir) || artifactsDir.startsWith(profileDir)) {
+            throw new IllegalArgumentException("--profile-dir and --artifacts-dir must not overlap");
+        }
         if (profileDir.equals(repoRoot) || repoRoot.startsWith(profileDir)) {
             throw new IllegalArgumentException("--profile-dir must not be the repository root or one of its ancestors");
         }
         if (artifactsDir.equals(repoRoot) || repoRoot.startsWith(artifactsDir)) {
             throw new IllegalArgumentException("--artifacts-dir must not be the repository root or one of its ancestors");
         }
-        return new RunnerOptions(repoRoot, scenarioPath, profileDir, artifactsDir, runId, templateOutput, updateSnapshots, startupTimeoutMs, headless, suitePath, continueOnFailure);
+        return new RunnerOptions(repoRoot, scenarioPath, profileDir, artifactsDir, runId, templateOutput, updateSnapshots, startupTimeoutMs, headless, suitePath, continueOnFailure, gradleLaunch);
     }
 
     public static String usage() {
@@ -155,7 +161,8 @@ public record RunnerOptions(
                 "Usage: runner-cli run --scenario <file> [options]",
                 "       runner-cli run-suite --suite <file> [options]",
                 "Options:",
-                "  --suite <file>              Run multiple scenarios with one client/server (same fixture required)",
+                "  --suite <file>            Restart when the fixture or server mode changes",
+                "  --gradle-launch           Use Gradle run tasks instead of direct Java launch",
                 "  --continue-on-failure       Continue remaining suite scenarios after a failure",
                 "  --update-snapshots        Create or overwrite missing/mismatched snapshots",
                 "  --headless                Hide the client window and disable focus, mouse warp, and audio",

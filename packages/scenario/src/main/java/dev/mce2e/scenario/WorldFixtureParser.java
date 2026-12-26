@@ -97,7 +97,9 @@ public final class WorldFixtureParser {
         }
 
         WorldFixture.Runtime runtime = runtimeObject == null ? null : parseRuntime(runtimeObject);
-        return new WorldFixture(name, description, source, worldName, template, existingWorld, acknowledgeDestructive, generation, runtime);
+        boolean hudStabilize = !root.has("hudStabilize") || requiredBoolean(root, "hudStabilize", "fixture");
+        return new WorldFixture(name, description, source, worldName, template, existingWorld,
+                acknowledgeDestructive, generation, runtime, hudStabilize);
     }
 
     private static WorldFixture.Generation parseGeneration(JsonObject object) {
