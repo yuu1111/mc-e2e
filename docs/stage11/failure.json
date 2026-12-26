@@ -1,0 +1,67 @@
+{
+  "error": "Missing server event \"missing\" matching {}",
+  "events": {
+    "client": {
+      "oldest": 1,
+      "latest": 5,
+      "next": 5,
+      "dropped": 0,
+      "events": [
+        {
+          "seq": 1,
+          "type": "screen",
+          "data": {
+            "to": "TitleScreen",
+            "from": "none"
+          }
+        },
+        {
+          "seq": 2,
+          "type": "screen",
+          "data": {
+            "to": "LevelLoadingScreen",
+            "from": "TitleScreen"
+          }
+        },
+        {
+          "seq": 3,
+          "type": "world_enter",
+          "data": {
+            "dimension": "minecraft:overworld"
+          }
+        },
+        {
+          "seq": 4,
+          "type": "screen",
+          "data": {
+            "to": "none",
+            "from": "LevelLoadingScreen"
+          }
+        },
+        {
+          "seq": 5,
+          "type": "chat",
+          "data": {
+            "message": "stage11diagnostic",
+            "system": true
+          }
+        }
+      ]
+    },
+    "server": {
+      "oldest": 1,
+      "latest": 1,
+      "next": 1,
+      "dropped": 0,
+      "events": [
+        {
+          "seq": 1,
+          "type": "chat",
+          "data": {
+            "message": "stage11diagnostic"
+          }
+        }
+      ]
+    }
+  }
+}

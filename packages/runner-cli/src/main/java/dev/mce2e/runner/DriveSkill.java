@@ -57,6 +57,10 @@ final class DriveSkill {
                 drive stop
                 ```
 
+                - events は client と server で別の連番を持つ。操作前の latest を控え、操作後は --after に渡す。
+                  例: `drive events --side client --type screen --after 0`。512 件を超えると古い順に破棄する。
+                  goto は足元の整数座標を指定する。歩行と 1 段のジャンプのみ。成功時は serverConfirmed が true。
+                  --timeout-ms は 1～60000。unreachable、timeout、screen_open などは原因を取り除いて再試行する。
                 - shot は新規 .png にのみ保存する。相対パスは --repo-root 基準。画像は artifacts/ 配下に置く。
                 - wait は状態の部分一致を待つ。--timeout-ms は 1～120000。frames は 1～10000。
                   logs は --level TRACE|DEBUG|INFO|WARN|ERROR|FATAL、--mod ID、--limit 1～200。

@@ -112,6 +112,22 @@ public final class ScenarioParser {
                 }
                 yield new ScenarioStep.Key(key, modifiers, repeat, timeout(step, DEFAULT_ACTION_TIMEOUT_MS, context));
             }
+            case "goto" -> {
+                for (String axis : List.of("x", "y", "z")) requiredInt(step, axis, context);
+                if (timeout(step, 15000, context) > 60000) throw new ScenarioFormatException(context + ": goto timeoutMs exceeds 60000");
+                yield operation(step, action, context);
+            }
+            case "markEvents", "waitForEvent", "assertEvent" -> {
+                String side = optionalString(step, "side", context);
+                if (side != null && !List.of("client", "server").contains(side)) {
+                    throw new ScenarioFormatException(context + ": invalid event side");
+                }
+                if (!action.equals("markEvents")) requiredString(step, "type", context);
+                if (step.has("after") && requiredInt(step, "after", context) < 0) {
+                    throw new ScenarioFormatException(context + ": negative after");
+                }
+                yield operation(step, action, context);
+            }
             case "look", "move", "interact", "place", "dig", "attack", "give", "teleport", "observe",
                     "mouse", "waitFrames", "logs", "bench" -> operation(step, action, context);
             case "command" -> new ScenarioStep.Command(
@@ -130,7 +146,7 @@ public final class ScenarioParser {
     }
 
     private static ScenarioStep.Operation operation(JsonObject step, String action, String context) {
-        long timeout = timeout(step, DEFAULT_ACTION_TIMEOUT_MS, context);
+        long timeout = timeout(step, action.equals("goto") ? 15000 : DEFAULT_ACTION_TIMEOUT_MS, context);
         if (timeout > 120_000) {
             throw new ScenarioFormatException(context + ": timeoutMs exceeds 120000");
         }
@@ -145,7 +161,7 @@ public final class ScenarioParser {
         request.addProperty("timeoutMs", timeout);
         JsonObject expected = optionalObject(step, "expect", context);
         if (expected == null) expected = new JsonObject();
-        if (!expected.has("success")) expected.addProperty("success", true);
+        if (!action.endsWith("Event") && !expected.has("success")) expected.addProperty("success", true);
         return new ScenarioStep.Operation(action, request, expected, timeout);
     }
 

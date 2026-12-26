@@ -19,7 +19,11 @@ import java.util.Set;
 final class DriveLifecycle {
     private DriveLifecycle() {}
 
-    static JsonObject start(Path root, String id, boolean dedicated, boolean headless, Path fixtureFile) throws IOException {
+    static JsonObject start(Path root, String id, boolean dedicated, boolean headless, Path fixtureFile,
+                            boolean gradle, Path production) throws IOException {
+        if (production != null && (gradle || !Files.isRegularFile(production))) {
+            throw new IllegalArgumentException("--production-client requires a Java argument file and excludes --gradle-launch");
+        }
         Path profileDir = root.resolve("profile/drive").resolve(id);
         Path artifacts = root.resolve("artifacts/drive").resolve(id);
         if (Files.exists(profileDir, LinkOption.NOFOLLOW_LINKS) || Files.exists(artifacts, LinkOption.NOFOLLOW_LINKS)) {
@@ -38,7 +42,7 @@ final class DriveLifecycle {
         Files.createDirectory(artifacts);
         Files.createDirectory(profileDir);
         var options = new RunnerOptions(root, null, profileDir, artifacts, id, null, false,
-                RunnerOptions.DEFAULT_STARTUP_TIMEOUT_MS, headless);
+                RunnerOptions.DEFAULT_STARTUP_TIMEOUT_MS, headless, null, false, gradle, production);
         var profile = ProfileManager.prepare(profileDir);
         var mode = dedicated ? Scenario.ServerMode.DEDICATED : Scenario.ServerMode.INTEGRATED;
         var prepared = fixture == null ? null : FixtureManager.prepare(fixture, options, profile, mode);
@@ -60,12 +64,14 @@ final class DriveLifecycle {
                 DedicatedServerManager.prepare(fixture, profile, minecraftPort);
                 serverProcess = ProcessLauncher.startServer(options, profile, serverPort, serverToken,
                         DedicatedServerManager.bonusChest(fixture));
+                if (!gradle) DriveOwnership.save(serverDir, "server", serverProcess, serverPort, serverToken);
                 server.waitReady(options.startupTimeoutMs(), serverProcess,
                         serverDir.resolve("logs/latest.log"), profile.serverGradleLog());
                 multiplayer = Protocol.HOST + ":" + minecraftPort;
             }
             clientProcess = ProcessLauncher.startClient(options, profile, clientPort, clientToken, serverPort, serverToken,
                     prepared == null ? null : prepared.quickPlayWorld(), multiplayer);
+            if (!gradle) DriveOwnership.save(profile.clientGameDir(), "client", clientProcess, clientPort, clientToken);
             client.waitReady(options.startupTimeoutMs(), clientProcess,
                     profile.clientGameDir().resolve("logs/latest.log"), profile.clientGradleLog());
             if (fixture == null) {
@@ -87,10 +93,11 @@ final class DriveLifecycle {
             }
             JsonObject result = new JsonObject();
             result.addProperty("started", true);
+            result.addProperty("launchMode", options.launchMode());
             result.addProperty("serverMode", dedicated ? "dedicated" : "integrated");
             result.addProperty("headless", headless);
-            result.addProperty("clientPid", clientProcess.pid());
-            if (dedicated) result.addProperty("serverPid", serverProcess.pid());
+            result.addProperty(gradle ? "clientLauncherPid" : "clientPid", clientProcess.pid());
+            if (dedicated) result.addProperty(gradle ? "serverLauncherPid" : "serverPid", serverProcess.pid());
             result.addProperty("profileDir", profileDir.toString());
             result.addProperty("artifactsDir", artifacts.toString());
             return result;

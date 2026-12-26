@@ -37,7 +37,7 @@ class DriveLifecycleTest {
         Path dir = Files.createDirectories(root.resolve(existing + "/drive/session"));
         Path marker = Files.writeString(dir.resolve("marker"), "keep");
         assertThrows(FileAlreadyExistsException.class,
-                () -> DriveLifecycle.start(root, "session", false, true, null));
+                () -> DriveLifecycle.start(root, "session", false, true, null, false, null));
         assertEquals("keep", Files.readString(marker));
         String other = existing.equals("profile") ? "artifacts" : "profile";
         assertFalse(Files.exists(root.resolve(other + "/drive/session")));
@@ -49,7 +49,7 @@ class DriveLifecycleTest {
                 {"source":"existing","worldName":"old-copy","existingWorld":"saves/old","acknowledgeDestructive":true}
                 """);
         var failure = assertThrows(IllegalArgumentException.class,
-                () -> DriveLifecycle.start(root, "session", false, true, fixture));
+                () -> DriveLifecycle.start(root, "session", false, true, fixture, false, null));
         assertTrue(failure.getMessage().contains("source=existing"));
         assertFalse(Files.exists(root.resolve("profile/drive/session")));
     }
@@ -63,7 +63,7 @@ class DriveLifecycleTest {
                   "gameMode":"creative","difficulty":"normal","allowCheats":true}}
                 """);
         var failure = assertThrows(IOException.class,
-                () -> DriveLifecycle.start(root, "session", true, true, null));
+                () -> DriveLifecycle.start(root, "session", true, true, null, false, null));
         assertTrue(failure.getMessage().contains("Missing server launch arguments"));
         String properties = Files.readString(root.resolve("profile/drive/session/server/server.properties"));
         assertTrue(properties.contains("level-seed=9527"));

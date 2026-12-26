@@ -2,6 +2,100 @@
 
 Minecraft Java Edition 向け E2E / agent テスト基盤（開発中）。
 
+## Stage 11：イベントを観測し、目的地まで歩く
+
+[統合サンプル](packages/scenario/examples/events-goto-integrated.json) と [専用サンプル](packages/scenario/examples/events-goto-dedicated.json) は、イベントの発生と最終状態を分けて検証する。両方とも `--headless` を指定する。[検証結果と実レポート](docs/stage11/README.md) も参照。
+
+```powershell
+.\gradlew.bat build :packages:runner-cli:runnerJar
+$runner = "packages/runner-cli/build/libs/runner-cli-0.2.0-all.jar"
+java -jar $runner run --scenario packages/scenario/examples/events-goto-integrated.json --headless
+java -jar $runner run --scenario packages/scenario/examples/events-goto-dedicated.json --headless
+```
+
+### イベントの取得
+
+クライアントとサーバーの両方に、既存の認証を使う `POST /events` を追加した。NDJSON ストリームでは接続の維持、低速な読者への対処、再接続時の再送が必要になる。短命の CLI とシナリオから同じ操作で読み直せるように、今回は連番による差分ポーリングを採用した。ストリーミングは提供しない。
+
+```powershell
+function drive { java -jar $runner drive @args }
+$started = drive start --headless --fixture packages/scenario/fixtures/gameplay.json --json | ConvertFrom-Json
+if (-not $started.ok) { throw $started.error.message }
+$id = $started.data.runId
+try {
+    $seq = (drive events --side server --tail --limit 1 --run-id $id --json | ConvertFrom-Json).data.latest
+    drive command --command "say stage11" --run-id $id
+    drive events --side server --after $seq --type chat --run-id $id --json
+    drive goto --x 6 --y 100 --z 1 --run-id $id --json
+} finally {
+    drive stop --run-id $id
+}
+```
+
+- リクエスト例：`{"after":12,"type":"block_place","limit":50}`。`after` は排他的で既定 0。`type` は完全一致、省略すると全種類。`limit` は 1～512、既定 100。直近だけなら `{"tail":true,"limit":10}`。`tail` と `after` / `type` は併用しない。
+- `data.events` は `{seq,timeMs,type,data}` の古い順の配列。`timeMs` は記録時の Unix 時刻（ミリ秒）。`oldest` は保持範囲の先頭、`latest` は最新の連番。ページを進めるときは同じ条件の `next` を次の `after` に渡す。`latest` を使うとページの残りを読み飛ばす。
+- 論理側ごとに 512 件をメモリに保持する。上限を超えると最古から捨て、`dropped` に要求位置から欠けた件数を返す。種類で絞る前の数で、`tail` では意図して省いた分は数えない。欠落時は「発生しなかった」と判断せず再現する。
+- 連番は JVM 内の各側で 1 から始まる。統合でも両側の番号は比較できない。ワールド切り替えでは同じ JVM の履歴が残る。再起動後は読み直す。最新より先の `after` はエラー。`drive events` の既定はクライアント（サーバーだけがあるときはサーバー）。
+
+| 種類 | 側 | 記録する内容 |
+|---|---|---|
+| `chat` | client / server | 受信本文と `system`、または送信者と本文。サーバーの直接の `say` は実行前の文字列で、配信成功の証明ではない |
+| `damage` / `death` | server | `entity`、`uuid`、`source`。ダメージには体力の減少量 `amount` も入る |
+| `screen` | client | tick 終了時の画面クラス名 `from` → `to`。画面なしは `none`。同一 tick 内の中間画面は残らない |
+| `world_enter` / `world_leave` | client | ログインとログアウト。入場時は `dimension`。次元間の移動は別の入退場として数えない |
+| `block_place` / `block_break` | server | `block` と `x,y,z`。設置通知と、破壊通知後の tick 終了時に元の種類がなくなったブロック。`setblock` や同じ種類への即時復元は対象外 |
+| `item_pickup` | server | `player`、`item`、拾った `count`。`give` は拾得ではない |
+| `advancement` | server | `player`、`advancement`（達成した進捗 ID） |
+
+Mod 独自のブロックやアイテムもレジストリ ID で照合できる。通知だけでは他の Mod による取り消しや後続の変更を区別できない場合がある。必要なら `observe` や `assertState` でも結果を確認する。
+
+### Mod 独自のイベントとシナリオ
+
+テスト用 Mod のコンパイル時に `packages/protocol` を参照する。実行時は agent が同梱する `dev.mce2e.protocol.GameEvents` を使い、独自にクラスを複製しない。専用サーバーではサーバー側の Mod から `emit`、クライアント側では `emitClient` を呼ぶ。統合でも出力先は明示する。
+
+```java
+import dev.mce2e.protocol.GameEvents;
+import java.util.Map;
+
+GameEvents.emit("example:charged", Map.of("x", 7, "energy", 80));
+GameEvents.emitClient("example:panel", Map.of("tab", "energy"));
+```
+
+種類は 1～128 文字。独自の種類には Mod ID の接頭辞を推奨する。データは文字列・数値・真偽値・リスト・マップなど JSON にできる小さな値を渡す。発行時にコピーし、JSON が 8192 文字を超えたら `{"truncated":true}` で置き換える。チャットや独自データはローカルの診断に残るので秘密を入れない。
+
+```json
+[
+  {"action":"markEvents","side":"server"},
+  {"action":"command","command":"say stage11"},
+  {"action":"waitForEvent","side":"server","type":"chat","expect":{"message":"stage11"},"timeoutMs":5000},
+  {"action":"assertEvent","side":"server","type":"chat","expect":{"message":"stage11"}}
+]
+```
+
+`markEvents` はその側の最新連番を保存する。`waitForEvent` は約 200 ms ごとに確認し、`assertEvent` はその場で 1 回だけ確認する。`type` と `data` の部分一致条件 `expect` を満たす 1 件を探す。読み取りでは記録を消費しない。`side` は既定 `client`。`after` を明示するとマークより優先し、両方なければ 0 から読む。履歴欠落時は誤判定を防ぐため失敗する。suite 内で同じゲームを使い回すときは操作の直前にマークする。失敗時は応答する各側の直近 32 件を `diagnostics.json` の `events` に残す。
+
+### goto の到達条件
+
+クライアントの `POST /goto`、シナリオの `goto`、`drive goto` で同じ処理を使う。目的地は床の上に立ったプレイヤーの足元のブロック座標。例えば床が Y=100 なら Y=101 を指定する。
+
+```json
+{"action":"goto","x":7,"y":101,"z":1,"timeoutMs":15000,"expect":{"serverConfirmed":true}}
+```
+
+- 読み込み済みの地形を A* で最大 4096 地点探索する。東西南北、上下差 1 まで。支持面、衝突、ジャンプ時の頭上の空間を調べる。視点を変え、前進と必要なときだけジャンプを入力する。座標の書き換えやテレポートはしない。
+- クライアントで目標中心から水平 0.25 未満、高さ差 0.05 未満に着地して減速後、サーバーの `/gameplay` に `{"action":"position"}` を送り、接地と XYZ を切り下げたブロック座標を確認する。接続プレイヤーは 1 人が前提。`serverConfirmed:true` と `server` の実座標が成功の証拠になる。
+- `timeoutMs` は移動に対して 1～60000 ms、既定 15000 ms。別途サーバー反映を約 1 秒再確認する（HTTP 応答待ちは別）。`server_unconfirmed` はサーバー側で確認できなかった場合。`unreachable` は経路なし、探索上限、または waypoint に 40 tick 以内に到達できなかった場合。`timeout` は時間切れ、`screen_open` は GUI が開いている場合。
+- 期待する失敗は `"expect":{"success":false,"reason":"unreachable"}` と書く。CLI は失敗時に終了コード 1、`--json` では `data.reason` を返す。
+- 通常の陸上歩行が対象。泳ぎ、飛行、はしご、ドアの開閉、ブロックを掘る・積む操作、危険地形の評価、動的な再探索は行わない。特殊な当たり判定の Mod ブロックや動く障害物では停止する場合がある。
+
+### drive の起動方式と残った JVM の停止
+
+`drive start` の既定は直接起動。`--gradle-launch` を付けると Gradle で起動する。`--production-client artifacts/production9/client.args` なら[配布用 jar](#配布用-jar-での起動) を使う。両指定は排他。引数ファイルには自分で生成したものだけを使う。配布版での専用サーバー側は直接起動する。
+
+まず `drive stop --run-id ID` を使う。正常停止できない場合だけ、対象を明示して `drive stop --force --run-id ID --side client` または `--side server` を使う。**1 回に 1 JVM を即時終了するため、未保存の変更は失われる。** 統合では client のみ。`--profile` や自動選択による強制終了はできない。
+
+起動時に runner の直接の子で同じ Java 実行ファイルかを検査し、ゲームディレクトリに所有記録を新規作成する。強制停止時は記録、発見ファイル、OS のプロセス情報を照合する。PID・OS 開始時刻・実行ファイルの実パス、ゲームディレクトリ・side・ポート・トークンの SHA-256、ループバックホスト・プロトコル・発見時刻の範囲を検査する。HTTP 応答は不要。不一致、記録なし、既に終了、直接の子がゲーム JVM ではない Gradle 起動では拒否する。PID 単独では終了しない。書き換え可能なローカルファイルを使うため、信頼できるプロファイル内だけで実行する。
+
 ## Stage 10：起動したゲームを `drive` で操作する
 
 シナリオを用意せずに、同じゲームへ端末から何度でも操作を送れる。`run` / `run-suite` は従来どおり終了時にゲームを停止する。`drive start` は準備が終わると CLI だけ終了し、ゲームは別の `drive stop` が来るまで動き続ける。
@@ -470,6 +564,9 @@ suite の共通情報と区間別成果物は [suite 実行](#suite-実行) を�
 | `click` | selector, 任意 `timeoutMs`（10000） | 要素を待ってから `/click` を呼ぶ |
 | `type` | selector, `text`, 任意 `timeoutMs`（10000） | テキスト入力欄を待ってから `/text` を呼ぶ。`text` は空文字可 |
 | `key` / `mouse` | `key` / `button`、任意 `mode`, `ticks`（長押し時は必須） | 画面または HUD へ入力 |
+| `markEvents` | 任意 `side` | 操作前の最新連番を保存 |
+| `waitForEvent` / `assertEvent` | `type`、任意 `side` / `after` / `expect` / `timeoutMs` | イベントを待機 / 即時照合 |
+| `goto` | 整数 `x` / `y` / `z`、任意 `expect` / `timeoutMs` | 陸上を歩き、サーバーで着地を確認 |
 | `look` / `move` / `interact` / `place` / `dig` / `attack` / `give` / `teleport` | 下表の引数、任意 `expect` | ワールドを操作し、応答を検査 |
 | `observe` | `target` と必要な引数、任意 `expect` | ブロック、個体、手持ちの状態を待つ |
 | `waitFrames` / `bench` | `frames` | 描画の完了を待つ／描画間隔を測る |
@@ -509,7 +606,7 @@ suite の共通情報と区間別成果物は [suite 実行](#suite-実行) を�
 | `place` | 設置先 `x,y,z`、支持面 `face`、任意 `block` | メインハンドのブロックを設置し、対象セルの ID を確認 |
 | `dig` | `x,y,z`、任意 `face` | 破壊後の空気を確認。連続採掘は最大 70 tick |
 | `interact` | `target: block` と座標、または `target: entity` と `entity` / `entityId` | 右クリックをゲームが受け付けた後、対象を読み直す。目的の変化は `observe` で検査する |
-| `attack` | 種類 `entity` または個体 `entityId` | 体力減少または死亡を最大 30 tick 待つ |
+| `attack` | 種類 `entity` または個体 `entityId` | 体力減少または死亡を最大 30 tick 待つ。最大ダメージを検査する場合は攻撃前にサーバーの `players[].attackReady` が true になるまで待つ |
 | `give` | `item`、任意 `count`, `slot` | サーバーで所持品を更新する。別のアイテムが入ったスロットは拒否 |
 | `teleport` | `x,y,z`、任意 `yaw`, `pitch` | サーバーで同じディメンション内に移動し、移動後の座標を返す |
 
@@ -844,6 +941,8 @@ java -jar packages/runner-cli\build\libs\runner-cli-0.2.0-all.jar run `
 | POST | `/text` | テキスト入力欄の値を設定 |
 | POST | `/key` / `/mouse` | GUI / HUD への入力 |
 | POST | `/gameplay` / `/observe` | ワールド操作／対象の状態取得 |
+| POST | `/events` | クライアントイベントの連番差分 |
+| POST | `/goto` | 経路探索、歩行、サーバー側の到着確認 |
 | POST | `/waitFrames` / `/bench` / `/logs` | 描画待ち、フレーム時間計測、ログ取得 |
 | GET | `/packs` | 読み込んだリソースパックの ID |
 | POST | `/screenshot` | 現在の画面／HUD を実描画で撮影し、PNG バイナリを返す |
@@ -930,7 +1029,8 @@ java -jar packages/runner-cli\build\libs\runner-cli-0.2.0-all.jar run `
 | --- | --- | --- |
 | GET | `/health` | プロトコルバージョン、side、Mod 情報 |
 | GET | `/state` | tick、ディメンション、プレイヤー一覧、時刻、天候、seed、難易度、ゲームモード、gamerule、スポーン地点 |
-| POST | `/gameplay` | プレイヤー 1 人に対する `give` / `teleport` |
+| POST | `/gameplay` | プレイヤー 1 人に対する `give` / `teleport` / `position` |
+| POST | `/events` | サーバーイベントの連番差分 |
 | GET | `/packs` | 読み込んだデータパックの ID |
 | POST | `/command` | サーバーコンソールとしてコマンドを実行し、出力を返す |
 | POST | `/fixture/apply` | フィクスチャの実行時オプションを適用する |

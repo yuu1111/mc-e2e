@@ -80,12 +80,16 @@ public final class Gameplay {
         });
     }
 
+    static boolean busy() {
+        return active != null;
+    }
+
     static JsonObject execute(JsonObject body) {
         Minecraft mc = Minecraft.getInstance();
         CompletableFuture<JsonObject> reply = new CompletableFuture<>();
         mc.execute(() -> {
             if (reply.isDone()) return;
-            if (active != null) {
+            if (active != null || Navigation.busy()) {
                 reply.complete(failure("gameplay_busy"));
                 return;
             }

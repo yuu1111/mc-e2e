@@ -43,6 +43,7 @@ final class ServerBridge {
     static void registerRoutes(BridgeHttpServer bridge, MinecraftServer server) {
         MainThreadExecutor mainThread = new MainThreadExecutor(server::execute, Protocol.SERVER_TIMEOUT_MS);
         bridge.register("GET", "/state", request -> state(mainThread, server));
+        dev.mce2e.protocol.GameEvents.register(bridge, false);
         bridge.register("GET", "/packs", request -> mainThread.call(() -> ServerPacks.loaded(server)));
         bridge.register("POST", "/gameplay", request -> mainThread.call(() -> gameplay(server, request)));
         bridge.register("POST", "/command", request -> command(mainThread, server, request));
@@ -129,6 +130,7 @@ final class ServerBridge {
                 player.getXRot(),
                 player.gameMode.getGameModeForPlayer().getSerializedName(),
                 player.getHealth(),
+                player.getAttackStrengthScale(0.0F) >= 1.0F,
                 player.getFoodData().getFoodLevel(),
                 player.getFoodData().getSaturationLevel(),
                 inventory.getSelectedSlot(),
@@ -145,7 +147,9 @@ final class ServerBridge {
         return switch (requiredString(request, "action")) {
             case "give" -> give(player, request);
             case "teleport" -> teleport(player, request);
-            default -> throw BridgeException.badRequest(Protocol.INVALID_REQUEST, "Expected give or teleport");
+            case "position" -> Map.of("success", true, "x", player.getX(), "y", player.getY(), "z", player.getZ(),
+                    "grounded", player.onGround());
+            default -> throw BridgeException.badRequest(Protocol.INVALID_REQUEST, "Expected give, teleport or position");
         };
     }
 

@@ -46,6 +46,7 @@ class BridgeHttpServerTest {
         server.register("POST", "/boom", request -> {
             throw new RuntimeException("boom");
         });
+        GameEvents.register(server, true);
         port = server.start();
     }
 
@@ -154,6 +155,19 @@ class BridgeHttpServerTest {
 
         server.stop();
         assertFalse(Files.exists(discovery));
+    }
+
+    @Test
+    void customEventsAreAuthenticatedAndSeparatedByLogicalSide() throws Exception {
+        GameEvents.emit("test:craft", Map.of("value", 1));
+        GameEvents.emitClient("test:craft", Map.of("value", 7));
+        String query = "{\"type\":\"test:craft\"}";
+        assertEquals(401, send("POST", "/events", query, null).statusCode());
+        var response = send("POST", "/events", query, TOKEN);
+        var events = JsonParser.parseString(response.body()).getAsJsonObject().getAsJsonObject("data").getAsJsonArray("events");
+        assertEquals(1, events.size());
+        assertEquals(7, events.get(0).getAsJsonObject().getAsJsonObject("data").get("value").getAsInt());
+        assertEquals(400, send("POST", "/events", "{\"after\":-1}", TOKEN).statusCode());
     }
 
     private HttpResponse<String> send(String method, String path, String body, String token) throws Exception {

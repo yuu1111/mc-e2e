@@ -17,19 +17,19 @@ import java.util.Set;
 final class Drive {
     private static final Gson JSON = new GsonBuilder().disableHtmlEscaping().serializeNulls().create();
     private static final Gson HUMAN = JSON.newBuilder().setPrettyPrinting().create();
-    private static final Set<String> FLAGS = Set.of("json", "headless", "repeat", "freezePanorama");
+    private static final Set<String> FLAGS = Set.of("json", "headless", "repeat", "freezePanorama", "tail", "force", "gradleLaunch");
     private static final Set<String> NUMBERS = Set.of("x", "y", "z", "yaw", "pitch", "distance", "count",
-            "slot", "ticks", "frames", "entityId", "timeoutMs", "limit", "settleFrames");
+            "slot", "ticks", "frames", "entityId", "timeoutMs", "limit", "settleFrames", "after");
 
     private Drive() {}
 
     static Map<String, String> usage() {
         Map<String, String> verbs = new LinkedHashMap<>();
         verbs.put("skill", "この手順を表示 (help, --help も可)");
-        verbs.put("start", "[--headless] [--server integrated|dedicated] [--fixture FILE] [--run-id ID]");
+        verbs.put("start", "[--headless] [--server integrated|dedicated] [--fixture FILE] [--run-id ID] [--gradle-launch | --production-client FILE]");
         verbs.put("list", "接続可能なプロファイルを列挙");
         verbs.putAll(DriveActions.usage());
-        verbs.put("stop", "正常終了を要求し JVM 終了まで待つ");
+        verbs.put("stop", "正常終了を要求する。停止できないときだけ `drive stop --force --run-id ID --side client` または `--side server`。対象 1 JVM のみ。Gradle は対象外。未保存の変更は失われる。");
         verbs.put("quit", "stop と同じ。専用ではサーバーも停止");
         return verbs;
     }
@@ -139,13 +139,27 @@ final class Drive {
             if (!Set.of("integrated", "dedicated").contains(mode)) throw new IllegalArgumentException("Expected --server integrated or dedicated");
             String file = take(args, "fixture", null);
             boolean headless = args.remove("headless") != null;
+            boolean gradle = args.remove("gradleLaunch") != null;
+            String production = take(args, "productionClient", null);
             requireEmpty(args);
-            data = DriveLifecycle.start(root, id, mode.equals("dedicated"), headless, file == null ? null : root.resolve(file));
+            data = DriveLifecycle.start(root, id, mode.equals("dedicated"), headless,
+                    file == null ? null : root.resolve(file), gradle, production == null ? null : root.resolve(production));
             data.addProperty("runId", id);
             return data;
         }
         String profile = take(args, "profile", null);
         if (profile != null && id != null) throw new IllegalArgumentException("Choose --profile or --run-id, not both");
+        if (verb.equals("stop") && args.remove("force") != null) {
+            String side = take(args, "side", "");
+            if (id == null || !(side.equals("client") || side.equals("server"))) {
+                throw new IllegalArgumentException("Forced stop requires --run-id ID --side client|server");
+            }
+            requireEmpty(args);
+            DriveOwnership.force(root.resolve("profile/drive").resolve(id).resolve(side), side);
+            data.addProperty("forced", true);
+            data.addProperty("side", side);
+            return data;
+        }
         var sessions = DriveSession.find(root, id, profile);
         if (sessions.isEmpty()) throw new IOException("No live bridge found. Check drive list, --profile or --run-id, or use drive start.");
         if (sessions.size() > 1) throw new IOException("Multiple sessions. Select --run-id or --profile: "

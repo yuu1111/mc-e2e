@@ -25,6 +25,7 @@ public final class McE2EServer {
     public McE2EServer(IEventBus modEventBus) {
         logJvmStart("server-jvm-start");
         logStartup("server-mod-init");
+        ServerEvents.register();
         NeoForge.EVENT_BUS.addListener(this::onServerStarted);
         NeoForge.EVENT_BUS.addListener(this::onServerStopping);
     }

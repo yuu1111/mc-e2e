@@ -28,6 +28,7 @@ public final class McE2EClient {
         logJvmStart("client-jvm-start");
         logStartup("client-mod-init");
         HeadlessMode.installHints();
+        ClientEvents.register();
         NeoForge.EVENT_BUS.addListener(this::onClientStarted);
         NeoForge.EVENT_BUS.addListener(this::onClientStopping);
         NeoForge.EVENT_BUS.addListener(this::onClientTick);
@@ -65,6 +66,8 @@ public final class McE2EClient {
         HeadlessMode.guard(minecraft);
         GameInput.tick(minecraft);
         Gameplay.tick(minecraft);
+        Navigation.tick(minecraft);
+        ClientEvents.tick(minecraft);
         if (minecraft.mouseHandler.isMouseGrabbed()) {
             minecraft.mouseHandler.releaseMouse();
         }

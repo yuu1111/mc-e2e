@@ -25,6 +25,7 @@ public final class StepExecutor {
     private final ProfileManager.PreparedProfile profile;
     private final boolean updateSnapshots;
     private final Scenario.ServerMode serverMode;
+    private final Map<String, Long> marks = new LinkedHashMap<>();
 
     public StepExecutor(
             BridgeClient client,
@@ -168,8 +169,49 @@ public final class StepExecutor {
         return new Outcome("key=" + step.key(), details);
     }
 
+    private Outcome event(ScenarioStep.Operation step) {
+        JsonObject args = step.request();
+        String side = args.has("side") ? args.get("side").getAsString() : "client";
+        BridgeClient bridge = side.equals("client") ? client : server;
+        JsonObject query = new JsonObject();
+        if (step.action().equals("markEvents")) {
+            query.addProperty("limit", 1);
+            query.addProperty("tail", true);
+            long seq = bridge.postData("/events", query, step.timeoutMs()).get("latest").getAsLong();
+            marks.put(side, seq);
+            return new Outcome("Marked " + side, Map.of("seq", seq));
+        }
+        long after = args.has("after") ? args.get("after").getAsLong() : marks.getOrDefault(side, 0L);
+        query.addProperty("after", after);
+        query.addProperty("limit", 512);
+        query.add("type", args.get("type"));
+        Map<String, Object> details = new LinkedHashMap<>();
+        details.put("side", side);
+        details.put("after", after);
+        String description = side + " event " + query.get("type") + " matching " + step.expect();
+        java.util.function.BooleanSupplier match = () -> {
+            JsonObject page = bridge.postData("/events", query, step.timeoutMs());
+            if (page.get("dropped").getAsLong() > 0) {
+                throw new StepFailure("Event history lost: " + page.get("dropped"), null, null, details);
+            }
+            for (var entry : page.getAsJsonArray("events")) {
+                if (JsonMatcher.matches(step.expect(), entry.getAsJsonObject().getAsJsonObject("data"))) {
+                    details.put("event", entry);
+                    return true;
+                }
+            }
+            query.add("after", page.get("next"));
+            return false;
+        };
+        if (step.action().equals("waitForEvent")) ConditionPoller.await(description, step.timeoutMs(), match);
+        else if (!match.getAsBoolean()) throw new StepFailure("Missing " + description, null, null, details);
+        return new Outcome(description, details);
+    }
+
     private Outcome operation(ScenarioStep.Operation step) {
+        if (step.action().equals("markEvents") || step.action().endsWith("Event")) return event(step);
         String path = switch (step.action()) {
+            case "goto" -> "/goto";
             case "look", "move", "interact", "place", "dig", "attack", "give", "teleport" -> "/gameplay";
             case "key", "mouse", "observe", "waitFrames", "logs", "bench" -> "/" + step.action();
             default -> throw new IllegalArgumentException("Unknown operation: " + step.action());
@@ -186,7 +228,8 @@ public final class StepExecutor {
                 throw new StepFailure(e.getMessage() + "; last=" + details.get("result"), null, null, details);
             }
         } else {
-            JsonObject result = client.postData(path, step.request(), step.timeoutMs() + 2_000);
+            long grace = step.action().equals("goto") ? 12_000 : 2_000;
+            JsonObject result = client.postData(path, step.request(), step.timeoutMs() + grace);
             details.put("result", result);
             if (!JsonMatcher.matches(step.expect(), result)) {
                 throw new StepFailure(step.action() + " expected=" + step.expect() + " reason=" + string(result, "reason"),

@@ -24,6 +24,7 @@ public final class DiagnosticsCollector {
             JsonObject serverState,
             JsonObject screenTree,
             JsonObject clientLogs,
+            JsonObject events,
             String recentClientLog,
             String recentClientGradleLog,
             String recentServerLog,
@@ -51,6 +52,7 @@ public final class DiagnosticsCollector {
             map.put("clientState", clientState);
             map.put("serverState", serverState);
             map.put("clientLogs", clientLogs);
+            map.put("events", events);
             map.put("recentClientLog", recentClientLog);
             map.put("recentClientGradleLog", recentClientGradleLog);
             map.put("recentServerLog", recentServerLog);
@@ -116,8 +118,23 @@ public final class DiagnosticsCollector {
                 serverGradleLog = ReportSanitizer.sanitize(BridgeClient.tail(profile.serverGradleLog(), LOG_TAIL_LINES), repoRoot);
             }
         }
-        return new Diagnostics(currentScreen, clientState, serverState, screenTree, clientLogs,
+        JsonObject events = new JsonObject();
+        recent(events, "client", client);
+        recent(events, "server", server);
+        return new Diagnostics(currentScreen, clientState, serverState, screenTree, clientLogs, events,
                 latestLog, gradleLog, serverLog, serverGradleLog);
+    }
+
+    private static void recent(JsonObject events, String side, BridgeClient bridge) {
+        if (bridge == null) return;
+        JsonObject request = new JsonObject();
+        request.addProperty("tail", true);
+        request.addProperty("limit", 32);
+        try {
+            events.add(side, bridge.postData("/events", request, 2000));
+        } catch (RuntimeException ignored) {
+            events.add(side, null);
+        }
     }
 
     public static void writeFailureArtifacts(

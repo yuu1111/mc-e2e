@@ -67,8 +67,12 @@ final class GameInput {
         }
     }
 
+    static boolean busy() {
+        return pending != null;
+    }
+
     private static void dispatch(Minecraft mc, JsonObject body, CompletableFuture<JsonObject> done) {
-        if (pending != null) throw BridgeException.conflict("INPUT_BUSY", "Another input is active");
+        if (busy() || Navigation.busy()) throw BridgeException.conflict("INPUT_BUSY", "Another input is active");
         boolean mouse = switch (string(body, "action", "key")) {
             case "key" -> false;
             case "mouse" -> true;

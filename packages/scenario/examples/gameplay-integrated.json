@@ -15,6 +15,7 @@
     { "action": "interact", "target": "block", "x": 2, "y": 100, "z": 4 },
     { "action": "observe", "target": "block", "x": 2, "y": 100, "z": 4, "expect": { "properties": { "powered": "false" } } },
     { "action": "observe", "target": "entity", "entity": "minecraft:cow", "expect": { "health": 10 } },
+    { "action": "waitForState", "server": { "players": [{ "attackReady": true }] } },
     { "action": "attack", "target": "entity", "entity": "minecraft:cow" },
     { "action": "observe", "target": "entity", "entity": "minecraft:cow", "expect": { "alive": true, "health": 9 } },
     { "action": "give", "item": "minecraft:stone", "count": 2, "slot": 0, "expect": { "slot": 0, "count": 2 } },

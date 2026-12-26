@@ -39,6 +39,8 @@ final class ClientBridge {
         Minecraft minecraft = Minecraft.getInstance();
         MainThreadExecutor mainThread = new MainThreadExecutor(minecraft::execute, Protocol.CLIENT_TIMEOUT_MS);
         server.register("GET", "/state", request -> state(mainThread));
+        dev.mce2e.protocol.GameEvents.register(server, true);
+        server.register("POST", "/goto", request -> ServerActions.navigate(request, mainThread));
         server.register("GET", "/screen", request -> screen(mainThread));
         server.register("POST", "/click", request -> click(mainThread, request));
         server.register("POST", "/text", request -> text(mainThread, request));

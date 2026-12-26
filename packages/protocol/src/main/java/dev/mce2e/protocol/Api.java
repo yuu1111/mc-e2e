@@ -101,6 +101,7 @@ public final class Api {
             float pitch,
             String gameMode,
             float health,
+            boolean attackReady,
             int food,
             float saturation,
             int selectedSlot,

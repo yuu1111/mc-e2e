@@ -19,6 +19,8 @@ final class DriveActions {
 
     static Map<String, String> usage() {
         Map<String, String> usage = new LinkedHashMap<>();
+        usage.put("events", "連番の差分を取得。`drive events --side server --after 0 --type block_place --limit 50`。次回は next を after に渡す。dropped > 0 は欠落。直近は `drive events --tail --limit 10`。");
+        usage.put("goto", "足元の整数座標まで歩き、サーバーで着地を確認。例: `drive goto --x 6 --y 100 --z 1 --timeout-ms 15000`。画面を閉じて使う。失敗時は data.reason を確認。");
         usage.put("state", "状態を取得する。例: `drive state` / `drive state --side server`");
         usage.put("screen", "画面の要素ツリーを取得する。例: `drive screen`");
         usage.put("click", "path、label、label-key のいずれかでクリックする。例: `drive click --label-key menu.options`");
@@ -49,7 +51,7 @@ final class DriveActions {
         int timeout = switch (verb) {
             case "wait", "fixture" -> 30_000;
             case "shot" -> 20_000;
-            case "command" -> 15_000;
+            case "command", "goto" -> 15_000;
             default -> 10_000;
         };
         if (body.has("timeoutMs")) {
@@ -57,6 +59,22 @@ final class DriveActions {
             body.remove("timeoutMs");
         }
         switch (verb) {
+            case "events" -> {
+                only(body, "side", "after", "type", "limit", "tail");
+                String side = body.has("side") ? body.remove("side").getAsString() : client == null ? "server" : "client";
+                choice("side", side, "client", "server");
+                if (body.has("limit")) integer(body, "limit", 1, 512);
+                if (body.has("after")) integer(body, "after", 0, Integer.MAX_VALUE);
+                if (body.has("tail") && (body.has("type") || body.has("after"))) throw new IllegalArgumentException("--tail excludes --type and --after");
+                return require(side.equals("server") ? server : client, side).postData("/events", body, timeout);
+            }
+            case "goto" -> {
+                only(body, "x", "y", "z");
+                for (String axis : List.of("x", "y", "z")) integer(body, axis, Integer.MIN_VALUE, Integer.MAX_VALUE);
+                if (timeout > 60000) throw new IllegalArgumentException("goto timeoutMs exceeds 60000");
+                body.addProperty("timeoutMs", timeout);
+                return require(client, "client").postData("/goto", body, timeout + 12000L);
+            }
             case "state", "packs" -> {
                 only(body, "side");
                 String side = body.has("side") ? string(body, "side") : client == null ? "server" : "client";

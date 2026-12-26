@@ -96,7 +96,7 @@ class DriveTest {
     void skillDocumentsEveryRequiredVerb() {
         String text = run(0, "skill").get("skill").getAsString();
         for (String name : ("skill start list state screen click text key mouse look move interact place dig attack "
-                + "give teleport command wait shot logs bench fixture observe packs quit stop").split(" ")) {
+                + "give teleport command wait shot logs bench fixture observe packs events goto quit stop").split(" ")) {
             assertTrue(text.contains("- `" + name + "` "), name);
         }
     }

@@ -20,6 +20,36 @@ final class ServerActions {
 
     private ServerActions() {}
 
+    static JsonObject navigate(JsonObject body, MainThreadExecutor mainThread) {
+        JsonObject result = Navigation.go(body);
+        if (!result.get("success").getAsBoolean()) return result;
+        JsonObject query = new JsonObject();
+        query.addProperty("action", "position");
+        long deadline = System.nanoTime() + 1_000_000_000L;
+        do {
+            JsonObject pos = send(query, mainThread);
+            result.add("server", pos);
+            if (!pos.get("success").getAsBoolean()) break;
+            if (pos.get("grounded").getAsBoolean()
+                    && Math.floor(pos.get("x").getAsDouble()) == body.get("x").getAsInt()
+                    && Math.floor(pos.get("y").getAsDouble()) == body.get("y").getAsInt()
+                    && Math.floor(pos.get("z").getAsDouble()) == body.get("z").getAsInt()) {
+                result.addProperty("serverConfirmed", true);
+                return result;
+            }
+            try {
+                Thread.sleep(50);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                break;
+            }
+        } while (System.nanoTime() < deadline);
+        result.addProperty("success", false);
+        result.addProperty("serverConfirmed", false);
+        result.addProperty("reason", "server_unconfirmed");
+        return result;
+    }
+
     static JsonObject send(JsonObject body, MainThreadExecutor mainThread) {
         String blocked = mainThread.call(() -> {
             Minecraft mc = Minecraft.getInstance();
