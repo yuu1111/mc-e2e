@@ -216,7 +216,7 @@ def check_jei(drive):
 def check_pages(drive, total):
     scan = drive("pages", "--sprite", NEXT, "--timeout-ms", "60000")
     if drive.loader == "fabric":
-        check(scan["pages"] == total and scan["items"] == sum(scan["counts"]) and min(scan["counts"]) > 0,
+        check(scan["pages"] == total == 15 and scan["items"] == sum(scan["counts"]) == 2046,
               f"all {total} pages: {scan['items']} item draws")
         return
     check(

@@ -2,6 +2,7 @@ package dev.mce2e.server;
 
 import java.util.ArrayDeque;
 import net.minecraft.core.BlockPos;
+import net.minecraft.gametest.framework.GameTestTicker;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.state.BlockState;
@@ -15,6 +16,7 @@ import net.neoforged.neoforge.event.entity.player.ItemEntityPickupEvent;
 import net.neoforged.neoforge.event.level.block.BreakBlockEvent;
 import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import net.neoforged.neoforge.gametest.GameTestHooks;
 
 final class ServerEvents {
     private record Broken(ServerLevel level, BlockPos pos, BlockState state) {}
@@ -28,6 +30,12 @@ final class ServerEvents {
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, ServerEvents::death);
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, ServerEvents::breakBlock);
         NeoForge.EVENT_BUS.addListener(ServerEvents::confirmBreaks);
+        // The enableGameTest property cannot turn on the vanilla ticker in production.
+        if (!GameTestHooks.isGametestEnabled()) {
+            NeoForge.EVENT_BUS.addListener((ServerTickEvent.Post event) -> {
+                if (event.getServer().tickRateManager().runsNormally()) GameTestTicker.SINGLETON.tick();
+            });
+        }
         NeoForge.EVENT_BUS.addListener((ServerStoppingEvent e) -> pending.clear());
         NeoForge.EVENT_BUS.addListener(ServerEvents::pickup);
         NeoForge.EVENT_BUS.addListener(ServerEvents::advancement);

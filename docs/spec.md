@@ -203,7 +203,7 @@ try {
 
 Fabric では `python scripts/fetch-mods.py --loader fabric` で JEI、MezzConfig、MezzConfig GUI を `artifacts/mods-fabric` に取得する。`MCE2E_MODS_DIR=artifacts/mods-fabric` と `--loader fabric` を併用する。Loader と Fabric API はランナー側で用意する。ローダーの違う配布物を混ぜない。
 
-[JEI の操作例](../scripts/drive-jei-mekanism.py) は次のコマンドで実行する。Fabric の棒の用途一覧は順序が固定されないため、アカシアの柵 3 個が見つかるまでページを送る。Mekanism を含む検証は NeoForge 専用。
+[JEI の操作例](../scripts/drive-jei-mekanism.py) は次のコマンドで実行する。棒の用途一覧は順序が固定されないため、アカシアの柵 3 個が見つかるまでページを送る。Mekanism を含む検証は NeoForge 専用。
 
 ```bash
 python scripts/drive-jei-mekanism.py --loader fabric --server integrated
@@ -261,7 +261,7 @@ python scripts/drive-jei-mekanism.py --server dedicated
 
 JEI の検索欄は `kind:edit`、アイコンは `kind:sprite`、検索結果は `kind:item` で選ぶ。どちらのシナリオも GUI 座標は指定しない。チェストと機械を置くワールド座標は固定する。
 
-先頭で `drive pages --sprite jei:icons/arrow_next_v2 --timeout-ms 60000` を実行すると、最後まで移動して `pages`、ページ別のアイテム件数 `counts`、合計 `items`、素材別の推定件数 `materials`、その他の GUI 描画数 `gpu` を返す。空のチェストで栞と履歴を隠して使う。ページ送り後のフレーム待機が失敗したら部分集計を返さずに終了する。NeoForge の固定構成の未検索時は 19 ページでアイテム 2534 件、流体 21 件、化学物質 64 件。画面全体が対象で同じ ID も表示ごとに数える。各分類の単位が異なるため、合算して JEI 内部の登録総数とはみなせない。
+先頭で `drive pages --sprite jei:icons/arrow_next_v2 --timeout-ms 60000` を実行すると、最後まで移動して `pages`、ページ別のアイテム件数 `counts`、合計 `items`、素材別の推定件数 `materials`、その他の GUI 描画数 `gpu` を返す。空のチェストで栞と履歴を隠して使う。ページ送り後のフレーム待機が失敗したら部分集計を返さずに終了する。固定構成の未検索時は Fabric が 15 ページでアイテム 2046 件、NeoForge が 19 ページでアイテム 2534 件、流体 21 件、化学物質 64 件。画面全体が対象で同じ ID も表示ごとに数える。各分類の単位が異なるため、合算して JEI 内部の登録総数とはみなせない。
 
 各ページで画面の種類、唯一のページ表示、連番、総ページ数、`drawTruncated:false` を確認する。途中で条件が崩れれば合計を返さない。検索条件が変わってもページ数が変わらない場合は検知できないため、巡回中はほかの操作をしない。
 
@@ -427,7 +427,7 @@ java -jar $jar run --loader fabric --headless --test-mod `
   --production-client artifacts/production-fabric/client.args
 ```
 
-ランナーはプロファイルの `client/mods/` に NeoForge なら両 Mod、Fabric なら両エージェントをまとめた jar をコピーする。Fabric は公式プロファイルの可変日時を除いた内容と各配布物のハッシュを照合し、独立した Minecraft、Loader、ライブラリで KnotClient を起動する。Fabric API は引数ファイルから読み込む。DevLaunch や Mod のクラスディレクトリを使わない。アセットのみ開発環境のキャッシュを再利用する。指定ファイルは Java の起動オプションを含むため、自分で生成したものだけを使う。公式ランチャーの GUI、アカウント認証、オンライン接続は検証しない。専用サーバー側は従来の直接起動になる。
+ランナーはプロファイルの `client/mods/` に NeoForge なら両 Mod、Fabric なら両エージェントをまとめた jar をコピーする。Fabric は公式プロファイルの可変日時を除いた内容と各配布物のハッシュを照合し、独立した Minecraft、Loader、ライブラリで KnotClient を起動する。Fabric API は引数ファイルから読み込む。DevLaunch や Mod のクラスディレクトリを使わない。アセットのみ開発環境のキャッシュを再利用する。指定ファイルは Java の起動オプションを含むため、自分で生成したものだけを使う。公式ランチャーの GUI、アカウント認証、オンライン接続は検証しない。専用サーバー側は従来の直接起動になる。NeoForge の配布環境では `neoforge.enableGameTest` だけではテストが進まない。NeoForge が GameTest を進めない場合に限り、サーバーエージェントが通常進行中の tick の末尾で `GameTestTicker` を呼ぶ。
 
 ### ワールド設定をまとめて試す
 
@@ -1220,7 +1220,7 @@ java -jar $jar drive shot --stage all --out artifacts/view.png
 
 Windows で `0xC000041D`（符号付きでは `-1073740771`）が出た場合は、描画スレッドの最終行を確認する。RTX 3060 で 3 プロセスを並列起動した際、Vulkan のデバイス拡張一覧を出した後、SDL のウィンドウ作成成功を記録する前に終了した例がある。Java 例外、JVM のクラッシュログ、Windows の障害記録がなく、同じ設定の 3 並列でも再現しなかった。終了コードだけではドライバーや並列起動を原因と特定できない。ログを残し、対象 PID の終了を確認して別の実行 ID で単独起動する。再発時は PID と観測時刻を Windows のイベントログ、WER、`hs_err_pid*.log` と照合する。自動再試行で元の失敗を隠さない。
 
-タイトル画面・ワールド・プレイヤーの準備待ちでプロセスが終了した場合、フィクスチャはタイムアウトを待たず PID、終了コードと検出時刻を報告する。`0xC0000409` などの異常終了では、ブリッジが起動済みでもその後のログと OS の記録を確認する。Windows の複数ジョブが同時に `0xC000013A`（`STATUS_CONTROL_C_EXIT`）で終了した場合は、共通のコンソール制御やホストの停止を調べる。4 並列だけでは再現せず、終了コードから送信元やメモリ不足は判定できない。実行ごとに ID を分け、時刻・PID・終了コードとホストのメモリ使用量を残す。ホストが不安定な場合は 3 並列以下に減らし、未完了分を別 ID で実行する。1 件だけ `BindException` になったときは一斉中断とは分けて調べる。
+タイトル画面・ワールド・プレイヤーの準備待ちでプロセスが終了した場合、フィクスチャはタイムアウトを待たず PID、終了コードと検出時刻を報告する。`0xC0000409` や `0xC0000005` などの異常終了では、ブリッジが起動済みでもその後のログと OS の記録を確認する。Windows の複数ジョブが同時に `0xC000013A`（`STATUS_CONTROL_C_EXIT`）で終了した場合は、共通のコンソール制御やホストの停止を調べる。4 並列だけでは再現せず、終了コードから送信元やメモリ不足は判定できない。実行ごとに ID を分け、時刻・PID・終了コードとホストのメモリ使用量を残す。ホストが不安定な場合は未完了分を別 ID で直列実行する。通常表示や直列実行でも異常終了は起こり得る。1 件だけ `BindException` になったときは一斉中断とは分けて調べる。
 
 `artifacts/runs/<run-id>/<scenario-name>/`（scenario name はファイル名として安全な文字列に正規化）:
 
