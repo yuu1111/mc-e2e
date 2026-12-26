@@ -172,6 +172,7 @@ public record RunnerOptions(
         return String.join(System.lineSeparator(),
                 "Usage: runner-cli run --scenario <file> [options]",
                 "       runner-cli run-suite --suite <file> [options]",
+                "       runner-cli drive skill | drive <verb> [options] [--json]",
                 "Options:",
                 "  --suite <file>            Restart when the fixture or server mode changes",
                 "  --production-client <file> Load both mods from jars using a trusted production Java argument file",
@@ -188,13 +189,13 @@ public record RunnerOptions(
         );
     }
 
-    private static String generateRunId() {
+    static String generateRunId() {
         String timestamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss"));
         String suffix = UUID.randomUUID().toString().substring(0, 6);
         return timestamp + "-" + suffix;
     }
 
-    private static void requireSafeName(String value, String flag) {
+    static void requireSafeName(String value, String flag) {
         if (value == null || value.isBlank() || !SAFE_NAME.matcher(value).matches() || value.equals(".") || value.equals("..")) {
             throw new IllegalArgumentException(flag + " must match [A-Za-z0-9._-]+");
         }

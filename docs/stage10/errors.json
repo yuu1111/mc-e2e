@@ -1,0 +1,38 @@
+[
+  {
+    "args": "state",
+    "exit": 1,
+    "ok": false,
+    "error": {
+      "code": "DRIVE_ERROR",
+      "message": "No live bridge found. Check drive list, --profile or --run-id, or use drive start."
+    }
+  },
+  {
+    "args": "foo",
+    "exit": 2,
+    "ok": false,
+    "error": {
+      "code": "USAGE",
+      "message": "Unknown drive verb: foo"
+    }
+  },
+  {
+    "args": "click --label-key menu.unknownXYZ",
+    "exit": 1,
+    "ok": false,
+    "error": {
+      "code": "ELEMENT_NOT_FOUND",
+      "message": "ELEMENT_NOT_FOUND (HTTP 404): No element with labelKey 'menu.unknownXYZ'"
+    }
+  },
+  {
+    "args": "state",
+    "exit": 1,
+    "ok": false,
+    "error": {
+      "code": "DRIVE_ERROR",
+      "message": "Multiple sessions. Select --run-id or --profile: [profile/drive/s10-ui, profile/drive/s10-world]"
+    }
+  }
+]

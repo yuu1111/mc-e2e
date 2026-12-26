@@ -2,6 +2,61 @@
 
 Minecraft Java Edition 向け E2E / agent テスト基盤（開発中）。
 
+## Stage 10：起動したゲームを `drive` で操作する
+
+シナリオを用意せずに、同じゲームへ端末から何度でも操作を送れる。`run` / `run-suite` は従来どおり終了時にゲームを停止する。`drive start` は準備が終わると CLI だけ終了し、ゲームは別の `drive stop` が来るまで動き続ける。
+
+### 最初の操作（PowerShell 7.4 以上）
+
+Java 25 を使い、リポジトリのルートで次を実行する。以下の `drive` は短縮用の関数で、常駐するシェルではない。
+
+```powershell
+.\gradlew.bat build :packages:runner-cli:runnerJar
+function drive { java -jar packages/runner-cli/build/libs/runner-cli-0.2.0-all.jar drive @args }
+drive skill
+drive start --headless
+drive screen
+drive click --label-key menu.options
+drive state --json
+drive key --key escape
+drive stop
+```
+
+### ワールドに入って操作する
+
+```powershell
+$start = drive start --headless --fixture packages/scenario/fixtures/gameplay.json --json | ConvertFrom-Json
+if (-not $start.ok) { throw $start.error.message }
+$id = $start.data.runId
+try {
+    drive look --yaw 0 --pitch 35 --run-id $id
+    drive interact --target block --x 2 --y 100 --z 4 --run-id $id
+    drive observe --target block --x 2 --y 100 --z 4 --run-id $id
+    drive move --direction back --distance 1 --run-id $id
+    drive wait --frames 3 --run-id $id
+    drive shot --out "artifacts/drive/$id/view.png" --run-id $id
+    drive logs --level INFO --limit 3 --run-id $id
+} finally {
+    drive stop --run-id $id
+}
+```
+
+- 統合は既定でタイトル画面まで起動する。`--fixture` でワールドを用意する。専用は `drive start --server dedicated --headless` でサーバー、クライアントの順に起動し、既定では `gameplay` フィクスチャを使う。専用は EULA への同意が前提。通常表示なら `--headless` を省く。
+- 新規とテンプレートを扱える。`source=existing` は対話セッションの異常終了で元ワールドへの書き戻しを保証できないため拒否する。起動後の `drive fixture --file ...` は実行時設定を適用するもので、ワールドの再生成は行わない。
+- `drive list` で接続先を確認する。`profile/drive/<ID>/` と開発起動の `packages/agent-client/run/`、`packages/agent-server/run/` を探す。発見ファイルの PID、ループバックアドレス、認証と `/health` のバージョン・side を確認する。発見ファイルにはトークンが入るため共有しない。
+- 有効な候補が 1 件なら自動選択する。複数なら `--run-id ID`（drive 専用）か `--profile DIR` で指定する。例：`drive state --profile profile/drive/demo --side server`。`--profile` は `client/` と `server/` の親、または単独のゲームディレクトリ。`run` や suite の実行先は誤操作を避けるため自動選択しない。
+- `start --run-id demo` のように ID を指定できる。省略時は自動生成する。停止後も `profile/drive/<ID>/` と `artifacts/drive/<ID>/` を残し、同じ ID での上書きは拒否する。`quit` と `stop` は同じ操作。クライアントに終了を要求し、専用ではサーバーにも `stop` を送る。
+- 動詞の後に `--json` を付けると、標準出力は成功時 `{"ok":true,"data":{...}}`、失敗時 `{"ok":false,"error":{"code":"...","message":"..."}}`。終了コードは成功 0、操作・接続失敗 1、引数エラー 2。通常は画面をツリー、ログを行ごとに表示する。
+
+`shot` は新しい `.png` ファイルにのみ保存し、既存ファイルは上書きしない。以下は同じワールドの時刻と天候を変える例。上の `try` 内で停止前に実行する。`--run-id` には起動時の ID を指定する。
+
+```powershell
+drive fixture --file packages/scenario/fixtures/drive-runtime.json --run-id $id
+drive wait --server '{"time":{"dayTime":6000}}' --run-id $id
+```
+
+**agent 向けの手順は `drive skill` で表示する。** 起動、各動詞と引数、典型的な操作、終了、注意点をまとめた。`drive skill --json` なら `data.skill` から読み取れる。[agent 用手順の出力例](docs/stage10/skill.md)・[実機検証とレポート](docs/stage10/README.md) も参照。
+
 ## Stage 9：ワールド操作と観測
 
 最初に Java 25 で `./gradlew build :packages:runner-cli:runnerJar` を実行する。次の例は統合サーバーでプレイヤーを動かし、レバーや設置したブロックの状態を検査する。

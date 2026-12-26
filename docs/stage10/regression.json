@@ -1,0 +1,465 @@
+{
+  "tests": {
+    "protocol": {
+      "tests": 28,
+      "skipped": 0,
+      "failures": 0,
+      "errors": 0
+    },
+    "scenario": {
+      "tests": 20,
+      "skipped": 0,
+      "failures": 0,
+      "errors": 0
+    },
+    "runner-cli": {
+      "tests": 65,
+      "skipped": 0,
+      "failures": 0,
+      "errors": 0
+    }
+  },
+  "runs": [
+    {
+      "scenario": "title-smoke",
+      "headless": false,
+      "durationMs": 28867,
+      "success": true,
+      "snapshot": {
+        "match": true,
+        "sameDimensions": true,
+        "snapshotWidth": 1280,
+        "snapshotHeight": 720,
+        "actualWidth": 1280,
+        "actualHeight": 720,
+        "totalPixels": 921600,
+        "diffPixels": 0,
+        "diffPixelRatio": 0,
+        "maxChannelDelta": 0,
+        "channelThreshold": 8,
+        "maxDiffPixelRatio": 0.001
+      }
+    },
+    {
+      "scenario": "dedicated-title-smoke",
+      "headless": false,
+      "durationMs": 36013,
+      "success": true,
+      "snapshot": {
+        "match": true,
+        "sameDimensions": true,
+        "snapshotWidth": 1280,
+        "snapshotHeight": 720,
+        "actualWidth": 1280,
+        "actualHeight": 720,
+        "totalPixels": 921600,
+        "diffPixels": 0,
+        "diffPixelRatio": 0,
+        "maxChannelDelta": 0,
+        "channelThreshold": 8,
+        "maxDiffPixelRatio": 0.001
+      }
+    },
+    {
+      "scenario": "title-smoke",
+      "headless": true,
+      "durationMs": 29971,
+      "success": true,
+      "snapshot": {
+        "match": true,
+        "sameDimensions": true,
+        "snapshotWidth": 1280,
+        "snapshotHeight": 720,
+        "actualWidth": 1280,
+        "actualHeight": 720,
+        "totalPixels": 921600,
+        "diffPixels": 0,
+        "diffPixelRatio": 0,
+        "maxChannelDelta": 0,
+        "channelThreshold": 8,
+        "maxDiffPixelRatio": 0.001
+      }
+    },
+    {
+      "scenario": "dedicated-title-smoke",
+      "headless": true,
+      "durationMs": 32611,
+      "success": true,
+      "snapshot": {
+        "match": true,
+        "sameDimensions": true,
+        "snapshotWidth": 1280,
+        "snapshotHeight": 720,
+        "actualWidth": 1280,
+        "actualHeight": 720,
+        "totalPixels": 921600,
+        "diffPixels": 0,
+        "diffPixelRatio": 0,
+        "maxChannelDelta": 0,
+        "channelThreshold": 8,
+        "maxDiffPixelRatio": 0.001
+      }
+    }
+  ],
+  "suites": [
+    {
+      "name": "title-smoke-suite",
+      "serverMode": "integrated",
+      "headless": true,
+      "launchMode": "direct",
+      "continueOnFailure": false,
+      "success": true,
+      "fixture": "packages/scenario/fixtures/new-normal.json",
+      "groups": [
+        {
+          "index": 1,
+          "serverMode": "integrated",
+          "fixture": "packages/scenario/fixtures/new-normal.json",
+          "artifacts": "artifacts/runs/s10-pairi",
+          "profile": "profile/runs/s10-pairi",
+          "status": "passed",
+          "timings": {
+            "profilePrepareMs": 18,
+            "fixturePrepareMs": 1,
+            "clientStartupMs": 13931,
+            "fixtureWorldCreateMs": 6964,
+            "fixtureWorldReadyMs": 2981,
+            "fixtureServerBridgeWaitMs": 10,
+            "fixturePlayerWaitMs": 28,
+            "fixtureServerReadyMs": 38,
+            "fixtureApplyMs": 49,
+            "fixtureServerVerifyMs": 17,
+            "fixtureToastClearMs": 64,
+            "fixtureClientVerifyMs": 2117,
+            "fixtureReportMs": 47,
+            "fixtureSetupMs": 12285,
+            "shutdownMs": 1467,
+            "serverJvmStartAfterLaunchMs": 69,
+            "clientJvmStartAfterLaunchMs": 69,
+            "serverModInitAfterLaunchMs": 10442,
+            "clientModInitAfterLaunchMs": 10442,
+            "clientStartedAfterLaunchMs": 13209,
+            "serverReadyAfterLaunchMs": 20665,
+            "totalMs": 28229
+          }
+        }
+      ],
+      "scenarios": [
+        {
+          "name": "title-smoke",
+          "path": "packages/scenario/examples/title-smoke.json",
+          "status": "passed",
+          "success": true,
+          "durationMs": 420,
+          "stepsMs": 420,
+          "artifacts": "artifacts/runs/s10-pairi/title-smoke",
+          "group": 1
+        },
+        {
+          "name": "title-smoke-state",
+          "path": "packages/scenario/examples/title-smoke-state.json",
+          "status": "passed",
+          "success": true,
+          "durationMs": 40,
+          "stepsMs": 39,
+          "artifacts": "artifacts/runs/s10-pairi/title-smoke-state",
+          "group": 1
+        }
+      ],
+      "timings": {
+        "profilePrepareMs": 18,
+        "fixturePrepareMs": 1,
+        "clientStartupMs": 13931,
+        "fixtureWorldCreateMs": 6964,
+        "fixtureWorldReadyMs": 2981,
+        "fixtureServerBridgeWaitMs": 10,
+        "fixturePlayerWaitMs": 28,
+        "fixtureServerReadyMs": 38,
+        "fixtureApplyMs": 49,
+        "fixtureServerVerifyMs": 17,
+        "fixtureToastClearMs": 64,
+        "fixtureClientVerifyMs": 2117,
+        "fixtureReportMs": 47,
+        "fixtureSetupMs": 12285,
+        "shutdownMs": 1467,
+        "serverJvmStartAfterLaunchMs": 69,
+        "clientJvmStartAfterLaunchMs": 69,
+        "serverModInitAfterLaunchMs": 10442,
+        "clientModInitAfterLaunchMs": 10442,
+        "clientStartedAfterLaunchMs": 13209,
+        "serverReadyAfterLaunchMs": 20665,
+        "totalMs": 28230
+      },
+      "totalMs": 28230
+    },
+    {
+      "name": "dedicated-title-smoke-suite",
+      "serverMode": "dedicated",
+      "headless": true,
+      "launchMode": "direct",
+      "continueOnFailure": false,
+      "success": true,
+      "fixture": "packages/scenario/fixtures/new-normal.json",
+      "groups": [
+        {
+          "index": 1,
+          "serverMode": "dedicated",
+          "fixture": "packages/scenario/fixtures/new-normal.json",
+          "artifacts": "artifacts/runs/s10-paird",
+          "profile": "profile/runs/s10-paird",
+          "status": "passed",
+          "timings": {
+            "profilePrepareMs": 18,
+            "fixturePrepareMs": 1,
+            "serverStartupMs": 14698,
+            "clientStartupMs": 13967,
+            "fixtureWorldReadyMs": 4357,
+            "fixtureServerBridgeWaitMs": 4,
+            "fixturePlayerWaitMs": 13,
+            "fixtureServerReadyMs": 17,
+            "fixtureApplyMs": 70,
+            "fixtureServerVerifyMs": 57,
+            "fixtureToastClearMs": 56,
+            "fixtureClientVerifyMs": 2071,
+            "fixtureReportMs": 56,
+            "fixtureSetupMs": 6689,
+            "shutdownMs": 1769,
+            "serverJvmStartAfterLaunchMs": 74,
+            "clientJvmStartAfterLaunchMs": 274,
+            "clientModInitAfterLaunchMs": 11484,
+            "serverModInitAfterLaunchMs": 9307,
+            "clientStartedAfterLaunchMs": 13604,
+            "serverReadyAfterLaunchMs": 14162,
+            "totalMs": 37549
+          }
+        }
+      ],
+      "scenarios": [
+        {
+          "name": "dedicated-title-smoke",
+          "path": "packages/scenario/examples/dedicated-title-smoke.json",
+          "status": "passed",
+          "success": true,
+          "durationMs": 338,
+          "stepsMs": 338,
+          "artifacts": "artifacts/runs/s10-paird/dedicated-title-smoke",
+          "group": 1
+        },
+        {
+          "name": "dedicated-title-smoke-state",
+          "path": "packages/scenario/examples/dedicated-title-smoke-state.json",
+          "status": "passed",
+          "success": true,
+          "durationMs": 7,
+          "stepsMs": 7,
+          "artifacts": "artifacts/runs/s10-paird/dedicated-title-smoke-state",
+          "group": 1
+        }
+      ],
+      "timings": {
+        "profilePrepareMs": 18,
+        "fixturePrepareMs": 1,
+        "serverStartupMs": 14698,
+        "clientStartupMs": 13967,
+        "fixtureWorldReadyMs": 4357,
+        "fixtureServerBridgeWaitMs": 4,
+        "fixturePlayerWaitMs": 13,
+        "fixtureServerReadyMs": 17,
+        "fixtureApplyMs": 70,
+        "fixtureServerVerifyMs": 57,
+        "fixtureToastClearMs": 56,
+        "fixtureClientVerifyMs": 2071,
+        "fixtureReportMs": 56,
+        "fixtureSetupMs": 6689,
+        "shutdownMs": 1769,
+        "serverJvmStartAfterLaunchMs": 74,
+        "clientJvmStartAfterLaunchMs": 274,
+        "clientModInitAfterLaunchMs": 11484,
+        "serverModInitAfterLaunchMs": 9307,
+        "clientStartedAfterLaunchMs": 13604,
+        "serverReadyAfterLaunchMs": 14162,
+        "totalMs": 37551
+      },
+      "totalMs": 37551
+    },
+    {
+      "name": "mixed-suite",
+      "serverMode": "mixed",
+      "headless": true,
+      "launchMode": "direct",
+      "continueOnFailure": false,
+      "success": true,
+      "groups": [
+        {
+          "index": 1,
+          "serverMode": "integrated",
+          "fixture": "packages/scenario/fixtures/new-normal.json",
+          "artifacts": "artifacts/runs/s10-final-mixed/groups/1",
+          "profile": "profile/runs/s10-final-mixed/groups/1",
+          "status": "passed",
+          "timings": {
+            "profilePrepareMs": 16,
+            "fixturePrepareMs": 1,
+            "clientStartupMs": 13804,
+            "fixtureWorldCreateMs": 8910,
+            "fixtureWorldReadyMs": 3928,
+            "fixtureServerBridgeWaitMs": 12,
+            "fixturePlayerWaitMs": 29,
+            "fixtureServerReadyMs": 41,
+            "fixtureApplyMs": 52,
+            "fixtureServerVerifyMs": 36,
+            "fixtureToastClearMs": 107,
+            "fixtureClientVerifyMs": 2097,
+            "fixtureReportMs": 57,
+            "fixtureSetupMs": 15233,
+            "shutdownMs": 1850,
+            "serverJvmStartAfterLaunchMs": 61,
+            "clientJvmStartAfterLaunchMs": 61,
+            "clientModInitAfterLaunchMs": 10437,
+            "serverModInitAfterLaunchMs": 10437,
+            "clientStartedAfterLaunchMs": 12941,
+            "serverReadyAfterLaunchMs": 22391,
+            "totalMs": 31390
+          }
+        },
+        {
+          "index": 2,
+          "serverMode": "integrated",
+          "fixture": "packages/scenario/fixtures/template-void.json",
+          "artifacts": "artifacts/runs/s10-final-mixed/groups/2",
+          "profile": "profile/runs/s10-final-mixed/groups/2",
+          "status": "passed",
+          "timings": {
+            "profilePrepareMs": 4,
+            "fixturePrepareMs": 50,
+            "clientStartupMs": 14378,
+            "fixtureWorldReadyMs": 4691,
+            "fixtureServerBridgeWaitMs": 7,
+            "fixturePlayerWaitMs": 11,
+            "fixtureServerReadyMs": 18,
+            "fixtureApplyMs": 35,
+            "fixtureServerVerifyMs": 3,
+            "fixtureToastClearMs": 55,
+            "fixtureClientVerifyMs": 2164,
+            "fixtureReportMs": 48,
+            "fixtureSetupMs": 7017,
+            "shutdownMs": 938,
+            "clientJvmStartAfterLaunchMs": 212,
+            "serverJvmStartAfterLaunchMs": 212,
+            "clientModInitAfterLaunchMs": 11624,
+            "serverModInitAfterLaunchMs": 11624,
+            "clientStartedAfterLaunchMs": 14094,
+            "serverReadyAfterLaunchMs": 16884,
+            "totalMs": 22737
+          }
+        },
+        {
+          "index": 3,
+          "serverMode": "dedicated",
+          "fixture": "packages/scenario/fixtures/new-normal.json",
+          "artifacts": "artifacts/runs/s10-final-mixed/groups/3",
+          "profile": "profile/runs/s10-final-mixed/groups/3",
+          "status": "passed",
+          "timings": {
+            "profilePrepareMs": 4,
+            "fixturePrepareMs": 0,
+            "serverStartupMs": 15714,
+            "clientStartupMs": 13981,
+            "fixtureWorldReadyMs": 5639,
+            "fixtureServerBridgeWaitMs": 11,
+            "fixturePlayerWaitMs": 31,
+            "fixtureServerReadyMs": 43,
+            "fixtureApplyMs": 88,
+            "fixtureServerVerifyMs": 53,
+            "fixtureToastClearMs": 84,
+            "fixtureClientVerifyMs": 1976,
+            "fixtureReportMs": 36,
+            "fixtureSetupMs": 7922,
+            "shutdownMs": 1796,
+            "serverJvmStartAfterLaunchMs": 77,
+            "clientJvmStartAfterLaunchMs": 89,
+            "clientModInitAfterLaunchMs": 11485,
+            "serverModInitAfterLaunchMs": 11049,
+            "clientStartedAfterLaunchMs": 13778,
+            "serverReadyAfterLaunchMs": 15449,
+            "totalMs": 39787
+          }
+        },
+        {
+          "index": 4,
+          "serverMode": "integrated",
+          "artifacts": "artifacts/runs/s10-final-mixed/groups/4",
+          "profile": "profile/runs/s10-final-mixed/groups/4",
+          "status": "passed",
+          "timings": {
+            "profilePrepareMs": 2,
+            "clientStartupMs": 12738,
+            "shutdownMs": 657,
+            "serverJvmStartAfterLaunchMs": 81,
+            "clientJvmStartAfterLaunchMs": 81,
+            "serverModInitAfterLaunchMs": 9981,
+            "clientModInitAfterLaunchMs": 9981,
+            "clientStartedAfterLaunchMs": 12466,
+            "totalMs": 18036
+          }
+        }
+      ],
+      "scenarios": [
+        {
+          "name": "title-smoke",
+          "path": "packages/scenario/examples/title-smoke.json",
+          "status": "passed",
+          "success": true,
+          "durationMs": 386,
+          "stepsMs": 386,
+          "artifacts": "artifacts/runs/s10-final-mixed/groups/1/title-smoke",
+          "group": 1
+        },
+        {
+          "name": "title-smoke-state",
+          "path": "packages/scenario/examples/title-smoke-state.json",
+          "status": "passed",
+          "success": true,
+          "durationMs": 33,
+          "stepsMs": 33,
+          "artifacts": "artifacts/runs/s10-final-mixed/groups/1/title-smoke-state",
+          "group": 1
+        },
+        {
+          "name": "fixture-template-void",
+          "path": "packages/scenario/examples/fixture-template-void.json",
+          "status": "passed",
+          "success": true,
+          "durationMs": 337,
+          "stepsMs": 337,
+          "artifacts": "artifacts/runs/s10-final-mixed/groups/2/fixture-template-void",
+          "group": 2
+        },
+        {
+          "name": "dedicated-title-smoke",
+          "path": "packages/scenario/examples/dedicated-title-smoke.json",
+          "status": "passed",
+          "success": true,
+          "durationMs": 359,
+          "stepsMs": 358,
+          "artifacts": "artifacts/runs/s10-final-mixed/groups/3/dedicated-title-smoke",
+          "group": 3
+        },
+        {
+          "name": "title-screen",
+          "path": "packages/scenario/examples/title-screen.json",
+          "status": "passed",
+          "success": true,
+          "durationMs": 4629,
+          "stepsMs": 4628,
+          "artifacts": "artifacts/runs/s10-final-mixed/groups/4/title-screen",
+          "group": 4
+        }
+      ],
+      "timings": {
+        "totalMs": 111953
+      },
+      "totalMs": 111953
+    }
+  ]
+}

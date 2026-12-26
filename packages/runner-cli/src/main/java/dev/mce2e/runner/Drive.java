@@ -1,0 +1,197 @@
+package dev.mce2e.runner;
+
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import java.io.IOException;
+import java.io.PrintStream;
+import java.math.BigDecimal;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Arrays;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Set;
+
+final class Drive {
+    private static final Gson JSON = new GsonBuilder().disableHtmlEscaping().serializeNulls().create();
+    private static final Gson HUMAN = JSON.newBuilder().setPrettyPrinting().create();
+    private static final Set<String> FLAGS = Set.of("json", "headless", "repeat", "freezePanorama");
+    private static final Set<String> NUMBERS = Set.of("x", "y", "z", "yaw", "pitch", "distance", "count",
+            "slot", "ticks", "frames", "entityId", "timeoutMs", "limit", "settleFrames");
+
+    private Drive() {}
+
+    static Map<String, String> usage() {
+        Map<String, String> verbs = new LinkedHashMap<>();
+        verbs.put("skill", "この手順を表示 (help, --help も可)");
+        verbs.put("start", "[--headless] [--server integrated|dedicated] [--fixture FILE] [--run-id ID]");
+        verbs.put("list", "接続可能なプロファイルを列挙");
+        verbs.putAll(DriveActions.usage());
+        verbs.put("stop", "正常終了を要求し JVM 終了まで待つ");
+        verbs.put("quit", "stop と同じ。専用ではサーバーも停止");
+        return verbs;
+    }
+
+    static int run(String[] argv, PrintStream out, PrintStream err) {
+        boolean machine = Arrays.asList(argv).contains("--json");
+        Path cwd = Path.of("").toAbsolutePath();
+        try {
+            String verb = argv.length == 0 ? "skill" : argv[0];
+            if (Set.of("help", "--help", "-h").contains(verb)) verb = "skill";
+            if (!usage().containsKey(verb)) throw new IllegalArgumentException("Unknown drive verb: " + verb);
+            JsonObject args = parse(verb, argv);
+            args.remove("json");
+            Path root = cwd.resolve(take(args, "repoRoot", ".")).normalize();
+            JsonObject data = dispatch(root, verb, args);
+            boolean ok = !data.has("success") || data.get("success").getAsBoolean();
+            if (!ok) {
+                String message = data.has("reason") ? data.get("reason").getAsString() : "Action rejected";
+                return fail(out, err, machine, 1, "REJECTED", message, data);
+            }
+            if (machine) out.println(JSON.toJson(Map.of("ok", true, "data", data)));
+            else if (verb.equals("skill")) out.println(data.get("skill").getAsString());
+            else printHuman(out, verb, data);
+            return 0;
+        } catch (IllegalArgumentException e) {
+            return fail(out, err, machine, 2, "USAGE", e.getMessage(), null);
+        } catch (java.nio.file.FileAlreadyExistsException e) {
+            return fail(out, err, machine, 1, "ALREADY_EXISTS", "Refusing to overwrite: " + e.getFile(), null);
+        } catch (java.nio.file.NoSuchFileException e) {
+            return fail(out, err, machine, 1, "NOT_FOUND", "File not found: " + e.getFile(), null);
+        } catch (IOException | RuntimeException e) {
+            String code = e instanceof BridgeClient.BridgeCallException call ? call.code() : "DRIVE_ERROR";
+            return fail(out, err, machine, 1, code, e.getMessage(), null);
+        }
+    }
+
+    private static void printHuman(PrintStream out, String verb, JsonObject data) {
+        out.println(verb + " OK");
+        if (verb.equals("screen") && data.has("root")) {
+            printNode(out, data.getAsJsonObject("root"), "");
+        } else if (verb.equals("logs") && data.has("entries")) {
+            for (var item : data.getAsJsonArray("entries")) {
+                JsonObject entry = item.getAsJsonObject();
+                out.printf("%s [%s] %s: %s%n", field(entry, "time"), field(entry, "level"),
+                        field(entry, "logger"), field(entry, "message"));
+            }
+            out.println("count: " + data.get("count"));
+        } else {
+            data.entrySet().forEach(e -> out.println(e.getKey() + ": " + (e.getValue().isJsonPrimitive()
+                    ? e.getValue().getAsString() : HUMAN.toJson(e.getValue()))));
+        }
+    }
+
+    private static String field(JsonObject item, String name) {
+        return item.has(name) && !item.get(name).isJsonNull() ? item.get(name).getAsString() : "";
+    }
+
+    private static void printNode(PrintStream out, JsonObject node, String indent) {
+        out.printf("%s%s  %s  %s  %s%s%s%n", indent, field(node, "path"), field(node, "type"),
+                field(node, "label"), field(node, "labelKey"),
+                "false".equals(field(node, "enabled")) ? " [disabled]" : "",
+                "false".equals(field(node, "visible")) ? " [hidden]" : "");
+        if (node.has("children")) {
+            for (var child : node.getAsJsonArray("children")) printNode(out, child.getAsJsonObject(), indent + "  ");
+        }
+    }
+
+    private static int fail(PrintStream out, PrintStream err, boolean machine, int exit, String code,
+                            String message, JsonObject data) {
+        String reason = message == null || message.isBlank() ? code : message.lines().findFirst().orElse(code);
+        reason = ReportSanitizer.sanitize(reason, Path.of(""));
+        if (!machine) err.println(code + ": " + reason);
+        else {
+            JsonObject result = new JsonObject();
+            result.addProperty("ok", false);
+            result.add("error", JSON.toJsonTree(Map.of("code", code, "message", reason)));
+            if (data != null) result.add("data", data);
+            out.println(JSON.toJson(result));
+        }
+        return exit;
+    }
+
+    private static JsonObject dispatch(Path root, String verb, JsonObject args) throws IOException {
+        JsonObject data = new JsonObject();
+        if (verb.equals("skill")) {
+            requireEmpty(args);
+            data.addProperty("skill", DriveSkill.text(usage()));
+            return data;
+        }
+        if (verb.equals("list")) {
+            requireEmpty(args);
+            data.add("sessions", JSON.toJsonTree(DriveSession.find(root, null, null).stream()
+                    .map(DriveSession::describe).toList()));
+            return data;
+        }
+        String id = take(args, "runId", null);
+        if (id != null) {
+            RunnerOptions.requireSafeName(id, "--run-id");
+            if (id.endsWith(".")) throw new IllegalArgumentException("Invalid trailing dot in --run-id");
+        }
+        if (verb.equals("start")) {
+            if (!Files.isRegularFile(root.resolve("settings.gradle")) || !Files.isDirectory(root.resolve("packages/agent-client"))) {
+                throw new IllegalArgumentException("Specify --repo-root pointing to mc-e2e");
+            }
+            if (id == null) id = RunnerOptions.generateRunId();
+            String mode = take(args, "server", "integrated");
+            if (!Set.of("integrated", "dedicated").contains(mode)) throw new IllegalArgumentException("Expected --server integrated or dedicated");
+            String file = take(args, "fixture", null);
+            boolean headless = args.remove("headless") != null;
+            requireEmpty(args);
+            data = DriveLifecycle.start(root, id, mode.equals("dedicated"), headless, file == null ? null : root.resolve(file));
+            data.addProperty("runId", id);
+            return data;
+        }
+        String profile = take(args, "profile", null);
+        if (profile != null && id != null) throw new IllegalArgumentException("Choose --profile or --run-id, not both");
+        var sessions = DriveSession.find(root, id, profile);
+        if (sessions.isEmpty()) throw new IOException("No live bridge found. Check drive list, --profile or --run-id, or use drive start.");
+        if (sessions.size() > 1) throw new IOException("Multiple sessions. Select --run-id or --profile: "
+                + sessions.stream().map(DriveSession::profile).toList());
+        return sessions.getFirst().execute(verb, args, root);
+    }
+
+    private static String take(JsonObject args, String key, String fallback) {
+        if (!args.has(key)) return fallback;
+        String value = args.remove(key).getAsString();
+        if (value.isBlank()) throw new IllegalArgumentException("Empty option: " + key);
+        return value;
+    }
+
+    private static void requireEmpty(JsonObject args) {
+        if (!args.isEmpty()) throw new IllegalArgumentException("Unexpected options: " + args.keySet());
+    }
+
+    static JsonObject parse(String verb, String[] argv) {
+        JsonObject args = new JsonObject();
+        for (int i = 1; i < argv.length; i++) {
+            String option = argv[i];
+            if (!option.matches("--[a-z][a-z0-9]*(-[a-z0-9]+)*")) throw new IllegalArgumentException("Expected --option");
+            String key = java.util.regex.Pattern.compile("-([a-z0-9])").matcher(option.substring(2))
+                    .replaceAll(m -> m.group(1).toUpperCase(java.util.Locale.ROOT));
+            if (args.has(key)) throw new IllegalArgumentException("Repeated " + option);
+            if (FLAGS.contains(key)) {
+                args.addProperty(key, true);
+                continue;
+            }
+            if (++i == argv.length || argv[i].startsWith("--")) throw new IllegalArgumentException("Missing value for " + option);
+            String value = argv[i];
+            try {
+                if (NUMBERS.contains(key)) {
+                    BigDecimal number = new BigDecimal(value);
+                    if (!Double.isFinite(number.doubleValue())) throw new NumberFormatException();
+                    args.addProperty(key, number);
+                } else if (key.equals("modifiers") || (verb.equals("wait") && (key.equals("client") || key.equals("server")))) {
+                    var json = JsonParser.parseString(value);
+                    if (key.equals("modifiers") ? !json.isJsonArray() : !json.isJsonObject()) throw new IllegalArgumentException();
+                    args.add(key, json);
+                } else args.addProperty(key, value);
+            } catch (RuntimeException e) {
+                throw new IllegalArgumentException("Invalid value for " + option);
+            }
+        }
+        return args;
+    }
+}

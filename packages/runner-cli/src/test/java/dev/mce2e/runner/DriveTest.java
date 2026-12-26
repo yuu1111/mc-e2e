@@ -1,0 +1,103 @@
+package dev.mce2e.runner;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import dev.mce2e.protocol.BridgeHttpServer;
+import dev.mce2e.protocol.BridgeSettings;
+import java.io.ByteArrayOutputStream;
+import java.io.PrintStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+class DriveTest {
+    @TempDir Path root;
+    private final List<BridgeHttpServer> servers = new ArrayList<>();
+
+    private Path open(String id) throws Exception {
+        Path game = Files.createDirectories(root.resolve("profile/drive/" + id + "/client"));
+        Path file = game.resolve("mce2e-client.json");
+        var server = new BridgeHttpServer(new BridgeSettings("client", 0, "private-test-value", file), "test", "1");
+        server.register("GET", "/state", request -> Map.of("screen", id));
+        server.register("POST", "/gameplay", request -> Map.of("success", false, "reason", "not_in_world"));
+        server.start();
+        servers.add(server);
+        return game;
+    }
+
+    @AfterEach
+    void close() {
+        servers.forEach(BridgeHttpServer::stop);
+    }
+
+    private JsonObject run(int expected, String... args) {
+        var argv = new ArrayList<>(List.of(args));
+        argv.addAll(List.of("--json", "--repo-root", root.toString()));
+        var bytes = new ByteArrayOutputStream();
+        var stream = new PrintStream(bytes, true, StandardCharsets.UTF_8);
+        int exit = Drive.run(argv.toArray(String[]::new), stream, stream);
+        String output = bytes.toString(StandardCharsets.UTF_8);
+        assertFalse(output.contains("private-test-value"));
+        assertEquals(expected, exit, output);
+        assertEquals(1, output.lines().count());
+        var envelope = JsonParser.parseString(output).getAsJsonObject();
+        assertEquals(exit == 0, envelope.get("ok").getAsBoolean());
+        return envelope.getAsJsonObject(exit == 0 ? "data" : "error");
+    }
+
+    @Test
+    void selectsOnlyALiveUnambiguousBridge() throws Exception {
+        assertTrue(run(1, "state").has("message"));
+        Path game = open("alpha");
+        assertEquals("alpha", run(0, "state").get("screen").getAsString());
+        open("beta");
+        assertEquals(2, run(0, "list").getAsJsonArray("sessions").size());
+        assertTrue(run(1, "state").get("message").getAsString().contains("Multiple"));
+        assertEquals("beta", run(0, "state", "--run-id", "beta").get("screen").getAsString());
+        assertEquals("alpha", run(0, "state", "--profile", game.toString()).get("screen").getAsString());
+        run(2, "state", "--run-id", "beta", "--profile", game.toString());
+    }
+
+    @Test
+    void rejectsIncorrectDiscoveryAndDoesNotExposeCredentials() throws Exception {
+        Path file = open("alpha").resolve("mce2e-client.json");
+        var discovery = JsonParser.parseString(Files.readString(file)).getAsJsonObject();
+        discovery.addProperty("host", "other.invalid");
+        Files.writeString(file, discovery.toString());
+        run(1, "state");
+        discovery.addProperty("host", "127.0.0.1");
+        discovery.addProperty("token", "wrong");
+        Files.writeString(file, discovery.toString());
+        run(1, "state");
+        Files.writeString(file, "private-test-value");
+        assertTrue(run(0, "list").getAsJsonArray("sessions").isEmpty());
+    }
+
+    @Test
+    void distinguishesRejectedActionsFromSyntaxErrors() throws Exception {
+        open("title");
+        assertEquals("not_in_world", run(1, "look", "--yaw", "-90", "--pitch", "0").get("message").getAsString());
+        run(2, "look", "--yaw", "NaN");
+        run(2, "start", "--run-id", "../bad");
+        run(2, "state", "--run-id", "a", "--run-id", "b");
+        run(2, "wait", "--client", "[]");
+        run(2, "unknown");
+    }
+
+    @Test
+    void skillDocumentsEveryRequiredVerb() {
+        String text = run(0, "skill").get("skill").getAsString();
+        for (String name : ("skill start list state screen click text key mouse look move interact place dig attack "
+                + "give teleport command wait shot logs bench fixture observe packs quit stop").split(" ")) {
+            assertTrue(text.contains("- `" + name + "` "), name);
+        }
+    }
+}

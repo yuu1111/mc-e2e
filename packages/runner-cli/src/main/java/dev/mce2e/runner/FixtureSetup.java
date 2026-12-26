@@ -65,7 +65,7 @@ final class FixtureSetup {
             verifyPacks(packs, "dataPacks", server, fixture.runtime().dataPacks());
             verifyPacks(packs, "resourcePacks", client, fixture.runtime().resourcePacks());
         }
-        JsonObject request = buildApplyRequest();
+        JsonObject request = buildApplyRequest(fixture.runtime(), fixture.generation());
         JsonObject hudCalls = new JsonObject();
         if (!request.isEmpty()) {
             long applyStart = System.nanoTime();
@@ -161,10 +161,8 @@ final class FixtureSetup {
         timings.put("fixturePlayerWaitMs", elapsedMs(playerStart));
     }
 
-    private JsonObject buildApplyRequest() {
+    static JsonObject buildApplyRequest(WorldFixture.Runtime runtime, WorldFixture.Generation generation) {
         JsonObject request = new JsonObject();
-        WorldFixture.Runtime runtime = fixture.runtime();
-        WorldFixture.Generation generation = fixture.generation();
         if (runtime != null && !runtime.gamerules().isEmpty()) {
             JsonObject rules = new JsonObject();
             for (Map.Entry<String, String> entry : runtime.gamerules().entrySet()) {
