@@ -49,6 +49,7 @@ tasks.register("updateSpec", JavaExec) {
 apply from: rootProject.file('gradle/freshness.gradle')
 
 tasks.register('runnerJar', Jar) {
+    dependsOn ':packages:fabric:prepareDirectLaunch'
     dependsOn ':packages:test-mod:jar'
     dependsOn ':packages:agent-client:prepareDirectLaunch', ':packages:agent-server:prepareDirectLaunch'
     archiveClassifier = 'all'

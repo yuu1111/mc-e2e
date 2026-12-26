@@ -8,6 +8,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -29,6 +31,7 @@ class RunnerOptionsTest {
         assertEquals(repo.resolve("artifacts/runs").resolve(defaults.runId()).toAbsolutePath(), defaults.artifactsDir());
         assertFalse(defaults.updateSnapshots());
         assertFalse(defaults.gradleLaunch());
+        assertEquals(RunnerOptions.Loader.NEOFORGE, defaults.loader());
         assertEquals(RunnerOptions.DEFAULT_STARTUP_TIMEOUT_MS, defaults.startupTimeoutMs());
 
         RunnerOptions other = RunnerOptions.parse(new String[] {
@@ -44,6 +47,7 @@ class RunnerOptionsTest {
                 "--artifacts-dir", "custom-artifacts",
                 "--run-id", "test-run",
                 "--template-output", "void",
+                "--loader", "neoforge",
                 "--gradle-launch",
                 "--update-snapshots",
                 "--startup-timeout-ms", "5000"
@@ -96,13 +100,30 @@ class RunnerOptionsTest {
         Files.writeString(suite, "{\"scenarios\":[]}");
         RunnerOptions options = RunnerOptions.parse(new String[] {
                 "run-suite", "--suite", suite.toString(), "--repo-root", repo.toString(),
+                "--loader", "fabric",
                 "--headless", "--continue-on-failure", "--run-id", "suite-run"
         });
+        assertEquals(RunnerOptions.Loader.FABRIC, options.loader());
         assertEquals(suite.toAbsolutePath(), options.suitePath());
         assertNull(options.scenarioPath());
         assertTrue(options.headless());
         assertTrue(options.continueOnFailure());
         assertNull(options.templateOutput());
+    }
+
+    @Test
+    void rejectsUnknownLoaderAndNeoForgeOnlyLaunches() throws Exception {
+        Path repo = createRepo();
+        Path scenario = Files.writeString(repo.resolve("scenario.json"), "{}");
+        for (var flags : List.of(
+                List.of("--loader", "forge"),
+                List.of("--loader", "fabric", "--gradle-launch"),
+                List.of("--production-client", scenario.toString(), "--loader", "fabric"))) {
+            var args = new ArrayList<>(List.of("run", "--scenario", scenario.toString(), "--repo-root", repo.toString()));
+            args.addAll(flags);
+            var failure = assertThrows(IllegalArgumentException.class, () -> RunnerOptions.parse(args.toArray(String[]::new)));
+            assertTrue(failure.getMessage().contains("--loader"));
+        }
     }
 
     @Test
@@ -151,6 +172,7 @@ class RunnerOptionsTest {
     private Path createRepo() throws Exception {
         Files.writeString(tempDir.resolve("settings.gradle"), "rootProject.name = 'test'\n");
         Files.createDirectories(tempDir.resolve("packages/agent-client"));
+        Files.createDirectories(tempDir.resolve("packages/fabric"));
         Files.writeString(tempDir.resolve("gradlew"), "#!/bin/sh\n");
         return tempDir;
     }

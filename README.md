@@ -6,7 +6,7 @@ Minecraft Java Edition の Mod 開発向けに、実際のゲームを起動し�
 
 Java 25（JDK）と Vulkan の描画環境が必要です。`--headless` はウィンドウを隠しますが、描画は行います。[Linux CI](docs/spec.md#ci) では Mesa と Xvfb を使います。
 
-リポジトリ直下でランナーをビルドし、タイトル画面の設定ボタンを確認します。Windows（PowerShell 7）では次のように実行します。
+リポジトリ直下でランナーをビルドし、タイトル画面の設定ボタンを確認します。既定は NeoForge です。[Fabric](docs/spec.md#loader) を使う場合は `run` に `--loader fabric` を追加してください。Windows（PowerShell 7）では次のように実行します。
 
 ```powershell
 .\gradlew.bat build :packages:runner-cli:runnerJar

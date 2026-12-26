@@ -56,8 +56,8 @@ final class BridgeSpec {
         }
 
         out.append("\n### 組み込みイベント\n\n| 発行元 | `type` | `data` のキー |\n|---|---|---|\n");
-        eventTypes(out, root, CLIENT + "ClientEvents");
-        eventTypes(out, root, SERVER + "ServerEvents");
+        eventTypes(out, root, CLIENT + "ClientEventSink");
+        eventTypes(out, root, SERVER + "ServerEventSink");
         eventTypes(out, root, SERVER + "mixin/GameTestInfoMixin");
         String limit = capture(events, "number[(]body, \"limit\", ([0-9, ]+)[)]");
         String[] bounds = limit.split(", ");

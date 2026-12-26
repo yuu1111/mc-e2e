@@ -71,6 +71,43 @@ class ProcessLauncherTest {
     }
 
     @Test
+    void fabricUsesSideSpecificJavaArgumentsAndVersionedTestMod() throws Exception {
+        Path root = Files.createDirectory(tempDir.resolve("sample repo"));
+        Files.createFile(root.resolve("settings.gradle"));
+        Files.createFile(root.resolve("gradlew"));
+        Files.writeString(root.resolve("gradle.properties"), "mod_version=7.8.9");
+        Path scenario = Files.writeString(root.resolve("scenario.json"), "{}");
+        Path build = root.resolve("packages/fabric/build");
+        Path direct = Files.createDirectories(build.resolve("direct"));
+        Path jar = Files.createDirectories(build.resolve("libs")).resolve("mce2e-test-fabric-7.8.9.jar");
+        Files.writeString(jar, "test mod");
+        Path classes = Path.of(ArgumentPrinter.class.getProtectionDomain().getCodeSource().getLocation().toURI());
+        for (String side : List.of("client", "server")) {
+            Files.writeString(direct.resolve(side + ".args"), "-cp \"" + classes.toString().replace('\\', '/')
+                    + "\" " + ArgumentPrinter.class.getName() + " " + side);
+        }
+        var options = RunnerOptions.parse(new String[] {"run", "--repo-root", root.toString(),
+                "--scenario", scenario.toString(), "--loader", "fabric", "--test-mod"});
+        var profile = ProfileManager.prepare(options.profileDir(), ProfileManager.defaultProfile());
+        var client = ProcessLauncher.startClient(options, profile, 1, "client", 2, "server", null, "localhost:1234");
+        assertEquals(0, client.waitFor(), Files.readString(profile.clientGradleLog()));
+        var server = ProcessLauncher.startServer(options, profile, 2, "server", true);
+        assertEquals(0, server.waitFor(), Files.readString(profile.serverGradleLog()));
+        assertEquals("client --width 1280 --height 720 --quickPlayMultiplayer localhost:1234",
+                Files.readString(profile.clientGameDir().resolve("arguments")));
+        assertEquals("server --nogui --bonusChest", Files.readString(profile.serverGameDir().resolve("arguments")));
+        for (Path game : List.of(profile.clientGameDir(), profile.serverGameDir())) {
+            assertEquals("test mod", Files.readString(game.resolve("mods").resolve(jar.getFileName())));
+        }
+    }
+
+    public static class ArgumentPrinter {
+        public static void main(String[] args) throws IOException {
+            Files.writeString(Path.of("arguments"), String.join(" ", args));
+        }
+    }
+
+    @Test
     void buildsClientCommandWithProfileProperties() throws Exception {
         Files.writeString(tempDir.resolve("settings.gradle"), "rootProject.name = 'test'\n");
         Files.createDirectories(tempDir.resolve("packages/agent-client"));

@@ -11,8 +11,6 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
-import net.neoforged.neoforge.client.event.RenderFrameEvent;
-import net.neoforged.neoforge.common.NeoForge;
 
 public final class FrameControl {
     private static long frame;
@@ -23,7 +21,6 @@ public final class FrameControl {
     private FrameControl() {}
 
     static void register(BridgeHttpServer server, MainThreadExecutor mainThread) {
-        NeoForge.EVENT_BUS.addListener((RenderFrameEvent.Post event) -> rendered());
         server.register("POST", "/frame", request -> {
             var reply = mainThread.call(() -> submit(request));
             try {
@@ -90,7 +87,7 @@ public final class FrameControl {
         }
     }
 
-    private static void rendered() {
+    static void rendered() {
         frame++;
         if (pending != null) {
             pending.complete(result(true, "ok"));

@@ -1,12 +1,13 @@
 package dev.mce2e.client;
 
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.chunk.ChunkSectionLayer;
 import net.minecraft.client.renderer.chunk.SectionMesh;
 import net.minecraft.client.renderer.chunk.SectionRenderDispatcher.RenderSection;
+import net.minecraft.client.renderer.state.level.LevelRenderState;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.Util;
-import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 
 final class FootingRender {
     private final MeshGeneration generation = new MeshGeneration();
@@ -20,9 +21,8 @@ final class FootingRender {
         if (mc.level == null) section = null;
     }
 
-    void afterOpaque(RenderLevelStageEvent.AfterOpaqueBlocks event) {
+    void afterOpaque(LevelRenderer renderer, LevelRenderState state) {
         var player = Minecraft.getInstance().player;
-        var renderer = event.getLevelRenderer();
         var area = renderer.viewArea();
         if (player == null || area == null) return;
         BlockPos pos = player.blockPosition().below();
@@ -31,7 +31,7 @@ final class FootingRender {
         long node = current.getSectionNode();
         generation.select(node, section != current);
         section = current;
-        for (var update : event.getLevelRenderState().sectionUpdateRenderStates) {
+        for (var update : state.sectionUpdateRenderStates) {
             if (update.sectionNode() == node) {
                 generation.invalidate(Util.getNanos());
                 return;

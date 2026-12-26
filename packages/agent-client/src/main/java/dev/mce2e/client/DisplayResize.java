@@ -1,6 +1,7 @@
 package dev.mce2e.client;
 
 import com.google.gson.JsonObject;
+import dev.mce2e.client.mixin.WindowAccess;
 import dev.mce2e.protocol.BridgeException;
 import dev.mce2e.protocol.MainThreadExecutor;
 import dev.mce2e.protocol.Protocol;
@@ -22,7 +23,7 @@ final class DisplayResize {
         int scale = Observation.positiveInt(request, "guiScale", 0, 999_999);
         mainThread.call(() -> {
             var window = Minecraft.getInstance().getWindow();
-            if (window.isWindowFullscreen()) {
+            if (((WindowAccess) (Object) window).mce2e$isWindowFullscreen()) {
                 throw BridgeException.badRequest(Protocol.INVALID_REQUEST, "Resize requires a windowed client");
             }
             if (!SDLVideo.SDL_SetWindowSize(window.handle(), width, height)
@@ -43,12 +44,12 @@ final class DisplayResize {
                     throw BridgeException.internal("SDL size query failed: " + SDLError.SDL_GetError());
                 }
                 if (window.getScreenWidth() != w.get(0) || window.getScreenHeight() != h.get(0)) {
-                    window.onResize(w.get(0), h.get(0));
+                    ((WindowAccess) (Object) window).mce2e$onResize(w.get(0), h.get(0));
                 }
             }
             var pixels = window.queryFramebufferSize();
             if (window.getWidth() != pixels.width() || window.getHeight() != pixels.height()) {
-                window.onFramebufferResize(pixels.width(), pixels.height());
+                ((WindowAccess) (Object) window).mce2e$onFramebufferResize(pixels.width(), pixels.height());
             }
             client.options.guiScale().set(scale);
             return null;

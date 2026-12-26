@@ -1,5 +1,8 @@
 package dev.mce2e.client;
 
+import java.lang.invoke.MethodHandle;
+import java.lang.invoke.MethodHandles;
+import java.lang.invoke.MethodType;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -19,6 +22,30 @@ import org.joml.Matrix3x2fc;
 import org.joml.Vector2f;
 
 public final class RenderCapture {
+    private static final MethodHandle SCISSOR = scissorHandle();
+
+    private static MethodHandle scissorHandle() {
+        // ScissorStack is a private nested type, so a typed Mixin accessor cannot expose it.
+        try {
+            var field = GuiGraphicsExtractor.class.getDeclaredField("scissorStack");
+            var lookup = MethodHandles.lookup();
+            var stack = MethodHandles.privateLookupIn(GuiGraphicsExtractor.class, lookup).unreflectGetter(field);
+            var peek = MethodHandles.privateLookupIn(field.getType(), lookup)
+                    .findVirtual(field.getType(), "peek", MethodType.methodType(ScreenRectangle.class));
+            return MethodHandles.filterReturnValue(stack, peek);
+        } catch (ReflectiveOperationException e) {
+            throw new ExceptionInInitializerError(e);
+        }
+    }
+
+    private static ScreenRectangle clip(GuiGraphicsExtractor graphics) {
+        try {
+            return (ScreenRectangle) SCISSOR.invokeExact(graphics);
+        } catch (Throwable cause) {
+            throw new IllegalStateException("Cannot read GUI clip", cause);
+        }
+    }
+
     private static Screen owner;
     private static final List<Map<String, Object>> lines = new ArrayList<>();
     private static final DrawCommands draws = new DrawCommands();
@@ -60,13 +87,13 @@ public final class RenderCapture {
     public static void item(GuiGraphicsExtractor graphics, ItemStack stack, int x, int y) {
         if (!collecting || stack.isEmpty()) return;
         draws.item(BuiltInRegistries.ITEM.getKey(stack.getItem()), stack.getCount(), x, y,
-                graphics.pose(), graphics.peekScissorStack());
+                graphics.pose(), clip(graphics));
     }
 
     public static void edit(GuiGraphicsExtractor graphics, EditBox field) {
         if (!collecting) return;
         draws.edit(field.getClass().getSimpleName(), field.isFocused(), field.getRectangle(),
-                graphics.pose(), graphics.peekScissorStack());
+                graphics.pose(), clip(graphics));
     }
 
     public static void begin(Screen screen) {

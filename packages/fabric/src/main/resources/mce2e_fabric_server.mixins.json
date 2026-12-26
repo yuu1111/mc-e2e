@@ -1,0 +1,8 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "compatibilityLevel": "JAVA_25",
+  "package": "dev.mce2e.server.fabricmixin",
+  "mixins": ["CombatTrackerMixin", "ItemEntityMixin", "PlayerAdvancementsMixin", "ServerLevelMixin"],
+  "injectors": {"defaultRequire": 1}
+}

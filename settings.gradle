@@ -11,4 +11,4 @@ plugins {
 rootProject.name = 'mc-e2e'
 
 include 'packages:protocol', 'packages:agent-client', 'packages:agent-server', 'packages:scenario', 'packages:runner-cli', 'packages:test-mod'
-include 'packages:sim-host'
+include 'packages:sim-host', 'packages:fabric'

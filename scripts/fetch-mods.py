@@ -8,7 +8,7 @@ from tempfile import TemporaryDirectory
 from urllib.request import Request, urlopen
 
 USER_AGENT = "yuu1111/mc-e2e (https://github.com/yuu1111/mc-e2e)"
-DEFAULT_MODS_DIR = Path(__file__).resolve().parents[1] / "artifacts/mods20"
+ARTIFACTS = Path(__file__).resolve().parents[1] / "artifacts"
 MODS = (
     (
         "dxwMsmOi", "jei-26.4.1-neoforge-32.5.0.18.jar",
@@ -25,6 +25,18 @@ MODS = (
     (
         "8dIqO7e8", "client/mezz_config_gui-26.4.1-neoforge-mc26.4.1-0.6.8.jar",
         "8c1faa77411afc1345d25a30c095444d9d5e16a41ca7a2bf2993cf16fd78925a",
+    ),
+)
+
+
+FABRIC_MODS = (
+    (
+        "91ezNmj9", "jei-26.4.1-fabric-32.5.0.18.jar",
+        "14f274c59977b786a181492bb1206604e45d1ad00cabfbafd982d0b859594f66",
+    ),
+    (
+        "KqcEYBc0", "mezz_config-26.4.1-fabric-0.7.6.jar",
+        "6b3c11ea83df96c6bcceca4e5cf08e4e57da77d1a1759c55f772fd5208b15243",
     ),
 )
 
@@ -68,10 +80,13 @@ def fetch_mod(version_id: str, path: Path, sha256: str) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Fetch and verify pinned Modrinth mods.")
-    parser.add_argument("--mods-dir", type=Path, default=DEFAULT_MODS_DIR)
+    parser.add_argument("--mods-dir", type=Path)
+    parser.add_argument("--loader", choices=("neoforge", "fabric"), default="neoforge")
     args = parser.parse_args()
-    for version_id, filename, sha256 in MODS:
-        fetch_mod(version_id, args.mods_dir / filename, sha256)
+    fabric = args.loader == "fabric"
+    directory = args.mods_dir or ARTIFACTS / ("mods-fabric" if fabric else "mods20")
+    for version_id, filename, sha256 in (FABRIC_MODS if fabric else MODS):
+        fetch_mod(version_id, directory / filename, sha256)
 
 
 if __name__ == "__main__":

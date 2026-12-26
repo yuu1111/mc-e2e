@@ -30,7 +30,7 @@ public final class ProcessLauncher {
                     .directory(options.repoRoot().toFile());
         } else {
             builder = options.productionClient() == null
-                    ? direct(options.repoRoot(), "client", profile.clientGameDir())
+                    ? direct(options, "client", profile.clientGameDir())
                     : productionClient(options, profile.clientGameDir());
             builder.command().addAll(List.of("--width", Integer.toString(profile.profile().windowWidth()),
                     "--height", Integer.toString(profile.profile().windowHeight())));
@@ -75,7 +75,7 @@ public final class ProcessLauncher {
             builder = new ProcessBuilder(serverCommand(options, profile, isWindows(), bonusChest))
                     .directory(options.repoRoot().toFile());
         } else {
-            builder = direct(options.repoRoot(), "server", profile.serverGameDir());
+            builder = direct(options, "server", profile.serverGameDir());
             builder.command().add("--nogui");
             if (bonusChest) builder.command().add("--bonusChest");
         }
@@ -94,8 +94,7 @@ public final class ProcessLauncher {
     private static void installMods(RunnerOptions options, Path gameDir, ModSide side) throws IOException {
         String source = System.getenv("MCE2E_MODS_DIR");
         Path external = source == null || source.isBlank() ? null : options.repoRoot().resolve(source);
-        Path testMod = options.testMod() ? options.repoRoot().resolve("packages/test-mod/build/libs/mce2e-test.jar") : null;
-        installMods(external, gameDir, side, testMod);
+        installMods(external, gameDir, side, options.testModJar());
     }
 
     static void installMods(Path source, Path gameDir, ModSide side, Path testMod) throws IOException {
@@ -148,12 +147,17 @@ public final class ProcessLauncher {
         }
     }
 
-    private static ProcessBuilder direct(Path root, String side, Path directory) throws IOException {
-        Path args = root.resolve("packages/agent-" + side + "/build/direct/launch.args");
+    private static ProcessBuilder direct(RunnerOptions options, String side, Path directory) throws IOException {
+        Path root = options.repoRoot();
+        boolean fabric = options.loader() == RunnerOptions.Loader.FABRIC;
+        Path args = root.resolve(fabric ? "packages/fabric/build/direct/" + side + ".args"
+                : "packages/agent-" + side + "/build/direct/launch.args");
         if (!Files.isRegularFile(args) || Files.size(args) == 0) {
+            if (fabric) throw new IOException("Missing Fabric " + side + " launch arguments: " + root.relativize(args));
             throw new IOException("Missing " + side + " launch arguments. Run ./gradlew prepareDirectLaunch or use --gradle-launch");
         }
-        BuildFreshness.check(root, side, System.err);
+        if (fabric) BuildFreshness.verify(root, "runner", System.err);
+        else BuildFreshness.check(root, side, System.err);
         return javaProcess(args, directory);
     }
 
@@ -163,12 +167,9 @@ public final class ProcessLauncher {
             Path config = Files.createDirectories(directory.resolve("config"));
             Files.writeString(config.resolve("fml.toml"), "earlyWindowControl = false\n");
         }
-        java.util.Properties properties = new java.util.Properties();
-        try (var stream = Files.newInputStream(options.repoRoot().resolve("gradle.properties"))) {
-            properties.load(stream);
-        }
+        String version = options.modVersion();
         for (String side : List.of("client", "server")) {
-            String file = "mce2e-" + side + "-" + properties.getProperty("mod_version") + ".jar";
+            String file = "mce2e-" + side + "-" + version + ".jar";
             Path jar = options.repoRoot().resolve("packages/agent-" + side + "/build/libs").resolve(file);
             Files.copy(jar, mods.resolve(file));
         }

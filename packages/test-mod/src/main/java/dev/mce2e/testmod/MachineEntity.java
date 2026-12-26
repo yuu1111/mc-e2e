@@ -23,7 +23,7 @@ public final class MachineEntity extends BlockEntity implements Inspectable {
     private ItemStack slot = ItemStack.EMPTY;
 
     MachineEntity(BlockPos pos, BlockState state) {
-        super(TestMod.MACHINE_TYPE.get(), pos, state);
+        super(TestMod.machineType(), pos, state);
     }
 
     public int energy() { return machine.energy(); }

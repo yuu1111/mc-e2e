@@ -18,7 +18,6 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.input.MouseButtonInfo;
-import net.neoforged.neoforge.client.ClientHooks;
 import org.lwjgl.sdl.SDLKeycode;
 
 final class GameInput {
@@ -226,7 +225,7 @@ final class GameInput {
             try {
                 moveCursor(mc, screen, current.x(), current.y());
                 if (mc.gui.screen() == screen) {
-                    screen.mouseDragged(current, current.x() - previous.x(), current.y() - previous.y());
+                    ScreenInput.mouseDragged(screen, current, current.x() - previous.x(), current.y() - previous.y());
                 }
                 if (mc.gui.screen() != screen) throw BridgeException.conflict("DRAG_CANCELLED", "Screen changed during drag");
                 if (index < path.length - 1) return;
@@ -258,15 +257,11 @@ final class GameInput {
 
     static boolean mouseClicked(Screen screen, MouseButtonEvent event) {
         screen.afterMouseAction();
-        if (ClientHooks.onScreenMouseClickedPre(screen, event, false)) return true;
-        boolean handled = screen.mouseClicked(event, false);
-        return ClientHooks.onScreenMouseClickedPost(screen, event, false, handled);
+        return ScreenInput.mouseClicked(screen, event);
     }
 
     static boolean mouseReleased(Screen screen, MouseButtonEvent event) {
-        if (ClientHooks.onScreenMouseReleasedPre(screen, event)) return true;
-        boolean handled = screen.mouseReleased(event);
-        return ClientHooks.onScreenMouseReleasedPost(screen, event, handled);
+        return ScreenInput.mouseReleased(screen, event);
     }
 
     private static Input mouse(Minecraft mc, Screen screen, JsonObject body, int modifiers, JsonObject result) {
@@ -323,11 +318,9 @@ final class GameInput {
         if (screen != null) {
             press = () -> {
                 screen.afterKeyboardAction();
-                return ClientHooks.onScreenKeyPressedPre(screen, event) || screen.keyPressed(event)
-                        || ClientHooks.onScreenKeyPressedPost(screen, event);
+                return ScreenInput.keyPressed(screen, event);
             };
-            release = () -> mc.gui.screen() == screen && (ClientHooks.onScreenKeyReleasedPre(screen, up)
-                    || screen.keyReleased(up) || ClientHooks.onScreenKeyReleasedPost(screen, up));
+            release = () -> mc.gui.screen() == screen && ScreenInput.keyReleased(screen, up);
         } else {
             long window = mc.getWindow().handle();
             press = () -> {

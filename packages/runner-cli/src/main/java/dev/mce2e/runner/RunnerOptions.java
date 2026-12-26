@@ -27,8 +27,42 @@ public record RunnerOptions(
         boolean continueOnFailure,
         boolean gradleLaunch,
         Path productionClient,
-        boolean testMod
+        boolean testMod,
+        Loader loader
 ) {
+    public enum Loader {
+        NEOFORGE, FABRIC;
+
+        static Loader parse(String value) {
+            return switch (value) {
+                case "neoforge" -> NEOFORGE;
+                case "fabric" -> FABRIC;
+                default -> throw new IllegalArgumentException("Expected --loader neoforge or fabric");
+            };
+        }
+
+        void validateLaunch(boolean gradle, Path production) {
+            if (this == FABRIC && (gradle || production != null)) {
+                throw new IllegalArgumentException("--loader fabric excludes --gradle-launch and --production-client");
+            }
+            if (production != null && (gradle || !Files.isRegularFile(production))) {
+                throw new IllegalArgumentException("--production-client requires a Java argument file and excludes --gradle-launch");
+            }
+        }
+
+        boolean isRepository(Path root) {
+            return Files.isRegularFile(root.resolve("settings.gradle"))
+                    && Files.isDirectory(root.resolve(this == FABRIC ? "packages/fabric" : "packages/agent-client"));
+        }
+    }
+
+    public RunnerOptions(Path repoRoot, Path scenarioPath, Path profileDir, Path artifactsDir, String runId,
+                         String templateOutput, boolean updateSnapshots, long startupTimeoutMs, boolean headless,
+                         Path suitePath, boolean continueOnFailure, boolean gradleLaunch, Path productionClient, boolean testMod) {
+        this(repoRoot, scenarioPath, profileDir, artifactsDir, runId, templateOutput, updateSnapshots, startupTimeoutMs,
+                headless, suitePath, continueOnFailure, gradleLaunch, productionClient, testMod, Loader.NEOFORGE);
+    }
+
     public RunnerOptions(
             Path repoRoot,
             Path scenarioPath,
@@ -79,6 +113,7 @@ public record RunnerOptions(
         boolean headless = false;
         boolean continueOnFailure = false;
         boolean gradleLaunch = false;
+        Loader loader = Loader.NEOFORGE;
         boolean testMod = false;
         Path productionClient = null;
         long startupTimeoutMs = DEFAULT_STARTUP_TIMEOUT_MS;
@@ -95,6 +130,7 @@ public record RunnerOptions(
                 case "--template-output" -> templateOutput = requireValue(args, ++i, arg);
                 case "--update-snapshots" -> updateSnapshots = true;
                 case "--headless" -> headless = true;
+                case "--loader" -> loader = Loader.parse(requireValue(args, ++i, arg));
                 case "--gradle-launch" -> gradleLaunch = true;
                 case "--test-mod" -> testMod = true;
                 case "--production-client" -> productionClient = Path.of(requireValue(args, ++i, arg)).toAbsolutePath().normalize();
@@ -138,7 +174,8 @@ public record RunnerOptions(
                 throw new IllegalArgumentException("Suite file not found: " + suitePath);
             }
         }
-        if (!Files.isRegularFile(repoRoot.resolve("settings.gradle")) || !Files.isDirectory(repoRoot.resolve("packages/agent-client"))) {
+        loader.validateLaunch(gradleLaunch, productionClient);
+        if (!loader.isRepository(repoRoot)) {
             throw new IllegalArgumentException("--repo-root must point to the mc-e2e repository root: " + repoRoot);
         }
         if (!Files.isRegularFile(repoRoot.resolve("gradlew")) && !Files.isRegularFile(repoRoot.resolve("gradlew.bat"))) {
@@ -162,11 +199,25 @@ public record RunnerOptions(
         if (artifactsDir.equals(repoRoot) || repoRoot.startsWith(artifactsDir)) {
             throw new IllegalArgumentException("--artifacts-dir must not be the repository root or one of its ancestors");
         }
-        if (productionClient != null && (gradleLaunch || !Files.isRegularFile(productionClient))) {
-            throw new IllegalArgumentException("--production-client requires a Java argument file and excludes --gradle-launch");
-        }
         return new RunnerOptions(repoRoot, scenarioPath, profileDir, artifactsDir, runId, templateOutput,
-                updateSnapshots, startupTimeoutMs, headless, suitePath, continueOnFailure, gradleLaunch, productionClient, testMod);
+                updateSnapshots, startupTimeoutMs, headless, suitePath, continueOnFailure, gradleLaunch, productionClient, testMod, loader);
+    }
+
+    String modVersion() throws IOException {
+        var properties = new java.util.Properties();
+        try (var stream = Files.newInputStream(repoRoot.resolve("gradle.properties"))) {
+            properties.load(stream);
+        }
+        String version = properties.getProperty("mod_version");
+        if (version == null || version.isBlank()) throw new IOException("Missing mod_version in gradle.properties");
+        return version;
+    }
+
+    Path testModJar() throws IOException {
+        if (!testMod) return null;
+        return repoRoot.resolve(loader == Loader.FABRIC
+                ? "packages/fabric/build/libs/mce2e-test-fabric-" + modVersion() + ".jar"
+                : "packages/test-mod/build/libs/mce2e-test.jar");
     }
 
     void validateOutputs() throws IOException {
@@ -179,7 +230,8 @@ public record RunnerOptions(
         }
         if (suitePath != null) protectInput(suitePath);
         if (productionClient != null) protectInput(productionClient);
-        if (testMod) protectInput(repoRoot.resolve("packages/test-mod/build/libs/mce2e-test.jar"));
+        if (testMod) protectInput(testModJar());
+        if (loader == Loader.FABRIC) protectInput(repoRoot.resolve("packages/fabric/build/direct"));
         if (templateOutput != null) protectInput(FixtureManager.templateRoot(this).resolve(templateOutput));
         String mods = System.getenv("MCE2E_MODS_DIR");
         if (mods != null && !mods.isBlank()) protectInput(repoRoot.resolve(mods));
@@ -229,6 +281,7 @@ public record RunnerOptions(
                 "       runner-cli run-suite --suite <file> [options]",
                 "       runner-cli drive skill | drive <verb> [options] [--json]",
                 "Options:",
+                "  --loader neoforge|fabric  Select mod loader (default: neoforge; Fabric supports direct launch only)",
                 "  --suite <file>            Restart when the fixture or server mode changes",
                 "  --production-client <file> Load both mods from jars using a trusted production Java argument file",
                 "  --gradle-launch           Use Gradle run tasks instead of direct Java launch",

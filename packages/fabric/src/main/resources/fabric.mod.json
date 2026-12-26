@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "id": "mce2e",
+  "version": "${version}",
+  "name": "mc-e2e",
+  "license": "MIT",
+  "entrypoints": {
+    "main": [
+      "dev.mce2e.server.McE2EServer"
+    ],
+    "client": [
+      "dev.mce2e.client.McE2EClient"
+    ]
+  },
+  "mixins": [
+    "mce2e_server.mixins.json",
+    "mce2e_fabric_server.mixins.json",
+    {
+      "config": "mce2e_client.mixins.json",
+      "environment": "client"
+    },
+    {
+      "config": "mce2e_fabric_client.mixins.json",
+      "environment": "client"
+    }
+  ],
+  "depends": {
+    "fabricloader": ">=${loader}",
+    "minecraft": "${minecraft}",
+    "java": ">=25",
+    "fabric-api": ">=${api}"
+  }
+}

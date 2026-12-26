@@ -27,8 +27,6 @@ import net.minecraft.client.Screenshot;
 import net.minecraft.client.gui.render.GuiRenderer;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.TitleScreen;
-import net.neoforged.neoforge.client.event.RenderFrameEvent;
-import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import org.lwjgl.sdl.SDLMouse;
 
 public final class ScreenshotService {
@@ -90,7 +88,7 @@ public final class ScreenshotService {
         }
     }
 
-    void afterLevel(RenderLevelStageEvent.AfterLevel event) {
+    void afterLevel() {
         Pending current = pending;
         if (current != null && !current.worldRequested && current.ready("world")) {
             current.worldRequested = true;
@@ -121,7 +119,7 @@ public final class ScreenshotService {
                 "UI capture failed: " + failure.getClass().getSimpleName()));
     }
 
-    void onRenderFramePost(RenderFrameEvent.Post event) {
+    void onRenderFramePost() {
         Pending current = pending;
         if (current == null) return;
         if (!current.future.isDone() && current.framesRemaining > 0) {

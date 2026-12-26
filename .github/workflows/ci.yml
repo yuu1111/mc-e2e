@@ -27,7 +27,7 @@ jobs:
           python3 -m compileall -q scripts
           python3 scripts/test-trace.py
           python3 scripts/generate-preset-suites.py --server dedicated
-      - name: Run Minecraft title screen with software Vulkan
+      - name: Run NeoForge and Fabric with software Vulkan
         env:
           JAVA_TOOL_OPTIONS: -Drenderpearl.vulkan.allowcpudevice=true
           SDL_VIDEODRIVER: x11
@@ -39,3 +39,5 @@ jobs:
           export VK_DRIVER_FILES="${icds[0]}"
           xvfb-run -a vulkaninfo --summary
           xvfb-run -a java -jar packages/runner-cli/build/libs/runner-cli-*-all.jar run --scenario packages/scenario/examples/title-screen.json --headless --run-id ci-title
+          xvfb-run -a java -jar packages/runner-cli/build/libs/runner-cli-*-all.jar run --loader fabric --scenario packages/scenario/examples/title-screen.json --headless --run-id ci-fabric
+          xvfb-run -a java -jar packages/runner-cli/build/libs/runner-cli-*-all.jar run --loader fabric --scenario packages/scenario/examples/gametest-dedicated.json --test-mod --headless --run-id ci-fabric-server

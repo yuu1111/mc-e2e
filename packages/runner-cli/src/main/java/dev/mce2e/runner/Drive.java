@@ -7,7 +7,6 @@ import com.google.gson.JsonParser;
 import java.io.IOException;
 import java.io.PrintStream;
 import java.math.BigDecimal;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
@@ -28,7 +27,7 @@ final class Drive {
     static Map<String, String> usage() {
         Map<String, String> verbs = new LinkedHashMap<>();
         verbs.put("skill", "この手順を表示 (help, --help も可)");
-        verbs.put("start", "[--headless] [--test-mod] [--server integrated|dedicated] [--fixture FILE] [--config-from ID] [--run-id ID] [--gradle-launch | --production-client FILE]");
+        verbs.put("start", "[--loader neoforge|fabric] [--headless] [--test-mod] [--server integrated|dedicated] [--fixture FILE] [--config-from ID] [--run-id ID] [--gradle-launch | --production-client FILE]");
         verbs.put("list", "接続可能なプロファイルを列挙");
         verbs.putAll(DriveActions.usage());
         verbs.put("stop", "正常終了を要求する。停止できないときだけ `drive stop --force --run-id ID --side client` または `--side server`。対象 1 JVM のみ。Gradle は対象外。未保存の変更は失われる。");
@@ -136,7 +135,8 @@ final class Drive {
             if (id.endsWith(".")) throw new IllegalArgumentException("Invalid trailing dot in --run-id");
         }
         if (verb.equals("start")) {
-            if (!Files.isRegularFile(root.resolve("settings.gradle")) || !Files.isDirectory(root.resolve("packages/agent-client"))) {
+            var loader = RunnerOptions.Loader.parse(take(args, "loader", "neoforge"));
+            if (!loader.isRepository(root)) {
                 throw new IllegalArgumentException("Specify --repo-root pointing to mc-e2e");
             }
             if (id == null) id = RunnerOptions.generateRunId();
@@ -151,7 +151,8 @@ final class Drive {
             if (previous != null) RunnerOptions.requireSafeName(previous, "--config-from");
             requireEmpty(args);
             data = DriveLifecycle.start(root, id, mode.equals("dedicated"), headless,
-                    file == null ? null : root.resolve(file), gradle, production == null ? null : root.resolve(production), testMod, previous);
+                    file == null ? null : root.resolve(file), loader, gradle,
+                    production == null ? null : root.resolve(production), testMod, previous);
             data.addProperty("runId", id);
             return data;
         }

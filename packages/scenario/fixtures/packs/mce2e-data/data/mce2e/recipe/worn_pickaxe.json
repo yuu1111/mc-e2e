@@ -4,6 +4,8 @@
     {
       "neoforge:ingredient_type": "neoforge:components",
       "items": "minecraft:iron_pickaxe",
+      "fabric:type": "fabric:components",
+      "base": "minecraft:iron_pickaxe",
       "components": {
         "minecraft:damage": 200
       },

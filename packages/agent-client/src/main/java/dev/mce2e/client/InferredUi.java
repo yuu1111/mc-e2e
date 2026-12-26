@@ -1,6 +1,7 @@
 package dev.mce2e.client;
 
 import com.google.gson.JsonObject;
+import dev.mce2e.client.mixin.SlotAccess;
 import dev.mce2e.protocol.Api;
 import dev.mce2e.protocol.BridgeException;
 import dev.mce2e.protocol.Protocol;
@@ -250,8 +251,8 @@ final class InferredUi {
         if (op.equals("click")) {
             if (mc.gui.screen() != screen) return rejected("screen_changed");
             if (element.containsKey("slot") && screen instanceof AbstractContainerScreen<?> container) {
-                var hovered = container.getRawHoveredSlot();
-                if (hovered == null || !element.get("slot").equals(hovered.index)) return rejected("not_hovered");
+                var hovered = ((SlotAccess) container).mce2e$getHoveredSlot();
+                if (hovered == null || !element.get("slot").equals(hovered.slot().index)) return rejected("not_hovered");
             }
             var event = new MouseButtonEvent(x, y, new MouseButtonInfo(1, 0));
             boolean handled = GameInput.mouseClicked(screen, event);

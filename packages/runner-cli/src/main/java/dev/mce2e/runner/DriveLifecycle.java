@@ -20,10 +20,8 @@ final class DriveLifecycle {
     private DriveLifecycle() {}
 
     static JsonObject start(Path root, String id, boolean dedicated, boolean headless, Path fixtureFile,
-                            boolean gradle, Path production, boolean testMod, String previous) throws IOException {
-        if (production != null && (gradle || !Files.isRegularFile(production))) {
-            throw new IllegalArgumentException("--production-client requires a Java argument file and excludes --gradle-launch");
-        }
+                            RunnerOptions.Loader loader, boolean gradle, Path production, boolean testMod, String previous) throws IOException {
+        loader.validateLaunch(gradle, production);
         Path profileDir = root.resolve("profile/drive").resolve(id);
         Path artifacts = root.resolve("artifacts/drive").resolve(id);
         if (Files.exists(profileDir, LinkOption.NOFOLLOW_LINKS) || Files.exists(artifacts, LinkOption.NOFOLLOW_LINKS)) {
@@ -42,7 +40,7 @@ final class DriveLifecycle {
         Files.createDirectory(artifacts);
         Files.createDirectory(profileDir);
         var options = new RunnerOptions(root, null, profileDir, artifacts, id, null, false,
-                RunnerOptions.DEFAULT_STARTUP_TIMEOUT_MS, headless, null, false, gradle, production, testMod);
+                RunnerOptions.DEFAULT_STARTUP_TIMEOUT_MS, headless, null, false, gradle, production, testMod, loader);
         var profile = ProfileManager.prepare(profileDir);
         if (previous != null) {
             Path source = root.resolve("profile/drive").resolve(previous).resolve("client/config");

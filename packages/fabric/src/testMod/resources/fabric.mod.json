@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "id": "mce2e_test",
+  "version": "${version}",
+  "name": "mc-e2e test console",
+  "license": "MIT",
+  "entrypoints": {
+    "main": [
+      "dev.mce2e.testmod.TestMod"
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=${loader}",
+    "minecraft": "${minecraft}",
+    "java": ">=25",
+    "fabric-api": ">=${api}",
+    "mce2e": "*"
+  }
+}

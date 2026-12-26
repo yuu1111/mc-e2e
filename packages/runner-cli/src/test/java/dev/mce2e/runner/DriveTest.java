@@ -58,6 +58,17 @@ class DriveTest {
     }
 
     @Test
+    void fabricStartRejectsGradleBeforeCreatingSessionAndLooksForFabricArguments() throws Exception {
+        Files.createFile(root.resolve("settings.gradle"));
+        Files.createDirectories(root.resolve("packages/fabric"));
+        var invalid = run(2, "start", "--loader", "fabric", "--gradle-launch", "--run-id", "session");
+        assertTrue(invalid.get("message").getAsString().contains("--gradle-launch"));
+        assertFalse(Files.exists(root.resolve("profile/drive/session")));
+        var missing = run(1, "start", "--loader", "fabric", "--run-id", "session");
+        assertTrue(missing.get("message").getAsString().contains("client.args"));
+    }
+
+    @Test
     void displayOperationsValidateOptionsBeforeChangingTheClient() throws Exception {
         open("display");
         var resized = run(0, "resize", "--width", "3840", "--height", "2160", "--gui-scale", "4");

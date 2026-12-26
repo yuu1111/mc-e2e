@@ -12,13 +12,11 @@ import java.nio.channels.FileChannel;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.ArrayDeque;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
-import java.util.Set;
+import java.util.function.Predicate;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-import net.neoforged.fml.ModList;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.core.LogEvent;
 import org.apache.logging.log4j.core.Logger;
@@ -70,7 +68,7 @@ final class ClientLogs {
         int minimum = LEVELS.indexOf(level);
         if (minimum < 0) throw BridgeException.badRequest(Protocol.INVALID_REQUEST, "Unknown log level");
         String mod = option(request, "mod", "").toLowerCase(Locale.ROOT);
-        Set<String> classes = modClasses(mod);
+        Predicate<String> classes = mod.isEmpty() ? logger -> true : McE2EClient.modClasses(mod);
         ArrayDeque<JsonObject> matches = new ArrayDeque<>();
         boolean truncated;
         try (FileChannel file = FileChannel.open(path)) {
@@ -85,7 +83,7 @@ final class ClientLogs {
                 if (!entry.matches() || LEVELS.indexOf(entry.group(2)) < minimum) return;
                 String logger = entry.group(3);
                 String marker = entry.group(4);
-                if (!classes.contains(logger) && !logger.toLowerCase(Locale.ROOT).contains(mod)
+                if (!logger.toLowerCase(Locale.ROOT).contains(mod) && !classes.test(logger)
                         && (marker == null || !marker.equalsIgnoreCase(mod))) return;
                 JsonObject item = new JsonObject();
                 item.addProperty("time", raw ? entry.group(1) : safe(entry.group(1)));
@@ -107,17 +105,6 @@ final class ClientLogs {
         response.addProperty("tailOnly", truncated);
         response.addProperty("raw", raw);
         return response;
-    }
-
-    private static Set<String> modClasses(String mod) {
-        if (mod.isEmpty()) return Set.of();
-        var info = ModList.get().getModFileById(mod);
-        if (info == null) return Set.of();
-        Set<String> classes = new HashSet<>();
-        for (var data : info.getFile().getScanResult().getClasses()) {
-            classes.add(data.clazz().getClassName());
-        }
-        return classes;
     }
 
     private static String option(JsonObject request, String name, String fallback) {

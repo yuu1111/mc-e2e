@@ -8,7 +8,7 @@
 
 <!-- generated:environment -->
 
-Minecraft 26.4.1 / NeoForge 26.4.1.5-beta / Java 25 / Gradle 9.2.1 / ModDevGradle 2.0.151。ランナーは `packages/runner-cli/build/libs/runner-cli-0.2.0-all.jar`。
+Minecraft 26.4.1 / NeoForge 26.4.1.5-beta / Fabric Loader 0.20.1 / Fabric API 0.170.1+26.4.1 / Java 25 / Gradle 9.2.1 / ModDevGradle 2.0.151。ランナーは `packages/runner-cli/build/libs/runner-cli-0.2.0-all.jar`。
 
 <!-- end:environment -->
 
@@ -26,14 +26,33 @@ java -jar "$jar" run --scenario packages/scenario/examples/title-screen.json --h
 Mod の動作は意味情報、状態、イベントで確かめる。入力が受理されてもサーバーに反映されたとは限らない。画像比較は配置や色など見た目の検証に限る。コマンドにはサーバー権限があり、保存 NBT やログには機密情報が含まれ得る。信頼できるローカルのテストワールドだけを使う。
 
 - **protocol**: プロトコルバージョン、成功／エラーエンベロープ、DTO、HTTP サーバー、Bearer 認証、発見用ファイル、メインスレッド実行ヘルパー、`SnapshotDiff` を置く。Minecraft / NeoForge のクラスは一切含まない。
-- **agent-client**: `mce2e_client`。`@Mod(dist = Dist.CLIENT)` で物理クライアントにだけロードされる。クライアントスレッドで UI ツリー・入力操作・撮影を実行する。
-- **agent-server**: `mce2e_server`。side 制限を付けず、`ServerStartedEvent` でブリッジを起動し、`ServerStoppingEvent` で停止する。専用サーバーでもシングルプレイの統合サーバーでも、サーバーが動いている間だけ有効になる。
+- **agent-client**: NeoForge では `mce2e_client`。`@Mod(dist = Dist.CLIENT)` で物理クライアントにだけロードされる。クライアントスレッドで UI ツリー・入力操作・撮影を実行する。
+- **agent-server**: NeoForge では `mce2e_server`。side 制限を付けず、`ServerStartedEvent` でブリッジを起動し、`ServerStoppingEvent` で停止する。専用サーバーでもシングルプレイの統合サーバーでも、サーバーが動いている間だけ有効になる。
 - **scenario**: シナリオ JSON とワールドフィクスチャ JSON の型・パース・検証。`protocol` の `SnapshotDiff` と定数を参照する。
 - **runner-cli**: profile と fixture を準備し、クライアントと必要な専用サーバーを起動する。ブリッジ経由でシナリオを実行し、結果を保存する。
 - **test-mod**: `--test-mod` で読み込む操作・検証用のサンプル Mod。
 - **sim-host**: Minecraft やローダーを使わずに状態遷移をテストする Java ライブラリ。
 
 統合では物理クライアントに両エージェントを読み込み、専用ではゲームサーバーを別 JVM に分ける。ローダーに依存する処理はエージェントとサンプル Mod が担う。共通モジュールはゲームやローダーのクラスに依存しない。
+
+<a id="loader"></a>
+## ローダーの選択
+
+`run`、`run-suite`、`drive start` に `--loader fabric` を指定する。省略時は `neoforge`。統合・専用の区別はローダーと独立で、suite 内のすべてのシナリオ、専用サーバーとそのクライアントには同じローダーを使う。起動済みのセッションには `--run-id` だけで接続できる。
+
+```bash
+java -jar "$jar" run --loader fabric --headless --test-mod --scenario packages/scenario/examples/gametest-integrated.json
+java -jar "$jar" run-suite --loader fabric --headless --suite packages/scenario/examples/mixed-suite.json
+drive start --loader fabric --headless --server dedicated --test-mod --fixture packages/scenario/fixtures/gameplay.json --run-id demo
+drive state --run-id demo
+drive stop --run-id demo
+```
+
+[Fabric Meta](https://meta.fabricmc.net/v2/versions/loader/26.4.1) と [Fabric API](https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/maven-metadata.xml) の対象版を固定する。[Fabric ビルド](../packages/fabric/build.gradle) は NeoFormRuntime が取得した未改変の Minecraft とアセットを使う。NeoForge のパッチ済みクラスを Fabric に渡さない。公式の [クライアント](https://meta.fabricmc.net/v2/versions/loader/26.4.1/0.20.1/profile/json)・[サーバー](https://meta.fabricmc.net/v2/versions/loader/26.4.1/0.20.1/server/json) 構成に合わせて Knot を直接起動する。`--gradle-launch` と `--production-client` は NeoForge 専用。
+
+Fabric では `mce2e` に両エージェントと protocol を同梱し、クライアント専用の入口と Mixin を物理クライアントだけに適用する。`--test-mod` は別の `mce2e_test` を追加する。シナリオ、fixture、HTTP、意味 UI、推定、NBT、レシピ照合、GameTest の完了通知は共通。GUI の入力は NeoForge の ClientHooks または Fabric Screen API の許可・実行前・実行後の順に通す。ログの `mod` は Fabric でも `mce2e_client`、`mce2e_server` を指定できる。
+
+Fabric の `block_place` は設置主体のいる `BLOCK_PLACE` を観測し、ベッドと上下 2 ブロックの相方を補う。ゲームイベントを送らない独自設置や特殊な複数ブロックでは NeoForge のスナップショットと通知範囲が異なり得る。`/say` は Fabric では配信時、NeoForge ではコマンドの解析時に観測する。
 
 <a id="sim"></a>
 ## Minecraft を起動せずにロジックを検証する
@@ -116,7 +135,7 @@ try {
 <!-- generated:drive -->
 
 - `skill` この手順を表示 (help, --help も可)
-- `start` [--headless] [--test-mod] [--server integrated|dedicated] [--fixture FILE] [--config-from ID] [--run-id ID] [--gradle-launch | --production-client FILE]
+- `start` [--loader neoforge|fabric] [--headless] [--test-mod] [--server integrated|dedicated] [--fixture FILE] [--config-from ID] [--run-id ID] [--gradle-launch | --production-client FILE]
 - `list` 接続可能なプロファイルを列挙
 - `pages` --sprite 次ページの画像ID。先頭から最終ページまで進み、ページ別と合計のアイテム件数、素材別の推定件数とその他の GUI 描画件数を返す。
 - `infer` セレクタなしで画面全体を読む。--kind / --sprite / --material / --fluid / --item / --inventory / --accepts / --narration / --type / --background / --cell / --count / --page / --slot / --label-key / --text / --id / --path / --x と --y で絞る。--op read|hover|click（既定 read）。--all で全一致、--index で 0 始まりの候補、--center で描画領域の中心を操作。
@@ -182,6 +201,8 @@ try {
 <a id="external"></a>
 ## 外部 Mod を使う例：JEI と Mekanism
 
+Fabric では `python scripts/fetch-mods.py --loader fabric` で JEI と MezzConfig を `artifacts/mods-fabric` に取得する。`MCE2E_MODS_DIR=artifacts/mods-fabric` と `--loader fabric` を併用する。Loader と Fabric API はランナー側で用意する。ローダーの違う配布物を混ぜない。以下の Mekanism と設定 GUI を含む一連の検証は NeoForge 用。
+
 [取得スクリプト](../scripts/fetch-mods.py) は Modrinth のバージョン ID から配布 URL を取得し、SHA-256 が一致した jar だけを `artifacts/mods20` に置く。既存ファイルも検証し、不一致なら上書きせず停止する。配布物はリポジトリに含めない。各 Mod のライセンスは配布元で確認する。
 
 <!-- generated:external-mods -->
@@ -192,6 +213,8 @@ try {
 | [Mekanism-26.4.1-10.8.0.89.jar](https://api.modrinth.com/v2/version/AAe7Bgtb) | `bb24c3d0161b71c16dc74879093edf32034a54d0b23d110e9c571d2ae98a788d` |
 | [mezz_config-26.4.1-neoforge-0.7.6-standalone.jar](https://api.modrinth.com/v2/version/kfdIZlNI) | `28bf391066c7a8f7ee14da007f3022d33f1f4425934c5a720c17b97dd6fbaedf` |
 | [mezz_config_gui-26.4.1-neoforge-mc26.4.1-0.6.8.jar](https://api.modrinth.com/v2/version/8dIqO7e8) | `8c1faa77411afc1345d25a30c095444d9d5e16a41ca7a2bf2993cf16fd78925a` |
+| [jei-26.4.1-fabric-32.5.0.18.jar](https://api.modrinth.com/v2/version/91ezNmj9) | `14f274c59977b786a181492bb1206604e45d1ad00cabfbafd982d0b859594f66` |
+| [mezz_config-26.4.1-fabric-0.7.6.jar](https://api.modrinth.com/v2/version/KqcEYBc0) | `6b3c11ea83df96c6bcceca4e5cf08e4e57da77d1a1759c55f772fd5208b15243` |
 
 <!-- end:external-mods -->
 
@@ -333,6 +356,7 @@ Usage: runner-cli run --scenario <file> [options]
        runner-cli run-suite --suite <file> [options]
        runner-cli drive skill | drive <verb> [options] [--json]
 Options:
+  --loader neoforge|fabric  Select mod loader (default: neoforge; Fabric supports direct launch only)
   --suite <file>            Restart when the fixture or server mode changes
   --production-client <file> Load both mods from jars using a trusted production Java argument file
   --gradle-launch           Use Gradle run tasks instead of direct Java launch
@@ -354,7 +378,7 @@ Options:
 
 ### 起動と停止
 
-既定は Java の直接起動。ビルドが各エージェントの `build/direct/launch.args` を準備する。起動時に再コンパイルはしない。ソース・設定・依存関係・配置を変更したときや `[WARN] stale` が出たときは、全セッションを止めてから再ビルドする。`--gradle-launch` は開発用タスクを使う代替手段で、自動フォールバックはしない。
+既定は Java の直接起動。ビルドがNeoForge は各エージェントの `build/direct/launch.args`、Fabric は `packages/fabric/build/direct/` の `client.args` と `server.args` を準備する。起動時に再コンパイルはしない。ソース・設定・依存関係・配置を変更したときや `[WARN] stale` が出たときは、全セッションを止めてから再ビルドする。`--gradle-launch` は開発用タスクを使う代替手段で、自動フォールバックはしない。
 
 - 専用サーバーでは、サーバーのブリッジ起動後にクライアントを `--quickPlayMultiplayer 127.0.0.1:<minecraftServerPort>` で接続する。終了時はクライアントへ `/quit`、サーバーへ `stop` コマンドを送り、クライアント→サーバーの順に正常停止する。
 - 統合サーバーでは、`source=template` / `source=existing` は `--quickPlaySingleplayer <worldName>` でワールドに直接入り、`source=new` はタイトル画面で `/world/create` を呼び出す。専用サーバーではクライアントを `--quickPlayMultiplayer 127.0.0.1:<minecraftServerPort>` で接続し、`source=new` はサーバー側の `server.properties` で生成する。
@@ -711,7 +735,7 @@ SemanticUi.describe(button, () -> new SemanticUi.Info(
 
 ### サーバーの値を直接読む
 
-`operate` が成功しても、まだサーバーが操作を受理したとは限らない。テスト Mod では NeoForge のカスタムペイロードで操作を送り、サーバー側でプレイヤーの操作権限、距離などを調べる。処理後は `mce2e_test:changed` イベントを照合し、次に `inspect` で実際の機械の値を読む。最後に `waitForSemantic` でクライアントへの反映を待つ。
+`operate` が成功しても、まだサーバーが操作を受理したとは限らない。テスト Mod では各ローダーのカスタムペイロードで操作を送り、サーバー側でプレイヤーの操作権限、距離などを調べる。処理後は `mce2e_test:changed` イベントを照合し、次に `inspect` で実際の機械の値を読む。最後に `waitForSemantic` でクライアントへの反映を待つ。
 
 ```json
 [
@@ -934,17 +958,17 @@ POST 本文の上限は `1048576` バイト、スクリーンショットの PNG
 
 | 発行元 | `type` | `data` のキー |
 |---|---|---|
-| [ClientEvents](../packages/agent-client/src/main/java/dev/mce2e/client/ClientEvents.java) | `chat` | `message`、`system` |
-| [ClientEvents](../packages/agent-client/src/main/java/dev/mce2e/client/ClientEvents.java) | `world_enter` | `dimension` |
-| [ClientEvents](../packages/agent-client/src/main/java/dev/mce2e/client/ClientEvents.java) | `world_leave` | なし |
-| [ClientEvents](../packages/agent-client/src/main/java/dev/mce2e/client/ClientEvents.java) | `screen` | `from`、`to` |
-| [ServerEvents](../packages/agent-server/src/main/java/dev/mce2e/server/ServerEvents.java) | `chat` | `sender`、`message` |
-| [ServerEvents](../packages/agent-server/src/main/java/dev/mce2e/server/ServerEvents.java) | `damage` | `entity`、`uuid`、`source`、`amount` |
-| [ServerEvents](../packages/agent-server/src/main/java/dev/mce2e/server/ServerEvents.java) | `death` | `entity`、`uuid`、`source` |
-| [ServerEvents](../packages/agent-server/src/main/java/dev/mce2e/server/ServerEvents.java) | `block_place` | `x`、`y`、`z`、`block` |
-| [ServerEvents](../packages/agent-server/src/main/java/dev/mce2e/server/ServerEvents.java) | `block_break` | `x`、`y`、`z`、`block` |
-| [ServerEvents](../packages/agent-server/src/main/java/dev/mce2e/server/ServerEvents.java) | `item_pickup` | `player`、`item`、`count` |
-| [ServerEvents](../packages/agent-server/src/main/java/dev/mce2e/server/ServerEvents.java) | `advancement` | `player`、`advancement` |
+| [ClientEventSink](../packages/agent-client/src/main/java/dev/mce2e/client/ClientEventSink.java) | `chat` | `message`、`system` |
+| [ClientEventSink](../packages/agent-client/src/main/java/dev/mce2e/client/ClientEventSink.java) | `world_enter` | `dimension` |
+| [ClientEventSink](../packages/agent-client/src/main/java/dev/mce2e/client/ClientEventSink.java) | `world_leave` | なし |
+| [ClientEventSink](../packages/agent-client/src/main/java/dev/mce2e/client/ClientEventSink.java) | `screen` | `from`、`to` |
+| [ServerEventSink](../packages/agent-server/src/main/java/dev/mce2e/server/ServerEventSink.java) | `chat` | `sender`、`message` |
+| [ServerEventSink](../packages/agent-server/src/main/java/dev/mce2e/server/ServerEventSink.java) | `damage` | `entity`、`uuid`、`source`、`amount` |
+| [ServerEventSink](../packages/agent-server/src/main/java/dev/mce2e/server/ServerEventSink.java) | `death` | `entity`、`uuid`、`source` |
+| [ServerEventSink](../packages/agent-server/src/main/java/dev/mce2e/server/ServerEventSink.java) | `block_place` | `x`、`y`、`z`、`block` |
+| [ServerEventSink](../packages/agent-server/src/main/java/dev/mce2e/server/ServerEventSink.java) | `block_break` | `x`、`y`、`z`、`block` |
+| [ServerEventSink](../packages/agent-server/src/main/java/dev/mce2e/server/ServerEventSink.java) | `item_pickup` | `player`、`item`、`count` |
+| [ServerEventSink](../packages/agent-server/src/main/java/dev/mce2e/server/ServerEventSink.java) | `advancement` | `player`、`advancement` |
 | [GameTestInfoMixin](../packages/agent-server/src/main/java/dev/mce2e/server/mixin/GameTestInfoMixin.java) | `gametest` | `test`、`passed`、`tick` |
 
 ### イベントの上限
@@ -1201,7 +1225,7 @@ Windows で `0xC000041D`（符号付きでは `-1073740771`）が出た場合は
 
 GPU がない標準ランナーでは Mesa のソフトウェア Vulkan と Xvfb を使う。この版の Minecraft は既定で CPU デバイスを除外するため、ゲーム起動ステップだけ `JAVA_TOOL_OPTIONS=-Drenderpearl.vulkan.allowcpudevice=true` を指定する。`VK_DRIVER_FILES` は Mesa の Lavapipe ICD、`SDL_VIDEODRIVER` は `x11` に設定する。Xvfb だけでは Vulkan デバイスは用意できない。
 
-[タイトル画面](../packages/scenario/examples/title-screen.json) を実際に開き、フェード完了、設定ボタンの翻訳キー、ワールド外の状態を照合する。外部 Mod、専用サーバー、画像比較はこのチェックに含めない。CI には秘密情報を渡さず、ワールドや診断データもアップロードしない。
+[タイトル画面](../packages/scenario/examples/title-screen.json) を実際に開き、フェード完了、設定ボタンの翻訳キー、ワールド外の状態を照合する。両ローダーでタイトル画面を確認し、Fabric ではさらに専用サーバーでテスト Mod の GameTest 完了イベントを検査する。外部 Mod と画像比較はこのチェックに含めない。CI には秘密情報を渡さず、ワールドや診断データもアップロードしない。
 
 <a id="maintenance"></a>
 ## 仕様の更新

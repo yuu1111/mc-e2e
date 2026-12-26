@@ -79,7 +79,7 @@ public class SpecificationTest {
                     .append(files.group(1)).append(") | `").append(files.group(3)).append("` |");
             count++;
         }
-        if (count != 4) throw new IOException("Expected four pinned external mods");
+        if (count != 6) throw new IOException("Expected six pinned external mods");
         return table.toString();
     }
 
@@ -152,7 +152,8 @@ public class SpecificationTest {
             properties.load(file);
         }
         return "Minecraft " + properties.getProperty("minecraft_version") + " / NeoForge "
-                + properties.getProperty("neo_version") + " / Java "
+                + properties.getProperty("neo_version") + " / Fabric Loader " + properties.getProperty("fabric_loader")
+                + " / Fabric API " + properties.getProperty("fabric_api") + " / Java "
                 + extract(root, "packages/runner-cli/build.gradle", "JavaLanguageVersion[.]of[(]([0-9]+)[)]")
                 + " / Gradle " + extract(root, "gradle/wrapper/gradle-wrapper.properties", "gradle-([0-9.]+)-")
                 + " / ModDevGradle " + extract(root, "build.gradle", "net[.]neoforged[.]moddev' version '([0-9.]+)")
