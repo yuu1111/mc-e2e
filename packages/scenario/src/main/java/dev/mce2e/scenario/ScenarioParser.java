@@ -163,7 +163,6 @@ public final class ScenarioParser {
             }
             case "goto" -> {
                 for (String axis : List.of("x", "y", "z")) requiredInt(step, axis, context);
-                if (timeout(step, 15000, context) > 60000) throw new ScenarioFormatException(context + ": goto timeoutMs exceeds 60000");
                 yield operation(step, action, context);
             }
             case "markEvents", "waitForEvent", "assertEvent" -> {
@@ -172,7 +171,7 @@ public final class ScenarioParser {
                     throw new ScenarioFormatException(context + ": invalid event side");
                 }
                 if (!action.equals("markEvents")) requiredString(step, "type", context);
-                if (step.has("after") && requiredInt(step, "after", context) < 0) {
+                if (step.has("after") && optionalLong(step, "after", -1, context) < 0) {
                     throw new ScenarioFormatException(context + ": negative after");
                 }
                 yield operation(step, action, context);
@@ -198,6 +197,7 @@ public final class ScenarioParser {
         long timeout = timeout(step, switch (action) {
             case "waitForInferred", "assertServer" -> DEFAULT_WAIT_TIMEOUT_MS;
             case "goto" -> 15000;
+            case "key", "mouse", "move", "dig" -> 30000;
             case "record" -> 60000;
             default -> DEFAULT_ACTION_TIMEOUT_MS;
         }, context);
@@ -260,14 +260,17 @@ public final class ScenarioParser {
         readLimit(body, context, "maxBytes", 256, 67_108_864);
         readLimit(body, context, "maxDepth", 1, 256);
         readLimit(body, context, "maxNodes", 1, 1_000_000);
+        if (body.has("player")) requiredString(body, "player", context);
+        if (body.has("dimension")) requiredString(body, "dimension", context);
         switch (requiredString(body, "target", context)) {
-            case "player", "world" -> only(body, context, "target", "fields", "maxBytes", "maxDepth", "maxNodes");
+            case "player" -> only(body, context, "target", "fields", "maxBytes", "maxDepth", "maxNodes", "player");
+            case "world" -> only(body, context, "target", "fields", "maxBytes", "maxDepth", "maxNodes", "player", "dimension");
             case "blockEntity" -> {
-                only(body, context, "target", "fields", "maxBytes", "maxDepth", "maxNodes", "x", "y", "z");
+                only(body, context, "target", "fields", "maxBytes", "maxDepth", "maxNodes", "player", "dimension", "x", "y", "z");
                 for (String axis : List.of("x", "y", "z")) requiredInt(body, axis, context);
             }
             case "entity" -> {
-                only(body, context, "target", "fields", "maxBytes", "maxDepth", "maxNodes", "entity", "entityId");
+                only(body, context, "target", "fields", "maxBytes", "maxDepth", "maxNodes", "player", "dimension", "entity", "entityId");
                 if (body.has("entity") == body.has("entityId")) {
                     throw new ScenarioFormatException(context + ": specify exactly one of entity and entityId");
                 }
@@ -456,12 +459,8 @@ public final class ScenarioParser {
             throw new ScenarioFormatException(context + ": '" + name + "' must be an integer");
         }
         try {
-            double value = element.getAsDouble();
-            if (Double.isNaN(value) || Double.isInfinite(value) || value != Math.rint(value)) {
-                throw new ScenarioFormatException(context + ": '" + name + "' must be an integer");
-            }
-            return (long) value;
-        } catch (NumberFormatException e) {
+            return element.getAsBigDecimal().longValueExact();
+        } catch (NumberFormatException | ArithmeticException e) {
             throw new ScenarioFormatException(context + ": '" + name + "' must be an integer");
         }
     }

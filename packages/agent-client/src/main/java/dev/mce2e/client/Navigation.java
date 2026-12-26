@@ -50,7 +50,7 @@ final class Navigation {
         try {
             goal = new BlockPos(integer(body, "x"), integer(body, "y"), integer(body, "z"));
             timeout = body.has("timeoutMs") ? integer(body, "timeoutMs") : 15_000;
-            if (timeout < 1 || timeout > 60_000) return response(null, "invalid_timeoutMs");
+            if (timeout < 1 || timeout > 120_000) return response(null, "invalid_timeoutMs");
         } catch (IllegalArgumentException e) {
             return response(null, e.getMessage());
         }

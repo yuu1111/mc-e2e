@@ -6,6 +6,7 @@ import dev.mce2e.protocol.Protocol;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
+import org.lwjgl.sdl.SDLKeyboard;
 import org.lwjgl.sdl.SDLKeycode;
 
 final class ClientKeys {
@@ -51,9 +52,14 @@ final class ClientKeys {
 
     static KeyInput resolve(String name) {
         KeyInput key = KEYS.get(name.toLowerCase(Locale.ROOT));
-        if (key == null) {
-            throw BridgeException.badRequest(Protocol.UNKNOWN_KEY, "Unsupported key: " + name);
+        if (key != null) return key;
+        if (!name.isBlank() && name.indexOf(0) < 0) {
+            int scan = SDLKeyboard.SDL_GetScancodeFromName(name);
+            if (scan != 0) {
+                int code = SDLKeyboard.SDL_GetKeyFromScancode(scan, (short) 0, false);
+                if (code != 0) return new KeyInput(scan, code);
+            }
         }
-        return key;
+        throw BridgeException.badRequest(Protocol.UNKNOWN_KEY, "Unsupported key: " + name);
     }
 }

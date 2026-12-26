@@ -21,6 +21,8 @@ import net.minecraft.client.input.MouseButtonInfo;
 import org.lwjgl.sdl.SDLKeycode;
 
 final class GameInput {
+    static final int MAX_TICKS = 400;
+
     private GameInput() {}
 
     private static Pending pending;
@@ -29,7 +31,15 @@ final class GameInput {
 
     private record Pending(long deadline, BooleanSupplier release, JsonObject result, CompletableFuture<JsonObject> done) {}
 
+    static long timeoutMs(JsonObject body) {
+        if (!body.has("timeoutMs")) return 30_000L;
+        double timeout = number(body, "timeoutMs");
+        if (timeout < 1 || timeout > 120_000 || timeout != (int) timeout) throw invalid("Expected 1..120000 ms");
+        return (long) timeout;
+    }
+
     static JsonObject execute(JsonObject body) {
+        long timeout = timeoutMs(body);
         Minecraft mc = Minecraft.getInstance();
         CompletableFuture<JsonObject> done = new CompletableFuture<>();
         mc.execute(() -> {
@@ -41,7 +51,7 @@ final class GameInput {
             }
         });
         try {
-            return done.get(Protocol.CLIENT_TIMEOUT_MS + 6_000L, TimeUnit.MILLISECONDS);
+            return done.get(timeout, TimeUnit.MILLISECONDS);
         } catch (TimeoutException e) {
             done.cancel(false);
             throw BridgeException.timeout("Timed out waiting for client input");
@@ -103,7 +113,7 @@ final class GameInput {
             }
             case "hold" -> {
                 double value = number(body, "ticks");
-                if (value < 1 || value > 120 || value != (int) value) throw invalid("Expected 1 to 120 whole ticks");
+                if (value < 1 || value > MAX_TICKS || value != (int) value) throw invalid("Expected 1 to " + MAX_TICKS + " whole ticks");
                 yield (int) value;
             }
             default -> throw invalid("Unsupported input mode");
@@ -161,8 +171,8 @@ final class GameInput {
         }
         int count = points.getAsJsonArray().size();
         double interval = body.has("ticks") ? number(body, "ticks") : 1;
-        if (interval < 1 || interval != (int) interval || interval * count > 120) {
-            throw invalid("Expected whole ticks per point and at most 120 ticks total");
+        if (interval < 1 || interval != (int) interval || interval * count > MAX_TICKS) {
+            throw invalid("Expected whole ticks per point and at most " + MAX_TICKS + " ticks total");
         }
         String name = string(body, "button", "left");
         var info = new MouseButtonInfo(button(name), ClientBridge.parseModifiers(body));

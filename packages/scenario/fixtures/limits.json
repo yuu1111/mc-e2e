@@ -1,0 +1,43 @@
+{
+  "name": "limits",
+  "description": "Long movement and multi-day time with a namespaced rule",
+  "source": "new",
+  "worldName": "mce2e-gameplay",
+  "generation": {
+    "seed": 1234567890,
+    "worldType": "flat",
+    "structures": false,
+    "bonusChest": false,
+    "gameMode": "creative",
+    "difficulty": "normal",
+    "allowCheats": true
+  },
+  "runtime": {
+    "tickFreeze": false,
+    "gamerules": {
+      "minecraft:advance_time": false,
+      "minecraft:spawn_mobs": false,
+      "advance_weather": false
+    },
+    "commands": [
+      "fill -5 99 -20 9 99 32 minecraft:stone",
+      "setblock 2 100 4 minecraft:stone",
+      "summon minecraft:cow 4.5 100 2.5 {NoAI:1b,PersistenceRequired:1b}"
+    ],
+    "player": {
+      "position": {
+        "x": 2.5,
+        "y": 100,
+        "z": 1.5
+      },
+      "rotation": {
+        "yaw": 0,
+        "pitch": 0
+      },
+      "gameMode": "creative",
+      "clearInventory": true,
+      "selectedSlot": 0
+    },
+    "time": 48001
+  }
+}

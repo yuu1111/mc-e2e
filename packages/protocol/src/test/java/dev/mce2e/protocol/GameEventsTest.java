@@ -34,7 +34,7 @@ class GameEventsTest {
         var ring = new GameEvents.Buffer();
         JsonObject mutable = new JsonObject();
         mutable.addProperty("active", true);
-        ring.record("large", Map.of("s", "x".repeat(8193)));
+        ring.record("large", Map.of("s", "x".repeat(65537)));
         ring.record("example:charge", Map.of("machine", mutable));
         mutable.addProperty("active", false);
         JsonObject query = new JsonObject();
@@ -45,5 +45,19 @@ class GameEventsTest {
         var entries = ring.read(query).getAsJsonArray("events");
         assertEquals(1, entries.size());
         assertTrue(entries.get(0).getAsJsonObject().getAsJsonObject("data").getAsJsonObject("machine").get("active").getAsBoolean());
+    }
+
+    @Test
+    void largeEventsRetainDataUntilTheAggregateBudgetEvictsOlderEntries() {
+        var ring = new GameEvents.Buffer();
+        String type = "example:" + "t".repeat(256);
+        String value = "v".repeat(65000);
+        for (int i = 0; i < 520; i++) ring.record(type, Map.of("value", value));
+        var query = new JsonObject();
+        query.addProperty("limit", 1);
+        var result = ring.read(query);
+        assertTrue(result.get("dropped").getAsInt() > 0);
+        var event = result.getAsJsonArray("events").get(0).getAsJsonObject();
+        assertEquals(value, event.getAsJsonObject("data").get("value").getAsString());
     }
 }

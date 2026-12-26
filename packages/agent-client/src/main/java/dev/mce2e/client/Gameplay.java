@@ -85,6 +85,7 @@ public final class Gameplay {
     }
 
     static JsonObject execute(JsonObject body) {
+        long timeout = GameInput.timeoutMs(body);
         Minecraft mc = Minecraft.getInstance();
         CompletableFuture<JsonObject> reply = new CompletableFuture<>();
         mc.execute(() -> {
@@ -112,7 +113,7 @@ public final class Gameplay {
             }
         });
         try {
-            return reply.get(Protocol.CLIENT_TIMEOUT_MS - 500, TimeUnit.MILLISECONDS);
+            return reply.get(timeout, TimeUnit.MILLISECONDS);
         } catch (TimeoutException e) {
             return failure("gameplay_timeout");
         } catch (InterruptedException e) {
@@ -190,10 +191,12 @@ public final class Gameplay {
     }
 
     private void move() {
-        int limit = body.has("ticks") ? integer("ticks") : 60;
         double distance = body.has("distance") ? number("distance") : 0;
-        if (limit < 1 || limit > 60) throw invalid("ticks");
-        if (body.has("distance") ? distance <= 0 || distance > 10 : !body.has("ticks")) throw invalid("distance");
+        if (body.has("distance") ? distance <= 0 : !body.has("ticks")) throw invalid("distance");
+        // A fixed 60 ticks is insufficient for longer walks, even at normal speed.
+        int limit = body.has("ticks") ? integer("ticks")
+                : Math.clamp((long) Math.ceil(distance * 6), 60, GameInput.MAX_TICKS);
+        if (limit < 1 || limit > GameInput.MAX_TICKS) throw invalid("ticks");
         String direction = text("direction");
         float offset = switch (direction) {
             case "forward" -> 0;
@@ -266,7 +269,7 @@ public final class Gameplay {
                     ticks = 0;
                     return null;
                 }
-                if (elapsed >= 70) return failure("mining_timeout");
+                if (elapsed > GameInput.MAX_TICKS) return failure("mining_timeout");
                 if (!level.getBlockState(pos).is(before.getBlock()) || !mc.gameMode.isDestroying()
                         || !mc.gameMode.continueDestroyBlock(pos, hit.getDirection())) {
                     return failure("mining_interrupted");

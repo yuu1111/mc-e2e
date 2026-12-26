@@ -263,11 +263,14 @@ final class ClientBridge {
             case "click" -> {}
             default -> { return rejected("unsupported_action"); }
         }
-        for (var region : dev.mce2e.protocol.SemanticUi.regions(screen)) {
-            if (region.info().id().equals(node.semantic().id())) {
+        if (node.kind().equals("virtual")) {
+            for (var region : dev.mce2e.protocol.SemanticUi.regions(screen)) {
+                if (!region.info().id().equals(node.semantic().id())) continue;
+                if (!region.info().actionable()) return rejected("not_actionable");
                 String reason = region.handler().apply(op, amount, target);
                 return reason == null ? Map.of("success", true, "id", node.semantic().id(), "op", op) : rejected(reason);
             }
+            return rejected("not_found");
         }
         if (!op.equals("click")) return rejected("unsupported_action");
         JsonObject selector = new JsonObject();
@@ -293,6 +296,20 @@ final class ClientBridge {
             selector = new TargetSelector(node.path(), null, null);
         } else {
             selector = TargetSelector.parse(request);
+        }
+        if (selector.path() != null && selector.path().startsWith("virtual/")) {
+            String id = selector.path().substring("virtual/".length());
+            var node = ClientUiTree.semantic(screen, id);
+            if (node == null || !node.path().equals(selector.path())) {
+                throw BridgeException.notFound(Protocol.ELEMENT_NOT_FOUND, "Virtual element not found");
+            }
+            var action = new JsonObject();
+            action.addProperty("op", "click");
+            var result = operate(screen, node, action);
+            if (!Boolean.TRUE.equals(result.get("success"))) {
+                throw BridgeException.unprocessable(Protocol.NOT_CLICKABLE, "Virtual click rejected: " + result.get("reason"));
+            }
+            return new Api.ClickResult(node.path(), node.type(), node.label(), currentScreenName());
         }
         ClientUiTree.ElementRef target = ClientUiTree.resolve(screen, selector.path(), selector.label(), selector.labelKey());
         GuiEventListener element = target.element();

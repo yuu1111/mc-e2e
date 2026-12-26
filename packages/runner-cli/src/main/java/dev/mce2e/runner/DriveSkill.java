@@ -30,6 +30,10 @@ final class DriveSkill {
                 `drive infer --slot 0 --op hover` 後は描画を待ち、再度 infer でツールチップを確認する。
                 `drive infer --label-key menu.options --op click` などで操作し、効果は画面やサーバーで照合する。
                 例: `drive read --target blockEntity --x 0 --y 100 --z 2`。画像比較は見た目の検証だけに使う。
+                read の --player は名前または UUID。--dimension は player 以外で有効。単独接続なら現在地、基準なしは overworld。
+                inspect は登録済みなら source:explicit、未登録 BlockEntity は source:nbt。
+                同名の描画文字と Widget がある場合、infer の操作では使える候補に絞る。複数なら ambiguous。
+                仮想要素は click --path virtual/power のように指定できる。
                 read は信頼できるローカルのテスト環境専用。保存 NBT の任意のキーや文字列も取得する。
                 認証情報や個人情報をテストデータに含めない。出力や実行レポートは確認せずに共有しない。
                 既定の上限は --max-bytes 4194304（256～67108864）、--max-depth 64（1～256）、
@@ -75,23 +79,29 @@ final class DriveSkill {
                 ```
 
                 - events は client と server で別の連番を持つ。操作前の latest を控え、操作後は --after に渡す。
-                  例: `drive events --side client --type screen --after 0`。4096 件を超えると古い順に破棄する。
+                  例: `drive events --side client --type screen --after 0`。4096 件または総量 32 Mi 文字で古い順に破棄。
+                  種類は 4096 文字まで、データは 65536 文字を超えると truncated。after は非負の 64 bit 整数。
                   goto は足元の整数座標を指定する。歩行と 1 段のジャンプのみ。成功時は serverConfirmed が true。
-                  --timeout-ms は 1～60000。unreachable、timeout、screen_open などは原因を取り除いて再試行する。
+                  --timeout-ms は 1～120000。unreachable、timeout、screen_open などは原因を取り除いて再試行する。
                 - shot は新規 .png にのみ保存する。相対パスは --repo-root 基準。画像は artifacts/ 配下に置く。
                 - wait は状態の部分一致を待つ。--timeout-ms は 1～120000。frames は 1～10000。
-                  logs は --level TRACE|DEBUG|INFO|WARN|ERROR|FATAL、--mod ID、--limit 1～200。
-                - key / mouse は --mode press|release|hold。hold は --ticks 1～120。mouse の既定は click。
+                  logs は --level TRACE|DEBUG|INFO|WARN|ERROR|FATAL、--mod ID、--limit 1～4096。末尾 1 MiB が対象。
+                  --raw はマスクと行の短縮を解除する。秘密やパスを含み得るため共有しない。
+                - key / mouse は --mode press|release|hold。hold は --ticks 1～400。mouse の既定は click。
+                  key は従来の別名のほか SDL が解決できるキー名（例: F8）を指定できる。
                   --modifiers は JSON 配列。例: --modifiers '["shift"]'。key の繰り返しフラグは --repeat。
                 - GUI 上で押したまま移動する例: `drive mouse --mode drag --x 223 --y 199 --points '[{"x":262,"y":199},{"x":301,"y":199}]' --ticks 2`。
-                  points は始点を除く 1～120 点。点の間隔は正の tick 数（既定 1）。点数との積は 120 以下。
+                  points は始点を除く 1～400 点。点の間隔は正の tick 数（既定 1）。点数との積は 400 以下。
                   `operate --op drag` は意味上の移動で、マウスの軌跡を再現しない。
-                - move は forward/back/left/right、--distance は 0 超～10、--ticks は 1～60。
+                - move は forward/back/left/right、--distance は正の有限値、--ticks は 1～400。
+                  入力・移動・採掘は停止漏れを避けるため最長 400 tick。応答待ちは既定 30 秒。
                   interact / observe は --target block --x X --y Y --z Z または --target entity と
                   --entity 種類 / --entity-id 整数。give / teleport は接続プレイヤーが 1 人のときだけ使う。
                 - 統合の既定はタイトル画面。ワールド操作には起動時に --fixture を渡す。専用は --server dedicated
                   で既定の gameplay ワールドに接続する。専用は開発用のオフライン設定で EULA 同意を前提とする。
-                  --headless は非表示にするだけで GPU は必要。省略すれば通常表示。
+                  --headless は非表示にするだけで GPU は必要。省略すれば通常表示。マウス位置フラグだけでは起動失敗にしない。
+                  非表示・フォーカス不可を要求し、入力フォーカスやマウス捕捉を許可しない。
+                  fixture の time は 0～2147483647。gamerules は名前空間付き ID も可。
                 - 生成設定やパックは起動時のみ。既存ワールドは起動対象外。fixture は接続中のワールドを変更する。
                   command はサーバー権限。信頼できるコマンドとファイルだけを使う。
                 - screen に表示された path またはラベルを使う。GUI がない間は state を使う。移動や攻撃は

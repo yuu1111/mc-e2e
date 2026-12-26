@@ -45,10 +45,8 @@ final class InferredUi {
             return Map.of("success", true, "screen", snapshot.screen(), "title", snapshot.title(),
                     "menuType", menuType(screen), "elements", elements);
         }
-        var matches = elements.stream().filter(e -> e.entrySet().containsAll(filters.entrySet())).toList();
+        var matches = candidates(elements, filters, op, screen.width, screen.height);
         if (matches.isEmpty()) return rejected("not_found");
-        var explicit = matches.stream().filter(e -> "explicit".equals(e.get("source"))).toList();
-        if (!explicit.isEmpty()) matches = explicit;
         if (matches.size() != 1) return rejected("ambiguous");
         var element = matches.getFirst();
         if (op.equals("read")) return Map.of("success", true, "element", element);
@@ -59,6 +57,20 @@ final class InferredUi {
             return Map.of("success", true, "element", element);
         }
         return interact(screen, element, op);
+    }
+
+    static List<Map<String, Object>> candidates(List<Map<String, Object>> elements, Map<String, Object> filters,
+                                                 String op, int screenWidth, int screenHeight) {
+        var matches = elements.stream().filter(e -> e.entrySet().containsAll(filters.entrySet())).toList();
+        // Falling back from a disabled semantic target to an inferred hit would bypass the Mod’s decision.
+        var explicit = matches.stream().filter(e -> "explicit".equals(e.get("source"))).toList();
+        if (!explicit.isEmpty()) matches = explicit;
+        if (op.equals("read") || matches.size() < 2) return matches;
+        var usable = matches.stream().filter(e -> {
+            if (op.equals("click") && e.containsKey("id")) return Boolean.TRUE.equals(e.get("actionable"));
+            return rejection(e, op, screenWidth, screenHeight) == null;
+        }).toList();
+        return usable.isEmpty() ? matches : usable;
     }
 
     private static Map<String, Object> selectors(JsonObject request) {
@@ -152,16 +164,28 @@ final class InferredUi {
         for (var child : node.children()) collect(screen, child, elements);
     }
 
-    private static Map<String, ?> interact(Screen screen, Map<String, Object> element, String op) {
-        if (Boolean.FALSE.equals(element.get("visible"))) return rejected("not_visible");
-        if (op.equals("click") && Boolean.FALSE.equals(element.get("enabled"))) return rejected("not_actionable");
-        if ("text".equals(element.get("kind")) || "tooltip".equals(element.get("kind"))) return rejected("not_actionable");
+    private static String rejection(Map<String, Object> element, String op, int screenWidth, int screenHeight) {
+        if (Boolean.FALSE.equals(element.get("visible"))) return "not_visible";
+        if (op.equals("click") && Boolean.FALSE.equals(element.get("enabled"))) return "not_actionable";
+        if ("text".equals(element.get("kind")) || "tooltip".equals(element.get("kind"))) return "not_actionable";
         int width = (int) element.getOrDefault("width", 1);
         int height = (int) element.getOrDefault("height", 1);
-        if (width <= 0 || height <= 0) return rejected("not_actionable");
-        double x = (int) element.get("x") + (double) (width / 2);
-        double y = (int) element.get("y") + (double) (height / 2);
-        if (x < 0 || y < 0 || x >= screen.width || y >= screen.height) return rejected("out_of_range");
+        if (width <= 0 || height <= 0) return "not_actionable";
+        double x = center(element, "x", "width");
+        double y = center(element, "y", "height");
+        if (x < 0 || y < 0 || x >= screenWidth || y >= screenHeight) return "out_of_range";
+        return null;
+    }
+
+    private static double center(Map<String, Object> element, String axis, String size) {
+        return (int) element.get(axis) + (double) ((int) element.getOrDefault(size, 1) / 2);
+    }
+
+    private static Map<String, ?> interact(Screen screen, Map<String, Object> element, String op) {
+        String reason = rejection(element, op, screen.width, screen.height);
+        if (reason != null) return rejected(reason);
+        double x = center(element, "x", "width");
+        double y = center(element, "y", "height");
         var mc = Minecraft.getInstance();
         GameInput.moveCursor(mc, screen, x, y);
         if (op.equals("click")) {

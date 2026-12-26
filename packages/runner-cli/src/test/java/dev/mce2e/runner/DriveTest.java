@@ -27,8 +27,11 @@ class DriveTest {
         Path file = game.resolve("mce2e-client.json");
         var server = new BridgeHttpServer(new BridgeSettings("client", 0, "private-test-value", file), "test", "1");
         server.register("GET", "/state", request -> Map.of("screen", id));
-        server.register("POST", "/mouse", request -> request);
-        server.register("POST", "/gameplay", request -> Map.of("success", false, "reason", "not_in_world"));
+        for (String path : List.of("/mouse", "/key", "/logs", "/events", "/goto")) {
+            server.register("POST", path, request -> request);
+        }
+        server.register("POST", "/gameplay", request -> request.get("action").getAsString().equals("look")
+                ? Map.of("success", false, "reason", "not_in_world") : request);
         server.start();
         servers.add(server);
         return game;
@@ -103,13 +106,39 @@ class DriveTest {
     void sendsOrderedDragPointsAndRejectsInvalidTimingOrPositions() throws Exception {
         open("gui");
         String points = "[{x:262,y:199},{x:301,y:199}]";
-        var result = run(0, "mouse", "--mode", "drag", "--x", "223", "--y", "199", "--points", points, "--ticks", "60");
-        assertEquals(JsonParser.parseString("{mode:drag,x:223,y:199,points:" + points + ",ticks:60}"), result);
-        run(2, "mouse", "--mode", "drag", "--x", "223", "--y", "199", "--points", points, "--ticks", "61");
+        var result = run(0, "mouse", "--mode", "drag", "--x", "223", "--y", "199", "--points", points, "--ticks", "200");
+        assertEquals(JsonParser.parseString("{mode:drag,x:223,y:199,points:" + points + ",ticks:200,timeoutMs:30000}"), result);
+        run(2, "mouse", "--mode", "drag", "--x", "223", "--y", "199", "--points", points, "--ticks", "201");
         run(2, "mouse", "--mode", "drag", "--points", points);
         run(2, "mouse", "--mode", "drag", "--x", "0", "--y", "0", "--points", "[{x:1}]");
         run(2, "mouse", "--mode", "drag", "--x", "0", "--y", "0", "--points", "[]");
         run(2, "mouse", "--mode", "click", "--points", points);
+    }
+
+    @Test
+    void forwardsLongerInputsWithTheirTimeBudget() throws Exception {
+        open("motion");
+        assertEquals(400, run(0, "key", "--key", "shift", "--mode", "hold", "--ticks", "400").get("ticks").getAsInt());
+        run(2, "key", "--key", "shift", "--mode", "hold", "--ticks", "401");
+        var move = run(0, "move", "--direction", "forward", "--distance", "45.5", "--ticks", "400", "--timeout-ms", "45000");
+        assertEquals(45000, move.get("timeoutMs").getAsInt());
+        assertEquals(45.5, move.get("distance").getAsDouble());
+        run(2, "move", "--direction", "forward", "--ticks", "401");
+        run(2, "move", "--direction", "forward", "--distance", "0");
+        assertEquals(30000, run(0, "dig", "--x", "0", "--y", "99", "--z", "1").get("timeoutMs").getAsInt());
+        assertEquals(120000, run(0, "goto", "--x", "0", "--y", "99", "--z", "1", "--timeout-ms", "120000").get("timeoutMs").getAsInt());
+        run(2, "goto", "--x", "0", "--y", "99", "--z", "1", "--timeout-ms", "120001");
+    }
+
+    @Test
+    void forwardsRawLogsAndFullWidthEventCursors() throws Exception {
+        open("observe");
+        assertEquals(JsonParser.parseString("{raw:true,limit:4096}"), run(0, "logs", "--raw", "--limit", "4096"));
+        run(2, "logs", "--limit", "4097");
+        assertEquals(Long.MAX_VALUE, run(0, "events", "--after", Long.toString(Long.MAX_VALUE)).get("after").getAsLong());
+        run(2, "events", "--after", "9223372036854775808");
+        run(2, "events", "--after", "-1");
+        run(2, "events", "--after", "0.5");
     }
 
     @Test

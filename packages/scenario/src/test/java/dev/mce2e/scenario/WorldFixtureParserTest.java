@@ -107,7 +107,7 @@ class WorldFixtureParserTest {
         assertThrows(FixtureFormatException.class, () -> WorldFixtureParser.parse(
                 "{\"source\":\"template\",\"worldName\":\"w\",\"template\":\"void\",\"runtime\":{\"gamerules\":{\"Bad-Rule\":true}}}", "x"));
         assertThrows(FixtureFormatException.class, () -> WorldFixtureParser.parse(
-                "{\"source\":\"template\",\"worldName\":\"w\",\"template\":\"void\",\"runtime\":{\"time\":24001}}", "x"));
+                "{\"source\":\"template\",\"worldName\":\"w\",\"template\":\"void\",\"runtime\":{\"time\":-1}}", "x"));
         assertThrows(FixtureFormatException.class, () -> WorldFixtureParser.parse(
                 "{\"source\":\"template\",\"worldName\":\"w\",\"template\":\"void\",\"runtime\":{\"weather\":\"snow\"}}", "x"));
         assertThrows(FixtureFormatException.class, () -> WorldFixtureParser.parse(
@@ -126,6 +126,31 @@ class WorldFixtureParserTest {
                 "{\"source\":\"template\",\"worldName\":\"w\",\"template\":\"void\",\"runtime\":{\"commands\":[1]}}", "x"));
         assertThrows(FixtureFormatException.class, () -> WorldFixtureParser.parse(
                 "{\"source\":\"template\",\"worldName\":\"w\",\"template\":\"void\",\"runtime\":{\"commands\":[\"  \"]}}", "x"));
+    }
+
+    @Test
+    void acceptsMultiDayClockTicksThroughTimeCommandMaximum() {
+        String json = """
+                {"source":"template","worldName":"w","template":"void","runtime":{"time":%d}}
+                """;
+        for (long time : new long[]{0, 24_001, Integer.MAX_VALUE}) {
+            assertEquals(time, WorldFixtureParser.parse(json.formatted(time), "x").runtime().time());
+        }
+        assertThrows(FixtureFormatException.class, () -> WorldFixtureParser.parse(json.formatted(2_147_483_648L), "x"));
+    }
+
+    @Test
+    void canonicalizesVanillaRulesButKeepsModNamespacesAndRejectsAliases() {
+        String json = """
+                {"source":"template","worldName":"w","template":"void","runtime":{"gamerules":{
+                  "minecraft:advance_time":false,"%s":3}}}
+                """;
+        var rules = WorldFixtureParser.parse(json.formatted("demo-mod:custom/v2.rate"), "x").runtime().gamerules();
+        assertEquals("false", rules.get("advance_time"));
+        assertEquals("3", rules.get("demo-mod:custom/v2.rate"));
+        for (String key : new String[]{"advance_time", "mod:", ":path", "a:b:c", "rule other"}) {
+            assertThrows(FixtureFormatException.class, () -> WorldFixtureParser.parse(json.formatted(key), "x"), key);
+        }
     }
 
     @Test

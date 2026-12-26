@@ -2,6 +2,12 @@
 
 Minecraft Java Edition 向け E2E / agent テスト基盤（開発中）。
 
+## Stage 16：非表示起動と操作・読み取りの制限を見直す
+
+通常表示のクライアントと同時に起動したとき、SDL のマウス位置フラグだけで非表示起動を拒否していた。`MOUSE_FOCUS` と入力フォーカスを区別し、非表示・フォーカス不可・マウスの捕捉なしを起動後も検査する。通常表示にはこの判定を適用しない。
+
+[統合](packages/scenario/examples/limits-integrated.json)・[専用](packages/scenario/examples/limits-dedicated.json) の例は `--headless --test-mod` を付けて実行する。未登録チェストの保存値、機械の仮想ボタンと長いドラッグ、素手での採掘、14 ブロックの歩行などを同じワールドで確かめる。[判断一覧と実測結果](docs/stage16/README.md)を参照。
+
 ## Stage 15：保存 NBT を全項目読み、ドラッグの途中経過を確かめる
 
 `drive read`、シナリオの `assertServer`、サーバーの `POST /read` は、キー名や文字列の内容で保存データを除外しない。`fields` の指定は不要。古い指定を残しても同じ全項目が対象になる。読み取り方法と上限は[サーバーの保存データを読む](#サーバーの保存データを読む)を参照。
@@ -28,7 +34,7 @@ java -jar $jar drive mouse --mode drag --x 223 --y 199 --points '[{"x":262,"y":1
 {"action":"mouse","mode":"drag","x":223,"y":199,"points":[{"x":262,"y":199},{"x":301,"y":199},{"x":339,"y":199}],"ticks":1,"expect":{"handled":true,"points":3,"ticks":3}}
 ```
 
-`POST /mouse` の `mode:drag` は始点でボタンを押し、`points` の各点で `mouseDragged` に座標と前の点からの差を渡し、終点で離す。点数は始点を除いて 1～120。`ticks` は点間のクライアント tick 数（既定 1）で、点数との積は 120 以下。全点を押下前に検査する。GUI 座標で指定し、上の例は 1280×720、GUI スケール 2 の機械画面用。画面を切り替えたり、別の入力や撮影を並行させたりしないこと。
+`POST /mouse` の `mode:drag` は始点でボタンを押し、`points` の各点で `mouseDragged` に座標と前の点からの差を渡し、終点で離す。点数は始点を除いて 1～400。`ticks` は点間のクライアント tick 数（既定 1）で、点数との積は 400 以下。全点を押下前に検査する。GUI 座標で指定し、上の例は 1280×720、GUI スケール 2 の機械画面用。画面を切り替えたり、別の入力や撮影を並行させたりしないこと。
 
 間隔と距離を変えて速度依存の挙動を調べられる。指定点の間は補間せず、実時間や OS のマウス状態、デバイスのポーリング周期は再現しない。`handled` は終点の解放イベントへの応答。移動途中の効果は `waitForEvent`、最終状態は `assertServer` などで確認する。`operate --op drag` は従来どおり ID 間の意味上の移動。
 
@@ -51,6 +57,8 @@ foreach ($mode in "integrated", "dedicated") {
 ### 自動推定と明示登録
 
 クライアントの `POST /infer` に `{}` を渡すと、画面クラス、タイトル、メニュータイプと `elements` の一覧を返す。セレクタを指定すると一致する `element` を返す。`source:inferred` は自動取得、`source:explicit` は `SemanticUi` で登録した情報。登録済みの要素では明示情報を優先する。安定した ID や独自操作が必要な場合だけ登録すればよい。
+
+`click` と `hover` では同名の Widget と描画文字が重なっても、操作に使える候補が 1 件ならそれを選ぶ。読み取り時や操作候補が複数あるときは `ambiguous`。明示登録が操作を禁止している場合は自動取得した別要素で代用しない。`click --path virtual/power` のように登録された仮想領域のパスも使える。
 
 ```powershell
 function drive { java -jar $jar drive @args }
@@ -77,7 +85,7 @@ drive read --target blockEntity --x 0 --y 100 --z 2
 
 `waitForInferred` は条件を満たすまで待つ。`assertInferred` は即時照合、`clickInferred` と `hover` は 1 回だけ操作する。`expect` は応答全体に対する部分一致で、`success:true` が既定。配列は長さと順序も照合する。文字列は言語設定で変わるため、選べるなら `labelKey` や `id` を使う。
 
-要素は `kind`, `slot`, `labelKey`, `text`, `id`, `path`, `x` と `y` で絞り込む。条件はすべて完全一致。候補が複数なら明示登録を優先し、それでも複数なら `ambiguous` を返す。`slot` はメニュー全体での通し番号で、プレイヤーのインベントリ内の番号とは限らない。`hover` とクリックに座標だけを指定すると、その GUI 座標に直接入力する。操作結果の `element` は操作前の値なので、効果は別の読み取りで確認する。
+要素は `kind`, `slot`, `labelKey`, `text`, `id`, `path`, `x` と `y` で絞り込む。条件はすべて完全一致。候補が複数なら明示登録を優先し、操作では対象にできない候補を除く。それでも複数なら `ambiguous` を返す。`slot` はメニュー全体での通し番号で、プレイヤーのインベントリ内の番号とは限らない。`hover` とクリックに座標だけを指定すると、その GUI 座標に直接入力する。操作結果の `element` は操作前の値なので、効果は別の読み取りで確認する。
 
 `Screen.children()` からたどれる Widget と `SlotWidget` を対象にする。`kind:text` と `kind:tooltip` は直近の画面で標準の文字描画処理を通った行で、座標は変換後の描画原点を GUI 単位で丸めた値。ツールチップは遅延描画された行を区別する。完全にクリップされた行は除くが、後の描画で覆われたかは判定しない。画像化した文字や独自 GPU 描画は読めない。文字の描画位置だけではクリック可能とは判断しない。ログイン画面など入力値や機密情報を含む画面での取得・結果の共有は避ける。
 
@@ -85,7 +93,9 @@ drive read --target blockEntity --x 0 --y 100 --z 2
 
 ### サーバーの保存データを読む
 
-`POST /read` は認証済みの読み取り専用 API。接続プレイヤーが 1 人のときにサーバースレッドで取得し、未ロードのチャンクを新たに読み込まない。全項目とは Minecraft と Mod が保存 API に出力した内容を指す。任意の Java フィールド、ディスク上のファイル全体、未ロードのエンティティは対象外。
+`POST /read` は認証済みの読み取り専用 API。サーバースレッドで取得し、未ロードのチャンクを新たに読み込まない。全項目とは Minecraft と Mod が保存 API に出力した内容を指す。任意の Java フィールド、ディスク上のファイル全体、未ロードのエンティティは対象外。
+
+`player`（`--player`）に名前または UUID を指定できる。省略時は接続が 1 人ならその人を基準にする。`target:player` で基準が決まらなければ `single_player_required`、指定した人がいなければ `player_not_found`。それ以外の対象は `dimension`（`--dimension`）、基準プレイヤーの現在地、overworld の順に選ぶ。存在しない次元は `dimension_not_found`。同じ次元に基準がないときの種類検索は候補が 1 体なら成功し、複数なら `ambiguous_entity`。その場合は `entityId` を指定する。
 
 | `target` | 指定 | `state` の内容 |
 | --- | --- | --- |
@@ -103,7 +113,7 @@ drive read --target blockEntity --x 0 --y 100 --z 2 --max-bytes 8388608 --max-de
 {"action":"assertServer","target":"blockEntity","x":0,"y":100,"z":2,"maxDepth":96,"expect":{"truncated":false,"state":{"phase":10,"energy":40}}}
 ```
 
-`assertServer` は応答が一致するまで待つ。`drive read` は 1 回だけ読む。`/inspect` は Mod が登録した意味値を読む別の API で、保存値と異なる計算結果の検証などに使える。
+`assertServer` は応答が一致するまで待つ。`drive read` は 1 回だけ読む。`/inspect` は登録した意味値を優先して読む別の API で、保存値と異なる計算結果の検証などに使える。
 
 | リクエスト / drive | 既定 | 指定範囲 |
 | --- | ---: | ---: |
@@ -151,13 +161,13 @@ java -jar $jar run --scenario packages/scenario/examples/machine-dedicated.json 
 ]
 ```
 
-[Inspectable](packages/protocol/src/main/java/dev/mce2e/protocol/Inspectable.java) を実装した BlockEntity だけが `inspectState()` で選んだ値を公開する。`POST /inspect` はサーバースレッド上で、接続中の 1 人のプレイヤーと同じディメンションの読み込み済み座標を調べる。未ロードのチャンクは読み込まず、任意の NBT は返さない。`drive inspect` は一度読み、シナリオの `inspect` は `expect` の部分一致を待つ。
+[Inspectable](packages/protocol/src/main/java/dev/mce2e/protocol/Inspectable.java) を実装した BlockEntity では `inspectState()` の値を返す（`source:explicit`）。それ以外の BlockEntity では保存 NBT を返す（`source:nbt`、`truncated` を確認）。接続が 1 人なら現在の次元、それ以外は overworld の読み込み済み座標だけを調べる。次元や読み取り予算を指定するには `read` を使う。`drive inspect` は一度読み、シナリオの `inspect` は `expect` の部分一致を待つ。
 
 ### Widget のない画面を操作する
 
 [MachineScreen](packages/test-mod/src/main/java/dev/mce2e/testmod/MachineScreen.java) は `SemanticUi.virtual(screen, supplier)` で `Region` の一覧を登録し、画面を閉じるときに `SemanticUi.remove(screen)` で解除する。各領域は `Info`、GUI 座標の矩形、操作関数から成る。関数は `(op, amount, target)` を受け取り、受付時は `null`、拒否時は理由の文字列を返す。表示専用なら `actionable=false` とし、関数を省略できる。
 
-`GET /screen` のルート直下に `kind:virtual` として表示する。操作には `path` ではなく一意の `id` を使う。`POST /semantic` に `op` を加えると操作し、省略すると読み取る。シナリオでは `operate` に同じ引数を渡す。
+`GET /screen` のルート直下に `kind:virtual` として表示する。`click` では `virtual/<id>` のパスも使える。意味操作では一意の `id` を指定する。`POST /semantic` に `op` を加えると操作し、省略すると読み取る。シナリオでは `operate` に同じ引数を渡す。
 
 | ID | drive の例 | 操作 |
 | --- | --- | --- |
@@ -299,7 +309,7 @@ try {
 
 - リクエスト例：`{"after":12,"type":"block_place","limit":50}`。`after` は排他的で既定 0。`type` は完全一致、省略すると全種類。`limit` は 1～512、既定 100。直近だけなら `{"tail":true,"limit":10}`。`tail` と `after` / `type` は併用しない。
 - `data.events` は `{seq,timeMs,type,data}` の古い順の配列。`timeMs` は記録時の Unix 時刻（ミリ秒）。`oldest` は保持範囲の先頭、`latest` は最新の連番。ページを進めるときは同じ条件の `next` を次の `after` に渡す。`latest` を使うとページの残りを読み飛ばす。
-- 論理側ごとに 4096 件をメモリに保持する。上限を超えると最古から捨て、`dropped` に要求位置から欠けた件数を返す。種類で絞る前の数で、`tail` では意図して省いた分は数えない。欠落時は「発生しなかった」と判断せず再現する。
+- 論理側ごとに 最大 4096 件、種類と JSON データは合計 33,554,432 文字までをメモリに保持する。上限を超えると最古から捨て、`dropped` に要求位置から欠けた件数を返す。種類で絞る前の数で、`tail` では意図して省いた分は数えない。欠落時は「発生しなかった」と判断せず再現する。
 - 連番は JVM 内の各側で 1 から始まる。統合でも両側の番号は比較できない。ワールド切り替えでは同じ JVM の履歴が残る。再起動後は読み直す。最新より先の `after` はエラー。`drive events` の既定はクライアント（サーバーだけがあるときはサーバー）。
 
 | 種類 | 側 | 記録する内容 |
@@ -326,7 +336,7 @@ GameEvents.emit("example:charged", Map.of("x", 7, "energy", 80));
 GameEvents.emitClient("example:panel", Map.of("tab", "energy"));
 ```
 
-種類は 1～128 文字。独自の種類には Mod ID の接頭辞を推奨する。データは文字列・数値・真偽値・リスト・マップなど JSON にできる小さな値を渡す。発行時にコピーし、JSON が 8192 文字を超えたら `{"truncated":true}` で置き換える。チャットや独自データはローカルの診断に残るので秘密を入れない。
+`after` は 0 から最新までの 64 bit 整数。種類は 1～4096 文字。独自の種類には Mod ID の接頭辞を推奨する。データは文字列・数値・真偽値・リスト・マップなど JSON にできる小さな値を渡す。発行時にコピーし、JSON が 65536 文字を超えたら `{"truncated":true}` で置き換える。チャットや独自データはローカルの診断に残るので秘密を入れない。
 
 ```json
 [
@@ -349,7 +359,7 @@ GameEvents.emitClient("example:panel", Map.of("tab", "energy"));
 
 - 読み込み済みの地形を A* で最大 4096 地点探索する。東西南北、上下差 1 まで。支持面、衝突、ジャンプ時の頭上の空間を調べる。視点を変え、前進と必要なときだけジャンプを入力する。座標の書き換えやテレポートはしない。
 - クライアントで目標中心から水平 0.25 未満、高さ差 0.05 未満に着地して減速後、サーバーの `/gameplay` に `{"action":"position"}` を送り、接地と XYZ を切り下げたブロック座標を確認する。接続プレイヤーは 1 人が前提。`serverConfirmed:true` と `server` の実座標が成功の証拠になる。
-- `timeoutMs` は移動に対して 1～60000 ms、既定 15000 ms。別途サーバー反映を約 1 秒再確認する（HTTP 応答待ちは別）。`server_unconfirmed` はサーバー側で確認できなかった場合。`unreachable` は経路なし、探索上限、または waypoint に 40 tick 以内に到達できなかった場合。`timeout` は時間切れ、`screen_open` は GUI が開いている場合。
+- `timeoutMs` は移動に対して 1～120000 ms、既定 15000 ms。別途サーバー反映を約 1 秒再確認する（HTTP 応答待ちは別）。`server_unconfirmed` はサーバー側で確認できなかった場合。`unreachable` は経路なし、探索上限、または waypoint に 40 tick 以内に到達できなかった場合。`timeout` は時間切れ、`screen_open` は GUI が開いている場合。
 - 期待する失敗は `"expect":{"success":false,"reason":"unreachable"}` と書く。CLI は失敗時に終了コード 1、`--json` では `data.reason` を返す。
 - 通常の陸上歩行が対象。泳ぎ、飛行、はしご、ドアの開閉、ブロックを掘る・積む操作、危険地形の評価、動的な再探索は行わない。特殊な当たり判定の Mod ブロックや動く障害物では停止する場合がある。
 
@@ -828,9 +838,9 @@ suite の共通情報と区間別成果物は [suite 実行](#suite-実行) を�
 | `waitForSemantic` / `assertSemantic` / `clickSemantic` | `id`、任意 `expect` / `timeoutMs`（10000） | 意味情報を待機 / 即時照合 / 照合後クリック |
 | `record` | `mode`: `start` / `frames` / `ticks` / `stop`、任意 `timeoutMs`（60000） | 録画開始 / 指定枚数の取り込み / tick ごとの同期収録 / AVI 確定 |
 | `operate` | `id`, `op`, 操作により `amount` / `target` | 仮想要素の操作。拒否の検証には `expect` を指定 |
-| `inspect` | 整数 `x`, `y`, `z`、任意 `expect` / `timeoutMs` | サーバーの公開状態の部分一致を待つ |
+| `inspect` | 整数 `x`, `y`, `z`、任意 `expect` / `timeoutMs` | サーバーの公開値または保存 NBTの部分一致を待つ |
 | `waitForInferred` / `assertInferred` / `clickInferred` / `hover` | `kind`, `slot`, `labelKey`, `text`, `id`, `path`, `x` と `y` など。任意 `expect`, `timeoutMs` | 要素の待機 / 即時照合 / クリック / マウス移動 |
-| `assertServer` | `target`, 対象に応じた引数、任意 `maxBytes`, `maxDepth`, `maxNodes`, `expect`, `timeoutMs` | `/read` の応答が一致するまで待機 |
+| `assertServer` | `target`, 対象に応じた引数、任意 `player`, `dimension`（player 対象以外）, `maxBytes`, `maxDepth`, `maxNodes`, `expect`, `timeoutMs` | `/read` の応答が一致するまで待機 |
 | `waitForElement` | selector, 任意 `timeoutMs`（30000） | `/screen` に要素が現れ、enabled になるまで待つ |
 | `click` | selector, 任意 `timeoutMs`（10000） | 要素を待ってから `/click` を呼ぶ |
 | `type` | selector, `text`, 任意 `timeoutMs`（10000） | テキスト入力欄を待ってから `/text` を呼ぶ。`text` は空文字可 |
@@ -841,7 +851,7 @@ suite の共通情報と区間別成果物は [suite 実行](#suite-実行) を�
 | `look` / `move` / `interact` / `place` / `dig` / `attack` / `give` / `teleport` | 下表の引数、任意 `expect` | ワールドを操作し、応答を検査 |
 | `observe` | `target` と必要な引数、任意 `expect` | ブロック、個体、手持ちの状態を待つ |
 | `waitFrames` / `bench` | `frames` | 描画の完了を待つ／描画間隔を測る |
-| `logs` | 任意 `level`, `mod`, `limit` | クライアントログを抽出する |
+| `logs` | 任意 `level`, `mod`, `limit`, `raw` | クライアントログを抽出する |
 | `command` | `command`, 任意 `timeoutMs`（15000）, `allowFailure`（false） | サーバーブリッジを待ってから `/command` を呼ぶ |
 | `assertState` | `client` / `server` の少なくとも一方 | 現在の state を即時検査する。不一致なら失敗 |
 | `expectScreenshot` | `name`, `settleFrames`, `freezePanorama`, 任意 `channelThreshold`（8）, `maxDiffPixelRatio`（0.001）, `region`, `masks` | 撮影して snapshot と比較する。`settleFrames` は 0〜120 |
@@ -873,9 +883,9 @@ suite の共通情報と区間別成果物は [suite 実行](#suite-実行) を�
 | 操作 | 主な引数 | 判定 |
 | --- | --- | --- |
 | `look` | `yaw`, `pitch` | 適用後の角度を読み直す。上下は −90〜90 度 |
-| `move` | `direction`: `forward` / `back` / `left` / `right`、`distance` または `ticks` | 開始時の向きに沿った実移動量を測る。上限 60 tick、10 ブロック。未達は `distance_not_reached`。経路探索はしない |
+| `move` | `direction`: `forward` / `back` / `left` / `right`、`distance` または `ticks` | 開始時の向きに沿った実移動量を測る。距離は正の有限値。1～400 tick、距離だけなら `ceil(distance × 6)` を 60～400 に収める。未達は `distance_not_reached`。経路探索はしない |
 | `place` | 設置先 `x,y,z`、支持面 `face`、任意 `block` | メインハンドのブロックを設置し、対象セルの ID を確認 |
-| `dig` | `x,y,z`、任意 `face` | 破壊後の空気を確認。連続採掘は最大 70 tick |
+| `dig` | `x,y,z`、任意 `face` | 破壊後の空気を確認。連続採掘は最大 400 tick |
 | `interact` | `target: block` と座標、または `target: entity` と `entity` / `entityId` | 右クリックをゲームが受け付けた後、対象を読み直す。目的の変化は `observe` で検査する |
 | `attack` | 種類 `entity` または個体 `entityId` | 体力減少または死亡を最大 30 tick 待つ。最大ダメージを検査する場合は攻撃前にサーバーの `players[].attackReady` が true になるまで待つ |
 | `give` | `item`、任意 `count`, `slot` | サーバーで所持品を更新する。別のアイテムが入ったスロットは拒否 |
@@ -889,10 +899,10 @@ suite の共通情報と区間別成果物は [suite 実行](#suite-実行) を�
 
 ### 入力とフレーム観測
 
-- `key` は `mode: press`（既定）/ `release` / `hold`、`mouse` はこれらに加え `click`（既定）と GUI の `drag`（経路 `points` 必須）に対応する。`hold` は `ticks: 1..120` を指定し、解放後に応答する。GUI のマウスには GUI 座標 `x,y`、HUD には照準を使う。`button` は `left` / `right` / `middle`。HUD のキーは `KeyboardHandler`、マウスは OS のグラブを避けるため `KeyMapping` の経路を使う。`handled` は入力受付であり、結果は画面や対象の状態で確認する。[入力の例と制限](docs/stage9/input.md)
+- `key` は `mode: press`（既定）/ `release` / `hold`、`mouse` はこれらに加え `click`（既定）と GUI の `drag`（経路 `points` 必須）に対応する。`hold` は `ticks: 1..400` を指定し、解放後に応答する。GUI のマウスには GUI 座標 `x,y`、HUD には照準を使う。`button` は `left` / `right` / `middle`。HUD のキーは `KeyboardHandler`、マウスは OS のグラブを避けるため `KeyMapping` の経路を使う。`handled` は入力受付であり、結果は画面や対象の状態で確認する。[入力の例と制限](docs/stage9/input.md)
 - `waitFrames` は `RenderFrameEvent.Post` の回数で待つ。`bench` は最初の描画を起点に次の `frames` 回の間隔を測り、平均、最小、最大、p95（ms）と FPS を返す。どちらも `frames: 1..10000`。ゲーム tick や GPU 単体の処理時間とは異なる。
-- `logs` はクライアントログ末尾 1 MiB から `level` 以上、`mod` に該当する最新 `limit` 件（既定 40、最大 200）を取り出す。Mod のクラス名、ロガー名、マーカーで照合するため、共有ロガーでは帰属を断定できない。失敗時は取得可能な WARN 以上を `diagnostics.json` の `clientLogs` に記録する。[観測 API の仕様](docs/stage9/observe.md)
-- 新しい操作の `timeoutMs` は既定 10000、上限 120000。ゲーム側にも個別の上限がある。ステップごとの応答は `result.json` の `steps[].details.result` に残す。
+- `logs` はクライアントログ末尾 1 MiB から `level` 以上、`mod` に該当する最新 `limit` 件（既定 40、最大 4096）を取り出す。`raw:true`（`drive logs --raw`）でマスクと行の短縮を解除できる。秘密やパスが残り得るので、結果をそのまま共有しない。自動診断は従来どおりマスクする。Mod のクラス名、ロガー名、マーカーで照合するため、共有ロガーでは帰属を断定できない。失敗時は取得可能な WARN 以上を `diagnostics.json` の `clientLogs` に記録する。[観測 API の仕様](docs/stage9/observe.md)
+- 新しい操作の `timeoutMs` は原則 10000 ms（`key` の拡張操作・`mouse`・`move`・`dig` は 30000 ms、`goto` は 15000 ms、`record` は 60000 ms）、上限 120000。ゲーム側にも個別の上限がある。ステップごとの応答は `result.json` の `steps[].details.result` に残す。
 
 ### 要素 selector
 
@@ -999,9 +1009,9 @@ fixture JSON のルートに `"hudStabilize": false` を指定すると、次の
 
 | フィールド | 内容 |
 | --- | --- |
-| `gamerules` | オブジェクト。キーは 26.4.1 の gamerule ID（例: `advance_time`, `advance_weather`, `spawn_mobs`, `keep_inventory`, `mob_griefing`）。値は文字列・数値・真偽値 |
+| `gamerules` | オブジェクト。キーは 26.4.1 の gamerule ID（例: `advance_time`, `advance_weather`, `spawn_mobs`, `keep_inventory`, `mob_griefing`）。`minecraft:` は省略でき、Mod の名前空間も指定できる。同じ ID の二重指定は不可。値は文字列・数値・真偽値 |
 | `commands` | 文字列配列。サーバーコンソールのコマンド。`spawnPoint` の後、プレイヤー teleport の前に実行する。足場作りなどに使う |
-| `time` | 0〜24000 |
+| `time` | 0〜2147483647 tick。1 日を超える値も指定可 |
 | `weather` | `clear` / `rain` / `thunder` |
 | `tickFreeze` | true で tick を固定 |
 | `spawnPoint` | `{ "x": int, "y": int, "z": int, "yaw": number?, "pitch": number? }` |
@@ -1259,7 +1269,7 @@ java -jar packages/runner-cli\build\libs\runner-cli-0.2.0-all.jar run `
 { "key": "tab", "modifiers": ["shift"], "repeat": false }
 ```
 
-`/key` の `key` は `escape`, `tab`, `enter`/`return`, `space`, `backspace`, `delete`, `up`, `down`, `left`, `right`, `home`, `end`, `page_up`/`pageup`, `page_down`/`pagedown`, `insert`, `a`-`z`, `0`-`9`, `shift`, `ctrl`, `alt`, `f1`, `f5`。`modifiers` は `shift`, `ctrl`/`control`, `alt`, `super`/`meta`。
+`/key` の `key` は `escape`, `tab`, `enter`/`return`, `space`, `backspace`, `delete`, `up`, `down`, `left`, `right`, `home`, `end`, `page_up`/`pageup`, `page_down`/`pagedown`, `insert`, `a`-`z`, `0`-`9`, `shift`, `ctrl`, `alt`, `f1`, `f5` のほか、SDL がスキャンコードとキーコードを解決できる名前（例: `F8`）。`modifiers` は `shift`, `ctrl`/`control`, `alt`, `super`/`meta`。
 
 `/click` は対象の中心座標で左クリックを合成する（`InputType.MOUSE` に切り替え、`mouseClicked` を呼ぶ）。画面が変わらなかった場合だけ、対象の祖先コンテナへフォーカスを伝播し、`mouseReleased` を行う。
 
@@ -1304,7 +1314,7 @@ java -jar packages/runner-cli\build\libs\runner-cli-0.2.0-all.jar run `
 | GET | `/health` | プロトコルバージョン、side、Mod 情報 |
 | GET | `/state` | tick、ディメンション、プレイヤー一覧、時刻、天候、seed、難易度、ゲームモード、gamerule、スポーン地点 |
 | POST | `/gameplay` | プレイヤー 1 人に対する `give` / `teleport` / `position` |
-| POST | `/inspect` | 指定座標の BlockEntity が公開した状態を取得 |
+| POST | `/inspect` | 指定座標の BlockEntity の公開値または保存 NBT を取得 |
 | POST | `/read` | ワールド、プレイヤー、エンティティ、BlockEntity の状態を読み取り専用で取得 |
 | POST | `/events` | サーバーイベントの連番差分 |
 | GET | `/packs` | 読み込んだデータパックの ID |
@@ -1617,7 +1627,7 @@ Stage 2 の実レスポンスは `docs/stage2/` に保存している（トー�
 - サンプルのワールド撮影は、チャンク端の描画タイミング差を避けるため、低ビューディスタンス・低 FPS・固定プラットフォームを見下ろす構図にしている。一般的なワールドの見た目を評価する用途ではない。
 - snapshot 比較は矩形領域と除外マスクに対応する。テキストや画像の意味比較はない。
 - `settleFrames` は 0〜120。サンプルは条件待ちの後に 2 フレームだけ待つ。
-- HUD へのキー・マウス操作はゲーム内入力を使い、OS の物理デバイスは操作しない。経路探索やマウスのドラッグ、スクロールは対象外。
+- HUD へのキー・マウス操作はゲーム内入力を使い、OS の物理デバイスは操作しない。`goto` の歩行経路探索や GUI の `mouse --mode drag` は使える。スクロールは登録された意味操作に限る。
 - UI ツリーは `Screen.children()` のインタラクティブ要素が対象で、装飾用の描画要素は含まない。`labelKey` は翻訳コンテンツを持つ要素にのみ付き、リテラル文字列には付かない。`labelKey` は一意とは限らないため、必要なら `path` を使う。
 - スクリーンショットはウィンドウ全体のフレームバッファ（ワールド＋HUD＋Screen）を対象とし、クロップや GUI 非表示のオプションはない。
 - `freezePanorama:true` はタイトル画面のパノラマ回転を止めたままにする。実行間の固定には profile の `panoramaScrollSpeed:0.0` も使う。

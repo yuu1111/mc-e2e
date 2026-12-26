@@ -20,7 +20,7 @@ import java.util.regex.Pattern;
 
 public final class WorldFixtureParser {
     private static final Pattern SAFE_NAME = Pattern.compile("[A-Za-z0-9._-]+");
-    private static final Pattern RULE_NAME = Pattern.compile("[a-z0-9_]+");
+    private static final Pattern RULE_NAME = Pattern.compile("(?:[a-z0-9_.-]+:)?[a-z0-9_./-]+");
     private static final Pattern SLOT_NAME = Pattern.compile("hotbar\\.[0-8]|inventory\\.(?:[0-9]|1[0-9]|2[0-6])|armor\\.(?:head|chest|legs|feet)|offhand");
     private static final Pattern ITEM = Pattern.compile("[a-z0-9_.-]+:[a-z0-9_./-]+(?:\\s+(?:[1-9]|[1-9][0-9]))?");
 
@@ -126,7 +126,10 @@ public final class WorldFixtureParser {
                 if (!RULE_NAME.matcher(ruleName).matches()) {
                     throw new FixtureFormatException(context + ": invalid gamerule name '" + ruleName + "'");
                 }
-                gamerules.put(ruleName, scalarString(entry.getValue(), context + ".gamerules." + ruleName));
+                String id = ruleName.startsWith("minecraft:") ? ruleName.substring("minecraft:".length()) : ruleName;
+                if (gamerules.putIfAbsent(id, scalarString(entry.getValue(), context + ".gamerules." + ruleName)) != null) {
+                    throw new FixtureFormatException(context + ": duplicate gamerule '" + id + "'");
+                }
             }
         }
         List<String> commands = new ArrayList<>();
@@ -145,8 +148,8 @@ public final class WorldFixtureParser {
             }
         }
         Long time = optionalLong(object, "time", context);
-        if (time != null && (time < 0 || time > 24_000)) {
-            throw new FixtureFormatException(context + ": 'time' must be between 0 and 24000");
+        if (time != null && (time < 0 || time > Integer.MAX_VALUE)) {
+            throw new FixtureFormatException(context + ": 'time' must be between 0 and " + Integer.MAX_VALUE);
         }
         String weatherText = optionalString(object, "weather", context);
         WorldFixture.Weather weather = weatherText == null ? null : parseWeather(weatherText, context);

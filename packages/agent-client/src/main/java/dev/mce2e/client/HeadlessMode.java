@@ -19,7 +19,7 @@ public final class HeadlessMode {
     private static volatile boolean showSuppressed;
     private static volatile long handle;
     private static volatile String failure;
-    private static volatile boolean focusLogged;
+
     private static volatile boolean urlMixinActive;
     private static volatile boolean messageBoxMixinActive;
     private static volatile boolean mouseHandlerMixinActive;
@@ -92,6 +92,9 @@ public final class HeadlessMode {
         }
         long flags = SDLVideo.SDL_GetWindowFlags(windowHandle);
         validateFlags(flags);
+        if ((flags & SDLVideo.SDL_WINDOW_MOUSE_FOCUS) != 0) {
+            LOGGER.info("mc-e2e headless mouse focus only: flags=0x{}", Long.toHexString(flags));
+        }
         handle = windowHandle;
         active = true;
         LOGGER.info("mc-e2e headless mode active: handle={} flags=0x{}", windowHandle, Long.toHexString(flags));
@@ -113,16 +116,10 @@ public final class HeadlessMode {
             SDLVideo.SDL_SetWindowMouseGrab(handle, false);
             SDLMouse.SDL_SetWindowRelativeMouseMode(handle, false);
         }
-        if ((flags & SDLVideo.SDL_WINDOW_INPUT_FOCUS) != 0L) {
-            if (!focusLogged) {
-                focusLogged = true;
-                LOGGER.warn("mc-e2e headless window reported input focus flags 0x{} (Window.isFocused={})",
-                        Long.toHexString(flags), minecraft.getWindow().isFocused());
-            }
-            if (!SDLVideo.SDL_HideWindow(handle)) {
-                failAndStop(minecraft, "headless window gained input focus and could not be hidden: " + safeError());
-                return;
-            }
+        try {
+            validateFlags(SDLVideo.SDL_GetWindowFlags(handle));
+        } catch (IllegalStateException e) {
+            failAndStop(minecraft, e.getMessage());
         }
     }
 
@@ -138,10 +135,15 @@ public final class HeadlessMode {
         if ((flags & SDLVideo.SDL_WINDOW_HIDDEN) == 0L) {
             throw new IllegalStateException("HEADLESS_FAILED: window is not hidden (flags=0x" + Long.toHexString(flags) + ")");
         }
-        if ((flags & (SDLVideo.SDL_WINDOW_INPUT_FOCUS | SDLVideo.SDL_WINDOW_MOUSE_FOCUS)) != 0L) {
+        // MOUSE_FOCUS alone describes pointer location, not keyboard focus or mouse capture.
+        if ((flags & SDLVideo.SDL_WINDOW_NOT_FOCUSABLE) == 0L) {
+            throw new IllegalStateException("HEADLESS_FAILED: window is focusable");
+        }
+        if ((flags & SDLVideo.SDL_WINDOW_INPUT_FOCUS) != 0L) {
             throw new IllegalStateException("HEADLESS_FAILED: window still has focus (flags=0x" + Long.toHexString(flags) + ")");
         }
-        if ((flags & SDLVideo.SDL_WINDOW_MOUSE_GRABBED) != 0L) {
+        if ((flags & (SDLVideo.SDL_WINDOW_MOUSE_GRABBED | SDLVideo.SDL_WINDOW_MOUSE_CAPTURE
+                | SDLVideo.SDL_WINDOW_MOUSE_RELATIVE_MODE)) != 0L) {
             throw new IllegalStateException("HEADLESS_FAILED: window still has mouse grab (flags=0x" + Long.toHexString(flags) + ")");
         }
         if ((flags & SDLVideo.SDL_WINDOW_FULLSCREEN) != 0L) {

@@ -31,7 +31,12 @@ final class ClientLogs {
     private ClientLogs() {}
 
     static JsonObject read(Path path, JsonObject request) {
-        int limit = Observation.positiveInt(request, "limit", 40, 200);
+        int limit = Observation.positiveInt(request, "limit", 40, 4096);
+        if (request.has("raw") && (!request.get("raw").isJsonPrimitive()
+                || !request.getAsJsonPrimitive("raw").isBoolean())) {
+            throw BridgeException.badRequest(Protocol.INVALID_REQUEST, "raw must be a boolean");
+        }
+        boolean raw = request.has("raw") && request.get("raw").getAsBoolean();
         String level = option(request, "level", "TRACE").toUpperCase(Locale.ROOT);
         int minimum = LEVELS.indexOf(level);
         if (minimum < 0) throw BridgeException.badRequest(Protocol.INVALID_REQUEST, "Unknown log level");
@@ -54,11 +59,11 @@ final class ClientLogs {
                 if (!classes.contains(logger) && !logger.toLowerCase(Locale.ROOT).contains(mod)
                         && (marker == null || !marker.equalsIgnoreCase(mod))) return;
                 JsonObject item = new JsonObject();
-                item.addProperty("time", safe(entry.group(1)));
+                item.addProperty("time", raw ? entry.group(1) : safe(entry.group(1)));
                 item.addProperty("level", entry.group(2));
-                item.addProperty("logger", safe(logger));
-                if (marker != null && !marker.isEmpty()) item.addProperty("marker", safe(marker));
-                item.addProperty("message", safe(entry.group(5)));
+                item.addProperty("logger", raw ? logger : safe(logger));
+                if (marker != null && !marker.isEmpty()) item.addProperty("marker", raw ? marker : safe(marker));
+                item.addProperty("message", raw ? entry.group(5) : safe(entry.group(5)));
                 if (matches.size() == limit) matches.removeFirst();
                 matches.addLast(item);
             });
@@ -71,6 +76,7 @@ final class ClientLogs {
         response.add("entries", entries);
         response.addProperty("count", entries.size());
         response.addProperty("tailOnly", truncated);
+        response.addProperty("raw", raw);
         return response;
     }
 

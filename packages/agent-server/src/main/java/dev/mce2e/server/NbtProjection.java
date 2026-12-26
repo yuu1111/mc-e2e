@@ -66,6 +66,13 @@ final class NbtProjection {
         return projected;
     }
 
+    Map<String, ?> inspection(CompoundTag root) {
+        bytes -= ",\"source\":\"nbt\"".length();
+        var result = new LinkedHashMap<String, Object>(success(project(root)));
+        result.put("source", "nbt");
+        return result;
+    }
+
     Map<String, ?> success(Map<String, ?> state) {
         if (state == projected) return response(state, List.copyOf(reasons));
         var output = new LinkedHashMap<String, Object>();

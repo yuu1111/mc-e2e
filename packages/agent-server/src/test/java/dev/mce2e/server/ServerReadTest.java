@@ -1,0 +1,48 @@
+package dev.mce2e.server;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import com.google.gson.GsonBuilder;
+import com.google.gson.JsonObject;
+import dev.mce2e.protocol.Api;
+import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.Map;
+import net.minecraft.nbt.CompoundTag;
+import org.junit.jupiter.api.Test;
+
+class ServerReadTest {
+    @Test
+    void implicitPlayerRequiresExactlyOneCandidate() {
+        assertNull(ServerRead.solePlayer(List.of()));
+        assertEquals("one", ServerRead.solePlayer(List.of("one")));
+        assertNull(ServerRead.solePlayer(List.of("one", "two")));
+    }
+
+    @Test
+    void unregisteredBlockKeepsNbtAndReportsWhereItCameFrom() {
+        var tag = new CompoundTag();
+        tag.putString("id", "minecraft:chest");
+        tag.putString("mod:表示名", "チェスト");
+        var response = new NbtProjection(new JsonObject()).inspection(tag);
+        assertEquals("nbt", response.get("source"));
+        assertEquals(false, response.get("truncated"));
+        assertEquals(Map.of("id", "minecraft:chest", "mod:表示名", "チェスト"), response.get("state"));
+    }
+
+    @Test
+    void fallbackStillReportsTruncationWithinTheResponseBudget() {
+        var tag = new CompoundTag();
+        tag.putString("display", "テスト".repeat(100));
+        var request = new JsonObject();
+        request.addProperty("maxBytes", 256);
+        var response = new NbtProjection(request).inspection(tag);
+        var json = new GsonBuilder().disableHtmlEscaping().create().toJson(new Api.Success(true, response));
+        assertTrue(json.getBytes(StandardCharsets.UTF_8).length <= 256);
+        assertEquals("nbt", response.get("source"));
+        assertEquals(true, response.get("truncated"));
+        assertEquals(List.of("maxBytes"), response.get("truncationReasons"));
+    }
+}

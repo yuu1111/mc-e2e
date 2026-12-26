@@ -17,12 +17,14 @@ import java.util.Locale;
 import java.util.Map;
 
 final class DriveActions {
+    private static final int MAX_INPUT_TICKS = 400;
+
     private DriveActions() {}
 
     static Map<String, String> usage() {
         Map<String, String> usage = new LinkedHashMap<>();
         usage.put("infer", "セレクタなしで画面全体を読む。--kind / --slot / --label-key / --text / --id / --path / --x と --y で絞る。--op read|hover|click（既定 read）。");
-        usage.put("read", "サーバーの状態を読む。--target player|world|blockEntity|entity。blockEntity は --x --y --z、entity は --entity minecraft:cow または --entity-id 数値を指定。任意の上限は --max-bytes、--max-depth、--max-nodes。--fields は互換用で結果を絞らない。");
+        usage.put("read", "サーバーの状態を読む。--target player|world|blockEntity|entity。blockEntity は --x --y --z、entity は --entity minecraft:cow または --entity-id 数値を指定。--player でプレイヤーを指定でき、player 以外の対象では --dimension も指定できる。任意の上限は --max-bytes、--max-depth、--max-nodes。--fields は互換用で結果を絞らない。");
         usage.put("inspect", "サーバーの公開状態を取得。`drive inspect --x 0 --y 100 --z 2`");
         usage.put("operate", "`drive operate --id slider --op set --amount 4`。scroll は相対量、drag は --target ID、click は引数なし。");
         usage.put("semantic", "Mod の意味情報を ID で読む。`drive semantic --id power`。操作は `drive click --id power`。");
@@ -47,7 +49,7 @@ final class DriveActions {
         usage.put("command", "サーバーでコマンドを実行する。例: `drive command --command 'time set day'`");
         usage.put("wait", "指定した状態またはフレーム数を待つ。例: `drive wait --client '{\"inWorld\":true}' --server '{\"tickFrozen\":true}' --timeout-ms 30000` / `drive wait --frames 3`");
         usage.put("shot", "画面を PNG で保存する。例: `drive shot --out artifacts/screen.png --settle-frames 2 --freeze-panorama`");
-        usage.put("logs", "クライアントログを絞り込む。例: `drive logs --level WARN --limit 20`");
+        usage.put("logs", "クライアントログを絞り込む。上限は 4096 件。--raw は機密情報を含む可能性がある。例: `drive logs --level WARN --limit 20`");
         usage.put("bench", "指定フレーム数の描画性能を測る。例: `drive bench --frames 60 --timeout-ms 30000`");
         usage.put("fixture", "現在のワールドに runtime を適用する。例: `drive fixture --file packages/scenario/fixtures/drive-runtime.json`");
         usage.put("packs", "読み込み済みパックを取得する。例: `drive packs` / `drive packs --side server`");
@@ -57,7 +59,7 @@ final class DriveActions {
     static JsonObject execute(String verb, JsonObject args, BridgeClient client, BridgeClient server, Path root) throws IOException {
         JsonObject body = args.deepCopy();
         int timeout = switch (verb) {
-            case "wait", "fixture" -> 30_000;
+            case "wait", "fixture", "key", "mouse", "move", "dig" -> 30_000;
             case "record" -> 60_000;
             case "shot" -> 20_000;
             case "command", "goto" -> 15_000;
@@ -134,14 +136,20 @@ final class DriveActions {
                 String side = body.has("side") ? body.remove("side").getAsString() : client == null ? "server" : "client";
                 choice("side", side, "client", "server");
                 if (body.has("limit")) integer(body, "limit", 1, 512);
-                if (body.has("after")) integer(body, "after", 0, Integer.MAX_VALUE);
+                if (body.has("after")) {
+                    number(body, "after");
+                    try {
+                        if (body.get("after").getAsBigDecimal().longValueExact() < 0) throw new IllegalArgumentException("Negative --after");
+                    } catch (ArithmeticException e) {
+                        throw new IllegalArgumentException("Expected a 64-bit integer for --after", e);
+                    }
+                }
                 if (body.has("tail") && (body.has("type") || body.has("after"))) throw new IllegalArgumentException("--tail excludes --type and --after");
                 return require(side.equals("server") ? server : client, side).postData("/events", body, timeout);
             }
             case "goto" -> {
                 only(body, "x", "y", "z");
                 for (String axis : List.of("x", "y", "z")) integer(body, axis, Integer.MIN_VALUE, Integer.MAX_VALUE);
-                if (timeout > 60000) throw new IllegalArgumentException("goto timeoutMs exceeds 60000");
                 body.addProperty("timeoutMs", timeout);
                 return require(client, "client").postData("/goto", body, timeout + 12000L);
             }
@@ -203,10 +211,13 @@ final class DriveActions {
                 return require(client, "client").postData(path, body, timeout + 2_000L);
             }
             case "logs" -> {
-                only(body, "level", "mod", "limit");
+                only(body, "level", "mod", "limit", "raw");
+                if (body.has("raw") && (!body.get("raw").isJsonPrimitive() || !body.getAsJsonPrimitive("raw").isBoolean())) {
+                    throw new IllegalArgumentException("Expected boolean --raw");
+                }
                 if (body.has("level")) choice("level", string(body, "level").toUpperCase(Locale.ROOT),
                         "TRACE", "DEBUG", "INFO", "WARN", "ERROR", "FATAL");
-                if (body.has("limit")) integer(body, "limit", 1, 200);
+                if (body.has("limit")) integer(body, "limit", 1, 4096);
             }
             case "click", "text" -> {
                 if (verb.equals("click") && body.has("id")) {
@@ -222,13 +233,21 @@ final class DriveActions {
                 }
                 new ElementSelector(optional(body, "path"), optional(body, "label"), optional(body, "labelKey"));
             }
-            case "key", "mouse" -> validateInput(verb, body);
+            case "key", "mouse" -> {
+                validateInput(verb, body);
+                body.addProperty("timeoutMs", timeout);
+                return require(client, "client").postData("/" + verb, body, timeout + 2_000L);
+            }
             case "observe" -> validateTarget(verb, body);
             case "look", "move", "interact", "place", "dig", "attack", "give", "teleport" -> {
                 validateGameplay(verb, body);
                 body.addProperty("action", verb);
                 if (server != null && (verb.equals("give") || verb.equals("teleport"))) {
                     return server.postData("/gameplay", body, timeout);
+                }
+                if (verb.equals("move") || verb.equals("dig")) {
+                    body.addProperty("timeoutMs", timeout);
+                    return require(client, "client").postData("/gameplay", body, timeout + 2_000L);
                 }
                 return require(client, "client").postData("/gameplay", body, timeout);
             }
@@ -275,15 +294,17 @@ final class DriveActions {
         if (mouse && "drag".equals(mode)) {
             if (!body.has("points") || !body.get("points").isJsonArray()) throw new IllegalArgumentException("Expected --points array");
             var points = body.getAsJsonArray("points");
-            int ticks = body.has("ticks") ? integer(body, "ticks", 1, 120) : 1;
-            if (points.size() < 1 || points.size() > 120 / ticks) throw new IllegalArgumentException("Expected 1..120 ticks across all points");
+            int ticks = body.has("ticks") ? integer(body, "ticks", 1, MAX_INPUT_TICKS) : 1;
+            if (points.size() < 1 || points.size() > MAX_INPUT_TICKS / ticks) {
+                throw new IllegalArgumentException("Expected 1.." + MAX_INPUT_TICKS + " ticks across all points");
+            }
             for (JsonElement point : points) {
                 if (!point.isJsonObject()) throw new IllegalArgumentException("Expected a point with x and y");
                 only(point.getAsJsonObject(), "x", "y");
                 validatePosition(point.getAsJsonObject());
             }
         } else if ("hold".equals(mode)) {
-            integer(body, "ticks", 1, 120);
+            integer(body, "ticks", 1, MAX_INPUT_TICKS);
         } else {
             if (body.has("ticks")) throw new IllegalArgumentException("--ticks requires --mode hold or drag");
             if (mode != null && !(mouse && mode.equals("click"))) choice("mode", mode, "press", "release");
@@ -314,10 +335,10 @@ final class DriveActions {
             case "move" -> {
                 only(body, "direction", "distance", "ticks");
                 choice("direction", string(body, "direction"), "forward", "back", "left", "right");
-                if (body.has("ticks") || !body.has("distance")) integer(body, "ticks", 1, 60);
+                if (body.has("ticks") || !body.has("distance")) integer(body, "ticks", 1, MAX_INPUT_TICKS);
                 if (body.has("distance")) {
                     double distance = number(body, "distance");
-                    if (distance <= 0 || distance > 10) throw new IllegalArgumentException("Expected distance in (0, 10]");
+                    if (distance <= 0) throw new IllegalArgumentException("Expected positive distance");
                 }
             }
             case "give" -> {

@@ -28,15 +28,20 @@ public final class GameEvents {
 
     static final class Buffer {
         private static final int CAPACITY = 4096;
-        private final ArrayDeque<JsonObject> entries = new ArrayDeque<>();
+        private static final int CHAR_BUDGET = 32 * 1024 * 1024;
+        private record Entry(JsonObject event, int chars) {}
+        private final ArrayDeque<Entry> entries = new ArrayDeque<>();
+        private int retainedChars;
         private long seq;
 
         void record(String type, Map<String, ?> data) {
-            if (type == null || type.isBlank() || type.length() > 128) throw new IllegalArgumentException("Invalid event type");
+            if (type == null || type.isBlank() || type.length() > 4096) throw new IllegalArgumentException("Invalid event type");
             JsonObject payload = GSON.toJsonTree(data).getAsJsonObject();
-            if (payload.toString().length() > 8192) {
+            int chars = payload.toString().length();
+            if (chars > 65536) {
                 payload = new JsonObject();
                 payload.addProperty("truncated", true);
+                chars = payload.toString().length();
             }
             synchronized (this) {
                 JsonObject event = new JsonObject();
@@ -44,8 +49,12 @@ public final class GameEvents {
                 event.addProperty("timeMs", System.currentTimeMillis());
                 event.addProperty("type", type);
                 event.add("data", payload);
-                if (entries.size() == CAPACITY) entries.removeFirst();
-                entries.addLast(event);
+                chars += type.length();
+                while (entries.size() >= CAPACITY || retainedChars + chars > CHAR_BUDGET) {
+                    retainedChars -= entries.removeFirst().chars();
+                }
+                entries.addLast(new Entry(event, chars));
+                retainedChars += chars;
             }
         }
 
@@ -67,7 +76,8 @@ public final class GameEvents {
             }
             JsonArray events = new JsonArray();
             long next = seq;
-            for (JsonObject event : entries) {
+            for (Entry entry : entries) {
+                JsonObject event = entry.event();
                 long index = event.get("seq").getAsLong();
                 if (index <= after || type != null && !event.get("type").getAsString().equals(type)) continue;
                 events.add(event.deepCopy());

@@ -17,7 +17,7 @@ import java.util.Set;
 final class Drive {
     private static final Gson JSON = new GsonBuilder().disableHtmlEscaping().serializeNulls().create();
     private static final Gson HUMAN = JSON.newBuilder().setPrettyPrinting().create();
-    private static final Set<String> FLAGS = Set.of("json", "headless", "repeat", "freezePanorama", "tail", "force", "gradleLaunch", "testMod");
+    private static final Set<String> FLAGS = Set.of("json", "headless", "repeat", "freezePanorama", "tail", "raw", "force", "gradleLaunch", "testMod");
     private static final Set<String> NUMBERS = Set.of("x", "y", "z", "yaw", "pitch", "distance", "count",
             "slot", "ticks", "frames", "entityId", "timeoutMs", "limit", "settleFrames", "after", "fps", "amount",
             "maxBytes", "maxDepth", "maxNodes");

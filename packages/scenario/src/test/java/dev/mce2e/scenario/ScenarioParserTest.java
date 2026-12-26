@@ -12,6 +12,14 @@ import org.junit.jupiter.api.Test;
 
 class ScenarioParserTest {
     @Test
+    void keepsLargeEventPositionsExactAndRejectsOverflow() {
+        String prefix = "{steps:[{action:assertEvent,type:sample,after:";
+        var s = ScenarioParser.parse(prefix + "9223372036854775807}]}", "large");
+        assertEquals(Long.MAX_VALUE, ((ScenarioStep.Operation) s.steps().getFirst()).request().get("after").getAsLong());
+        assertThrows(ScenarioFormatException.class, () -> ScenarioParser.parse(prefix + "9223372036854775808}]}", "large"));
+    }
+
+    @Test
     void rejectsAmbiguousTargetsAndInputOnPollingSteps() {
         for (String step : java.util.List.of(
                 "{action:waitForInferred,op:click,slot:1}",
