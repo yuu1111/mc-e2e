@@ -1,0 +1,84 @@
+{
+  "runs": [
+    {
+      "server": "integrated",
+      "exitCode": 0,
+      "callsIncludingStartStop": 43,
+      "decoded": {
+        "codec_name": "mjpeg",
+        "width": 1280,
+        "height": 720,
+        "r_frame_rate": "10/1",
+        "duration": "1.000000",
+        "nb_read_frames": "10",
+        "hashes": [
+          "285922fa928a29dd2214cfd31e5046c2d2e886aa43efb7f9beac53c8229059e1",
+          "73b14718988eb4964809a2c6ce69d440c8215a506d0f3c161232cae644698ec6",
+          "120ee5f9bf488aeb37e06e7228fa2d253437a471b1bd7eb6b9d853a57f9ed101",
+          "351d7be21b5f9d2f5648b796cc8a2adf3e1543a58675169a9f676e35e1ba641f",
+          "2c6b13dc201f83bd60834103376cd1e00e7d5d3e727ed8d30281ee6ba1512b45",
+          "384f0561e6e320461398071f292ccf573df04d42d4a58cc92e4a69d84e6a6b0a",
+          "d472a2fd1eb3c828b682d946757949aa993f0d26acb54235bf55dbe42704f8e2",
+          "dee1e268275d081978765646d75af9508465a4c265969816e756debbec094d02",
+          "406610fd0760be15ff2dad947893b0e5344f4e4f446a0eb55f795cc12cf5426d",
+          "a1a972519a68fa9d4261b5689ef04f0ba03a6bd9713c3debd82e26f6d145aa68"
+        ]
+      },
+      "distinct": 10
+    },
+    {
+      "server": "dedicated",
+      "exitCode": 0,
+      "callsIncludingStartStop": 43,
+      "decoded": {
+        "codec_name": "mjpeg",
+        "width": 1280,
+        "height": 720,
+        "r_frame_rate": "10/1",
+        "duration": "1.000000",
+        "nb_read_frames": "10",
+        "hashes": [
+          "285922fa928a29dd2214cfd31e5046c2d2e886aa43efb7f9beac53c8229059e1",
+          "73b14718988eb4964809a2c6ce69d440c8215a506d0f3c161232cae644698ec6",
+          "120ee5f9bf488aeb37e06e7228fa2d253437a471b1bd7eb6b9d853a57f9ed101",
+          "351d7be21b5f9d2f5648b796cc8a2adf3e1543a58675169a9f676e35e1ba641f",
+          "2c6b13dc201f83bd60834103376cd1e00e7d5d3e727ed8d30281ee6ba1512b45",
+          "384f0561e6e320461398071f292ccf573df04d42d4a58cc92e4a69d84e6a6b0a",
+          "d472a2fd1eb3c828b682d946757949aa993f0d26acb54235bf55dbe42704f8e2",
+          "dee1e268275d081978765646d75af9508465a4c265969816e756debbec094d02",
+          "406610fd0760be15ff2dad947893b0e5344f4e4f446a0eb55f795cc12cf5426d",
+          "a1a972519a68fa9d4261b5689ef04f0ba03a6bd9713c3debd82e26f6d145aa68"
+        ]
+      },
+      "distinct": 10
+    }
+  ],
+  "integratedObservations": {
+    "fields": [
+      "count",
+      "phase",
+      "energy"
+    ],
+    "inspect": [
+      [
+        1,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0
+      ],
+      [
+        1,
+        10,
+        40
+      ]
+    ],
+    "semanticEnergy": [
+      0,
+      40
+    ]
+  }
+}

@@ -81,7 +81,14 @@ public final class ScenarioParser {
                         throw new ScenarioFormatException(context + ": invalid recording name or fps");
                     }
                     recorded = 0;
-                } else if (mode.equals("frames") && recorded >= 0) {
+                } else if ((mode.equals("frames") || mode.equals("ticks")) && recorded >= 0) {
+                    if (mode.equals("ticks")) {
+                        int settle = optionalInt(input, "settleFrames", 2, context);
+                        if (settle < 0 || settle > 120) throw new ScenarioFormatException(context + ": invalid settleFrames");
+                        requiredString(input, "id", context);
+                        requiredString(input, "field", context);
+                        for (String axis : List.of("x", "y", "z")) requiredInt(input, axis, context);
+                    }
                     int frames = requiredInt(input, "frames", context);
                     if (frames < 1 || frames > 120 || recorded + frames > 600) {
                         throw new ScenarioFormatException(context + ": invalid recording frame count");
@@ -133,6 +140,20 @@ public final class ScenarioParser {
                     yield operation(step, action, context);
                 }
                 yield new ScenarioStep.Key(key, modifiers, repeat, timeout(step, DEFAULT_ACTION_TIMEOUT_MS, context));
+            }
+            case "inspect" -> {
+                for (String axis : List.of("x", "y", "z")) requiredInt(step, axis, context);
+                yield operation(step, action, context);
+            }
+            case "operate" -> {
+                requiredString(step, "id", context);
+                switch (requiredString(step, "op", context)) {
+                    case "set", "scroll" -> requiredInt(step, "amount", context);
+                    case "drag" -> requiredString(step, "target", context);
+                    case "click" -> {}
+                    default -> throw new ScenarioFormatException(context + ": unknown semantic operation");
+                }
+                yield operation(step, action, context);
             }
             case "record" -> operation(step, action, context);
             case "waitForSemantic", "assertSemantic", "clickSemantic" -> {

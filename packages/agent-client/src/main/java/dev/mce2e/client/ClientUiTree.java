@@ -72,6 +72,16 @@ final class ClientUiTree {
                 visiting.remove(element);
             }
         }
+        if (root) {
+            var extended = new ArrayList<>(children);
+            for (var region : SemanticUi.regions(element)) {
+                var description = region.info();
+                extended.add(new Api.UiNode("virtual/" + description.id(), "Region", "virtual", description.name(),
+                        null, "literal", region.x(), region.y(), region.width(), region.height(),
+                        description.actionable(), true, false, description.value(), description, List.of()));
+            }
+            children = List.copyOf(extended);
+        }
         var info = SemanticUi.read(element);
         if (info != null && (!enabled || !visible) && info.actionable()) {
             info = new SemanticUi.Info(info.id(), info.role(), info.name(), info.state(), info.value(), false);

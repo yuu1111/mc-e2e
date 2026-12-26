@@ -48,10 +48,21 @@ final class ClientBridge {
             String id = requiredString(request, "id");
             Screen screen = minecraft.gui.screen();
             var node = screen == null ? null : ClientUiTree.semantic(screen, id);
+            if (request.has("op")) return operate(screen, node, request);
             return node == null ? Map.of("success", false, "reason", "not_found")
                     : Map.of("success", true, "semantic", node.semantic(), "path", node.path());
         }));
-        server.register("POST", "/click", request -> click(mainThread, request));
+        server.register("POST", "/click", request -> mainThread.call(() -> {
+            if (request.has("id") && request.size() == 1) {
+                var screen = currentScreen();
+                var node = ClientUiTree.semantic(screen, requiredString(request, "id"));
+                if (node != null && node.path().startsWith("virtual/")) {
+                    request.addProperty("op", "click");
+                    return operate(screen, node, request);
+                }
+            }
+            return click(request);
+        }));
         server.register("POST", "/text", request -> text(mainThread, request));
         server.register("POST", "/key", request -> input("key", request));
         server.register("POST", "/mouse", request -> input("mouse", request));
@@ -228,50 +239,87 @@ final class ClientBridge {
         });
     }
 
-    private static Api.ClickResult click(MainThreadExecutor mainThread, JsonObject request) {
-        return mainThread.call(() -> {
-            Minecraft minecraft = Minecraft.getInstance();
-            Screen screen = currentScreen();
-            TargetSelector selector;
-            if (request.has("id")) {
-                if (request.has("path") || request.has("label") || request.has("labelKey")) {
-                    throw BridgeException.badRequest(Protocol.INVALID_REQUEST, "Choose only one selector");
+    private static Map<String, ?> operate(Screen screen, Api.UiNode node, JsonObject request) {
+        if (node == null) return rejected("not_found");
+        if (!node.semantic().actionable()) return rejected("not_actionable");
+        String op = requiredString(request, "op");
+        int amount = 0;
+        String target = "";
+        switch (op) {
+            case "set", "scroll" -> {
+                var n = request.get("amount");
+                if (n == null || !n.isJsonPrimitive() || !n.getAsJsonPrimitive().isNumber()) return rejected("invalid_amount");
+                try {
+                    amount = n.getAsBigDecimal().intValueExact();
+                } catch (ArithmeticException | NumberFormatException e) {
+                    return rejected("invalid_amount");
                 }
-                var node = ClientUiTree.semantic(screen, requiredString(request, "id"));
-                if (node == null) throw BridgeException.notFound(Protocol.ELEMENT_NOT_FOUND, "Semantic element not found");
-                if (!node.semantic().actionable()) throw BridgeException.unprocessable(Protocol.ELEMENT_DISABLED, "Not actionable");
-                selector = new TargetSelector(node.path(), null, null);
-            } else {
-                selector = TargetSelector.parse(request);
             }
-            ClientUiTree.ElementRef target = ClientUiTree.resolve(screen, selector.path(), selector.label(), selector.labelKey());
-            GuiEventListener element = target.element();
-            if (element == screen) {
-                throw BridgeException.unprocessable(Protocol.NOT_CLICKABLE, "Target is not a clickable element");
+            case "drag" -> {
+                target = requiredString(request, "target");
+                if (ClientUiTree.semantic(screen, target) == null) return rejected("target_not_found");
             }
-            if (element instanceof AbstractWidget widget && !widget.isActive()) {
-                throw BridgeException.unprocessable(Protocol.ELEMENT_DISABLED, "Target element is disabled or not visible");
+            case "click" -> {}
+            default -> { return rejected("unsupported_action"); }
+        }
+        for (var region : dev.mce2e.protocol.SemanticUi.regions(screen)) {
+            if (region.info().id().equals(node.semantic().id())) {
+                String reason = region.handler().apply(op, amount, target);
+                return reason == null ? Map.of("success", true, "id", node.semantic().id(), "op", op) : rejected(reason);
             }
-            ScreenRectangle rectangle = element.getRectangle();
-            if (rectangle.width() <= 0 || rectangle.height() <= 0) {
-                throw BridgeException.unprocessable(Protocol.NOT_CLICKABLE, "Target element has no clickable area");
+        }
+        if (!op.equals("click")) return rejected("unsupported_action");
+        JsonObject selector = new JsonObject();
+        selector.addProperty("path", node.path());
+        return Map.of("success", true, "click", click(selector));
+    }
+
+    private static Map<String, ?> rejected(String reason) {
+        return Map.of("success", false, "reason", reason);
+    }
+
+    private static Api.ClickResult click(JsonObject request) {
+        Minecraft minecraft = Minecraft.getInstance();
+        Screen screen = currentScreen();
+        TargetSelector selector;
+        if (request.has("id")) {
+            if (request.has("path") || request.has("label") || request.has("labelKey")) {
+                throw BridgeException.badRequest(Protocol.INVALID_REQUEST, "Choose only one selector");
             }
-            double x = rectangle.left() + rectangle.width() / 2.0;
-            double y = rectangle.top() + rectangle.height() / 2.0;
-            MouseButtonEvent event = new MouseButtonEvent(x, y, new MouseButtonInfo(1, 0));
-            minecraft.setLastInputType(InputType.MOUSE);
-            boolean handled = element.mouseClicked(event, false);
-            if (!handled) {
-                throw BridgeException.unprocessable(Protocol.NOT_CLICKABLE, "Target element did not handle the click");
+            var node = ClientUiTree.semantic(screen, requiredString(request, "id"));
+            if (node == null) throw BridgeException.notFound(Protocol.ELEMENT_NOT_FOUND, "Semantic element not found");
+            if (!node.semantic().actionable()) throw BridgeException.unprocessable(Protocol.ELEMENT_DISABLED, "Not actionable");
+            selector = new TargetSelector(node.path(), null, null);
+        } else {
+            selector = TargetSelector.parse(request);
+        }
+        ClientUiTree.ElementRef target = ClientUiTree.resolve(screen, selector.path(), selector.label(), selector.labelKey());
+        GuiEventListener element = target.element();
+        if (element == screen) {
+            throw BridgeException.unprocessable(Protocol.NOT_CLICKABLE, "Target is not a clickable element");
+        }
+        if (element instanceof AbstractWidget widget && !widget.isActive()) {
+            throw BridgeException.unprocessable(Protocol.ELEMENT_DISABLED, "Target element is disabled or not visible");
+        }
+        ScreenRectangle rectangle = element.getRectangle();
+        if (rectangle.width() <= 0 || rectangle.height() <= 0) {
+            throw BridgeException.unprocessable(Protocol.NOT_CLICKABLE, "Target element has no clickable area");
+        }
+        double x = rectangle.left() + rectangle.width() / 2.0;
+        double y = rectangle.top() + rectangle.height() / 2.0;
+        MouseButtonEvent event = new MouseButtonEvent(x, y, new MouseButtonInfo(1, 0));
+        minecraft.setLastInputType(InputType.MOUSE);
+        boolean handled = element.mouseClicked(event, false);
+        if (!handled) {
+            throw BridgeException.unprocessable(Protocol.NOT_CLICKABLE, "Target element did not handle the click");
+        }
+        if (minecraft.gui.screen() == screen) {
+            if (element.shouldTakeFocusAfterInteraction()) {
+                focusWithAncestors(screen, target.path(), element);
             }
-            if (minecraft.gui.screen() == screen) {
-                if (element.shouldTakeFocusAfterInteraction()) {
-                    focusWithAncestors(screen, target.path(), element);
-                }
-                element.mouseReleased(event);
-            }
-            return new Api.ClickResult(target.path(), target.type(), target.label(), currentScreenName());
-        });
+            element.mouseReleased(event);
+        }
+        return new Api.ClickResult(target.path(), target.type(), target.label(), currentScreenName());
     }
 
     private static Api.TextResult text(MainThreadExecutor mainThread, JsonObject request) {

@@ -1,0 +1,180 @@
+{
+  "tests": {
+    "scenario": {
+      "tests": 22,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "protocol": {
+      "tests": 32,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "runner-cli": {
+      "tests": 68,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    }
+  },
+  "runs": [
+    {
+      "name": "title-smoke",
+      "headless": false,
+      "success": true,
+      "durationMs": 45090,
+      "steps": 2,
+      "diffPixels": 0
+    },
+    {
+      "name": "events-goto-integrated",
+      "headless": true,
+      "success": true,
+      "durationMs": 37558,
+      "steps": 39
+    },
+    {
+      "name": "dedicated-title-smoke",
+      "headless": false,
+      "success": true,
+      "durationMs": 72437,
+      "steps": 3
+    },
+    {
+      "name": "title-smoke",
+      "headless": true,
+      "success": true,
+      "durationMs": 46713,
+      "steps": 2,
+      "diffPixels": 0
+    },
+    {
+      "name": "events-goto-dedicated",
+      "headless": true,
+      "success": true,
+      "durationMs": 69296,
+      "steps": 39
+    },
+    {
+      "name": "dedicated-title-smoke",
+      "headless": true,
+      "success": true,
+      "durationMs": 87919,
+      "steps": 3
+    },
+    {
+      "name": "gameplay-dedicated",
+      "headless": true,
+      "success": true,
+      "durationMs": 81648,
+      "steps": 31
+    },
+    {
+      "name": "title-mask",
+      "headless": true,
+      "success": true,
+      "durationMs": 38782,
+      "steps": 3,
+      "diffPixels": 0
+    },
+    {
+      "name": "hud-off",
+      "headless": true,
+      "success": true,
+      "durationMs": 54904,
+      "steps": 1
+    },
+    {
+      "name": "packs-dedicated",
+      "headless": true,
+      "success": true,
+      "durationMs": 61304,
+      "steps": 1
+    },
+    {
+      "name": "packs",
+      "headless": true,
+      "success": true,
+      "durationMs": 37544,
+      "steps": 1
+    },
+    {
+      "name": "survival-dig",
+      "headless": true,
+      "success": true,
+      "durationMs": 38504,
+      "steps": 14
+    },
+    {
+      "name": "gameplay-integrated",
+      "headless": true,
+      "success": true,
+      "durationMs": 40948,
+      "steps": 31
+    }
+  ],
+  "suites": [
+    {
+      "name": "title-smoke-suite",
+      "totalMs": 42837,
+      "success": true,
+      "groups": 1,
+      "scenarios": [
+        {
+          "name": "title-smoke",
+          "success": true
+        },
+        {
+          "name": "title-smoke-state",
+          "success": true
+        }
+      ]
+    },
+    {
+      "name": "dedicated-title-smoke-suite",
+      "totalMs": 67072,
+      "success": true,
+      "groups": 1,
+      "scenarios": [
+        {
+          "name": "dedicated-title-smoke",
+          "success": true
+        },
+        {
+          "name": "dedicated-title-smoke-state",
+          "success": true
+        }
+      ]
+    },
+    {
+      "name": "mixed-suite",
+      "totalMs": 202509,
+      "success": true,
+      "groups": 4,
+      "scenarios": [
+        {
+          "name": "title-smoke",
+          "success": true
+        },
+        {
+          "name": "title-smoke-state",
+          "success": true
+        },
+        {
+          "name": "fixture-template-void",
+          "success": true
+        },
+        {
+          "name": "dedicated-title-smoke",
+          "success": true
+        },
+        {
+          "name": "title-screen",
+          "success": true
+        }
+      ]
+    }
+  ]
+}

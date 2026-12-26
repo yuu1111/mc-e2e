@@ -249,7 +249,11 @@ public final class StepExecutor {
             throw new StepFailure("Missing " + description, null, null, details);
         }
         if (step.action().equals("clickSemantic")) {
-            details.put("click", client.postData("/click", query, step.timeoutMs()));
+            JsonObject clicked = client.postData("/click", query, step.timeoutMs());
+            details.put("click", clicked);
+            if (clicked.has("success") && !clicked.get("success").getAsBoolean()) {
+                throw new StepFailure("Click rejected: " + clicked.get("reason"), null, null, details);
+            }
         }
         return new Outcome(description, details);
     }
@@ -258,6 +262,8 @@ public final class StepExecutor {
         if (step.action().endsWith("Semantic")) return semantic(step);
         if (step.action().equals("markEvents") || step.action().endsWith("Event")) return event(step);
         String path = switch (step.action()) {
+            case "inspect" -> "/inspect";
+            case "operate" -> "/semantic";
             case "goto" -> "/goto";
             case "record" -> "/record";
             case "look", "move", "interact", "place", "dig", "attack", "give", "teleport" -> "/gameplay";
@@ -265,10 +271,12 @@ public final class StepExecutor {
             default -> throw new IllegalArgumentException("Unknown operation: " + step.action());
         };
         Map<String, Object> details = new LinkedHashMap<>();
-        if (step.action().equals("observe")) {
+        boolean inspect = step.action().equals("inspect");
+        if (inspect) ensureServer(step.timeoutMs());
+        if (inspect || step.action().equals("observe")) {
             try {
                 ConditionPoller.await("observation " + step.expect(), step.timeoutMs(), () -> {
-                    JsonObject actual = client.postData(path, step.request(), step.timeoutMs());
+                    JsonObject actual = (inspect ? server : client).postData(path, step.request(), step.timeoutMs());
                     details.put("result", actual);
                     return JsonMatcher.matches(step.expect(), actual);
                 });
@@ -282,7 +290,10 @@ public final class StepExecutor {
                 request.remove("action");
                 request.remove("timeoutMs");
             }
-            JsonObject result = client.postData(path, request, step.timeoutMs() + grace);
+            boolean ticks = path.equals("/record") && request.get("mode").getAsString().equals("ticks");
+            if (ticks) ensureServer(step.timeoutMs());
+            JsonObject result = ticks ? TickRecording.capture(client, server, request, step.timeoutMs())
+                    : client.postData(path, request, step.timeoutMs() + grace);
             if (step.action().equals("record")) recording = !request.get("mode").getAsString().equals("stop");
             details.put("result", result);
             if (!JsonMatcher.matches(step.expect(), result)) {

@@ -19,8 +19,10 @@ final class DriveActions {
 
     static Map<String, String> usage() {
         Map<String, String> usage = new LinkedHashMap<>();
+        usage.put("inspect", "サーバーの公開状態を取得。`drive inspect --x 0 --y 100 --z 2`");
+        usage.put("operate", "`drive operate --id slider --op set --amount 4`。scroll は相対量、drag は --target ID、click は引数なし。");
         usage.put("semantic", "Mod の意味情報を ID で読む。`drive semantic --id power`。操作は `drive click --id power`。");
-        usage.put("record", "`drive record --mode start --name demo --fps 10` → `drive record --mode frames --frames 5` → `drive record --mode stop`。各 frames でのみ録画する。");
+        usage.put("record", "`drive record --mode start --name demo --fps 10` → `drive record --mode frames --frames 5` → `drive record --mode stop`。frames または ticks で取り込む。");
         usage.put("events", "連番の差分を取得。`drive events --side server --after 0 --type block_place --limit 50`。次回は next を after に渡す。dropped > 0 は欠落。直近は `drive events --tail --limit 10`。");
         usage.put("goto", "足元の整数座標まで歩き、サーバーで着地を確認。例: `drive goto --x 6 --y 100 --z 1 --timeout-ms 15000`。画面を閉じて使う。失敗時は data.reason を確認。");
         usage.put("state", "状態を取得する。例: `drive state` / `drive state --side server`");
@@ -62,6 +64,27 @@ final class DriveActions {
             body.remove("timeoutMs");
         }
         switch (verb) {
+            case "inspect" -> {
+                only(body, "x", "y", "z");
+                for (String axis : List.of("x", "y", "z")) integer(body, axis, Integer.MIN_VALUE, Integer.MAX_VALUE);
+                return require(server, "server").postData("/inspect", body, timeout);
+            }
+            case "operate" -> {
+                string(body, "id");
+                switch (string(body, "op")) {
+                    case "set", "scroll" -> {
+                        only(body, "id", "op", "amount");
+                        integer(body, "amount", Integer.MIN_VALUE, Integer.MAX_VALUE);
+                    }
+                    case "drag" -> {
+                        only(body, "id", "op", "target");
+                        string(body, "target");
+                    }
+                    case "click" -> only(body, "id", "op");
+                    default -> throw new IllegalArgumentException("Expected click, set, drag or scroll");
+                }
+                return require(client, "client").postData("/semantic", body, timeout);
+            }
             case "semantic" -> {
                 only(body, "id");
                 string(body, "id");
@@ -78,8 +101,17 @@ final class DriveActions {
                         only(body, "mode", "frames", "settleFrames", "freezePanorama");
                         integer(body, "frames", 1, 120);
                     }
+                    case "ticks" -> {
+                        only(body, "mode", "frames", "x", "y", "z", "field", "id", "settleFrames");
+                        string(body, "field");
+                        string(body, "id");
+                        for (String axis : List.of("x", "y", "z")) integer(body, axis, Integer.MIN_VALUE, Integer.MAX_VALUE);
+                        integer(body, "frames", 1, 120);
+                        if (body.has("settleFrames")) integer(body, "settleFrames", 0, Protocol.MAX_SETTLE_FRAMES);
+                        return TickRecording.capture(require(client, "client"), require(server, "server"), body, timeout);
+                    }
                     case "stop" -> only(body, "mode");
-                    default -> throw new IllegalArgumentException("Expected start, frames or stop");
+                    default -> throw new IllegalArgumentException("Expected start, frames, ticks or stop");
                 }
                 return require(client, "client").postData("/record", body, timeout);
             }

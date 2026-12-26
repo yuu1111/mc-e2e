@@ -26,7 +26,10 @@ final class DriveSkill {
 
                 画面確認は意味・状態・イベントを優先する。screen に semantic があれば role、name、state、value、actionable を読み、
                 ID で操作する。なければ labelKey、label、path を使う。画像比較は見た目の検証だけに使う。
-                録画は実描画を指定枚数だけ取り込む。fps は再生速度でゲームの tick は固定しない。操作前後に frames を呼ぶ。
+                fps は再生速度。frames は描画枚数だけを指定する。動的収録は tick freeze 後に録画開始し、
+                `drive record --mode ticks --frames 5 --x 0 --y 100 --z 2 --id gauge --field phase` を使う。
+                inspect と意味情報の整数値が毎 tick 1 増える場面に限る。終了後は録画を止め tick unfreeze する。
+                仮想要素の operate は受付結果。効果は inspect、semantic、events で照合し、拒否は reason を読む。
 
                 ## 接続と出力
 

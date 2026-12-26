@@ -1,0 +1,52 @@
+{
+  "runs": [
+    {
+      "mode": "gradle",
+      "server": "integrated",
+      "durationMs": 59916,
+      "steps": 24,
+      "success": true,
+      "off": "off",
+      "on": "on",
+      "event": "mce2e_test:used",
+      "frames": 10,
+      "distinct": 2
+    },
+    {
+      "mode": "gradle",
+      "server": "dedicated",
+      "durationMs": 74185,
+      "steps": 24,
+      "success": true,
+      "off": "off",
+      "on": "on",
+      "event": "mce2e_test:used",
+      "frames": 10,
+      "distinct": 2
+    },
+    {
+      "mode": "production-client",
+      "server": "integrated",
+      "durationMs": 36492,
+      "steps": 24,
+      "success": true,
+      "off": "off",
+      "on": "on",
+      "event": "mce2e_test:used",
+      "frames": 10,
+      "distinct": 2
+    },
+    {
+      "mode": "production-client",
+      "server": "dedicated",
+      "durationMs": 52761,
+      "steps": 24,
+      "success": true,
+      "off": "off",
+      "on": "on",
+      "event": "mce2e_test:used",
+      "frames": 10,
+      "distinct": 2
+    }
+  ]
+}

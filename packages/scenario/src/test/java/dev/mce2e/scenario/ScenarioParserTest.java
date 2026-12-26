@@ -55,6 +55,20 @@ class ScenarioParserTest {
     }
 
     @Test
+    void machineScenariosRequireExplicitDragTargetAndTickCounter() throws Exception {
+        var scenario = ScenarioParser.parse(Path.of("examples/machine-dedicated.json"));
+        assertEquals(Scenario.ServerMode.DEDICATED, scenario.serverMode());
+        assertThrows(ScenarioFormatException.class, () -> ScenarioParser.parse("""
+                {"steps":[{"action":"operate","id":"slot","op":"drag"}]}
+                """, "missing target"));
+        assertThrows(ScenarioFormatException.class, () -> ScenarioParser.parse("""
+                {"steps":[{"action":"record","mode":"start","name":"demo"},
+                    {"action":"record","mode":"ticks","frames":3,"x":0,"y":100,"z":2,"id":"gauge"},
+                    {"action":"record","mode":"stop"}]}
+                """, "missing counter"));
+    }
+
+    @Test
     void rejectsUnfinishedAndEmptyClipsAndMissingSemanticIdentity() {
         for (String steps : java.util.List.of(
                 "{\"action\":\"record\",\"mode\":\"start\",\"name\":\"demo\"}",

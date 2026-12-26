@@ -19,7 +19,7 @@ final class Drive {
     private static final Gson HUMAN = JSON.newBuilder().setPrettyPrinting().create();
     private static final Set<String> FLAGS = Set.of("json", "headless", "repeat", "freezePanorama", "tail", "force", "gradleLaunch", "testMod");
     private static final Set<String> NUMBERS = Set.of("x", "y", "z", "yaw", "pitch", "distance", "count",
-            "slot", "ticks", "frames", "entityId", "timeoutMs", "limit", "settleFrames", "after", "fps");
+            "slot", "ticks", "frames", "entityId", "timeoutMs", "limit", "settleFrames", "after", "fps", "amount");
 
     private Drive() {}
 

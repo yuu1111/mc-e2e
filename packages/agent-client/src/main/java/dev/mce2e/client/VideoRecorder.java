@@ -36,6 +36,7 @@ final class VideoRecorder {
         try {
             return switch (string(request, "mode")) {
                 case "start" -> start(request);
+                case "status" -> current().result(false);
                 case "frames" -> frames(request);
                 case "stop" -> stop();
                 default -> throw invalid("mode must be start, frames or stop");

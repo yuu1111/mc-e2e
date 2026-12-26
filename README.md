@@ -2,6 +2,71 @@
 
 Minecraft Java Edition 向け E2E / agent テスト基盤（開発中）。
 
+## Stage 13：機械の操作をサーバーと画面の両方で確かめる
+
+[統合](packages/scenario/examples/machine-integrated.json) と [専用](packages/scenario/examples/machine-dedicated.json) の例では、`mce2e_test:machine` を設置し、ダイヤを入れ、出力を設定して 10 tick 動かす。GUI の受付、サーバーでの処理、画面への反映は別々に確認する。[実測記録と再現手順](docs/stage13/README.md) も参照。
+
+```powershell
+.\gradlew.bat build :packages:runner-cli:runnerJar
+$jar = "packages/runner-cli/build/libs/runner-cli-0.2.0-all.jar"
+java -jar $jar run --scenario packages/scenario/examples/machine-integrated.json --headless --test-mod
+java -jar $jar run --scenario packages/scenario/examples/machine-dedicated.json --headless --test-mod
+```
+
+### サーバーの値を直接読む
+
+`operate` が成功しても、まだサーバーが操作を受理したとは限らない。テスト Mod では NeoForge のカスタムペイロードで操作を送り、サーバー側でプレイヤーの操作権限、距離などを調べる。処理後は `mce2e_test:changed` イベントを照合し、次に `inspect` で実際の機械の値を読む。最後に `waitForSemantic` でクライアントへの反映を待つ。
+
+```json
+[
+  {"action":"operate","id":"slider","op":"set","amount":4},
+  {"action":"waitForEvent","side":"server","type":"mce2e_test:changed","expect":{"op":"slider"}},
+  {"action":"inspect","x":0,"y":100,"z":2,"expect":{"state":{"level":4}}},
+  {"action":"waitForSemantic","id":"gauge","expect":{"state":{"level":4}}}
+]
+```
+
+[Inspectable](packages/protocol/src/main/java/dev/mce2e/protocol/Inspectable.java) を実装した BlockEntity だけが `inspectState()` で選んだ値を公開する。`POST /inspect` はサーバースレッド上で、接続中の 1 人のプレイヤーと同じディメンションの読み込み済み座標を調べる。未ロードのチャンクは読み込まず、任意の NBT は返さない。`drive inspect` は一度読み、シナリオの `inspect` は `expect` の部分一致を待つ。
+
+### Widget のない画面を操作する
+
+[MachineScreen](packages/test-mod/src/main/java/dev/mce2e/testmod/MachineScreen.java) は `SemanticUi.virtual(screen, supplier)` で `Region` の一覧を登録し、画面を閉じるときに `SemanticUi.remove(screen)` で解除する。各領域は `Info`、GUI 座標の矩形、操作関数から成る。関数は `(op, amount, target)` を受け取り、受付時は `null`、拒否時は理由の文字列を返す。表示専用なら `actionable=false` とし、関数を省略できる。
+
+`GET /screen` のルート直下に `kind:virtual` として表示する。操作には `path` ではなく一意の `id` を使う。`POST /semantic` に `op` を加えると操作し、省略すると読み取る。シナリオでは `operate` に同じ引数を渡す。
+
+| ID | drive の例 | 操作 |
+| --- | --- | --- |
+| `slot` | `drive operate --id slot --op click` | ダイヤを 1 個投入 |
+| `slot` → `player` | `drive operate --id slot --op drag --target player` | プレイヤーに戻す |
+| `list` | `drive operate --id list --op scroll --amount 2` | 相対移動。ページは 0～3 |
+| `slider` | `drive operate --id slider --op set --amount 4` | 出力を 0～10 の整数で指定 |
+| `power` | `drive click --id power` | 機械を起動 |
+| `gauge` | `drive semantic --id gauge` | 電力・進行度・個数・設定値・ページを表示 |
+
+ドラッグは始点と終点の ID を指定する。マウスの軌跡は生成しない。テスト Mod では手動入力と同じ領域の処理を呼ぶ。バニラの全スロットやスライダーを自動操作する仕組みではない。`not_actionable`、`out_of_range`、`target_not_found`、`invalid_target`、`unsupported_action` などは `success:false` の `reason` に返る。拒否を検証する場合は `expect` で両方を指定する。
+
+### サーバーを 1 tick ずつ進めて録画する
+
+機械の準備を終え、起動ボタンを押す前に tick を止める。次はコンソールではなく機械の GUI を開いた状態からの例。
+
+```powershell
+function drive { java -jar $jar drive @args }
+drive command --command "tick freeze"
+try {
+    drive click --id power
+    drive record --mode start --name cycle --fps 10
+    try {
+        drive record --mode ticks --frames 10 --id gauge --field phase --x 0 --y 100 --z 2 --settle-frames 3
+    } finally { drive record --mode stop }
+} finally { drive command --command "tick unfreeze" }
+```
+
+`record` の `ticks` は runner が制御する。ブリッジに `ticks` を直接送る方式ではない。開始時に録画中であることとサーバーの凍結を確認し、`field` で指定した整数の初期値をサーバーと画面で照合する。以後は `tick step 1` → 両側の値が 1 増えるまで待機 → 描画を `settleFrames` 回見送る（既定 2）→ 1 枚撮影、を指定枚数だけ繰り返す。初期値のフレームは含めない。`fps` は再生速度で、実行時間とは独立している。
+
+対象には、毎 tick 必ず 1 増え、サーバーと意味情報の `state` に同じ名前で公開される整数が必要。停止や飛び越しはタイムアウトになる。別の操作で tick を進めないこと。描画時計、パーティクル、外部通信まで固定されない。比較にはサーバーの値から描く不透明な GUI が適している。通知はその上に重なるので、サンプルでは凍結前に `notificationsClear:true` を待つ。機械だけを比較する場合はゲージと操作部を含む矩形に絞る。
+
+Stage 12 のコンソール例も、統合・専用ともに `--gradle-launch` と `--production-client artifacts/production9/client.args` をそれぞれ指定して再検証した。配布版は準備済みの信頼できる引数ファイルが必要で、専用サーバー側は開発用の直接起動を使う。
+
 ## Stage 12：Mod の画面を操作し、指定したフレームを録画する
 
 **画面確認は意味・状態・イベントを優先する。** たとえば電源の切り替えは `checked`、アイテム使用の成否はサーバーのイベントを検証する。画像比較は文字の欠け、配色、配置など、見た目自体を調べるときに使う。録画の一致は操作が成功した証拠の代わりにはならない。
@@ -21,7 +86,7 @@ java -jar $runner run --scenario packages/scenario/examples/console-dedicated.js
 
 ### Mod から意味情報を付ける
 
-[SemanticUi](packages/protocol/src/main/java/dev/mce2e/protocol/SemanticUi.java) の引数にはローダーや Minecraft の型を使わない。クライアント側で `Screen.children()` からたどれる要素に登録する。描画だけの領域は自動検出しない。外部 Mod は protocol をコンパイル時に参照し、実行時は agent と同じ API クラスを使う。別のコピーを jar に埋め込まない。
+[SemanticUi](packages/protocol/src/main/java/dev/mce2e/protocol/SemanticUi.java) の引数にはローダーや Minecraft の型を使わない。クライアント側で `Screen.children()` からたどれる要素に登録する。描画だけの領域には Stage 13 の `virtual` を使う。外部 Mod は protocol をコンパイル時に参照し、実行時は agent と同じ API クラスを使う。別のコピーを jar に埋め込まない。
 
 ```java
 SemanticUi.describe(button, () -> new SemanticUi.Info(
@@ -63,7 +128,7 @@ drive record --mode frames --frames 5 --settle-frames 2
 drive record --mode stop
 ```
 
-出力フレーム数を固定する。`frames` の間に実際の描画を 1 枚ずつ取得し、指定枚数を書き終えてから応答する。操作中やコマンド間の待ち時間は収録しない。実時間の連続録画や、クライアントと専用サーバーの tick を同期して進める方式ではない。通信遅延、アニメーション、動く背景がある場合は同じフレーム番号でも絵が変わり得る。比較する場面では状態の確定を待ち、動く要素を避ける。
+`frames` モードでは出力フレーム数を固定する。`frames` の間に実際の描画を 1 枚ずつ取得し、指定枚数を書き終えてから応答する。操作中やコマンド間の待ち時間は収録しない。実時間の連続録画や、クライアントと専用サーバーの tick を同期して進める方式ではない。通信遅延、アニメーション、動く背景がある場合は同じフレーム番号でも絵が変わり得る。比較する場面では状態の確定を待ち、動く要素を避ける。
 
 - 無音の MJPEG / AVI。ゲームの描画解像度をそのまま使う（既定 1280×720）。再生速度は 1～60 fps、既定 10。エンコードに外部ツールは不要。
 - `frames` は 1 回 1～120 枚、累計 600 枚、ファイルは 2 GiB 未満。`settleFrames` は各撮影前に見送る描画回数（既定 1、0～120）。タイトル画面では `freezePanorama:true` を指定できる。録画中の解像度変更は不可。
@@ -636,7 +701,9 @@ suite の共通情報と区間別成果物は [suite 実行](#suite-実行) を�
 | `waitForScreen` | `screen`, 任意 `timeoutMs`（30000） | クライアント state の `screen` が一致するまで待つ |
 | `waitForState` | `client` / `server` の少なくとも一方, 任意 `timeoutMs`（30000） | state の部分一致（subset）を待つ。期待値 `null` は missing / null の両方に一致 |
 | `waitForSemantic` / `assertSemantic` / `clickSemantic` | `id`、任意 `expect` / `timeoutMs`（10000） | 意味情報を待機 / 即時照合 / 照合後クリック |
-| `record` | `mode`: `start` / `frames` / `stop`、任意 `timeoutMs`（60000） | 録画開始 / 指定枚数の取り込み / AVI 確定 |
+| `record` | `mode`: `start` / `frames` / `ticks` / `stop`、任意 `timeoutMs`（60000） | 録画開始 / 指定枚数の取り込み / tick ごとの同期収録 / AVI 確定 |
+| `operate` | `id`, `op`, 操作により `amount` / `target` | 仮想要素の操作。拒否の検証には `expect` を指定 |
+| `inspect` | 整数 `x`, `y`, `z`、任意 `expect` / `timeoutMs` | サーバーの公開状態の部分一致を待つ |
 | `waitForElement` | selector, 任意 `timeoutMs`（30000） | `/screen` に要素が現れ、enabled になるまで待つ |
 | `click` | selector, 任意 `timeoutMs`（10000） | 要素を待ってから `/click` を呼ぶ |
 | `type` | selector, `text`, 任意 `timeoutMs`（10000） | テキスト入力欄を待ってから `/text` を呼ぶ。`text` は空文字可 |
@@ -1014,7 +1081,7 @@ java -jar packages/runner-cli\build\libs\runner-cli-0.2.0-all.jar run `
 | GET | `/health` | プロトコルバージョン、side、Mod 情報 |
 | GET | `/state` | ワールドに入っているか、画面、プレイヤー、ディメンション、統合サーバー、オーバーレイ、プレイヤー位置・回転、チャンク／描画 readiness、タイトルフェード完了、一人称の構え完了、通知クリア |
 | GET | `/screen` | 現在の画面の UI ツリー。画面がなければ `409 NO_SCREEN` |
-| POST | `/semantic` | `id` で現在の意味情報を取得 |
+| POST | `/semantic` | `id` で意味情報を取得。`op` があれば操作 |
 | POST | `/record` | `mode` で録画開始・フレーム取得・終了を指示 |
 | POST | `/click` | 要素を指定してクリック |
 | POST | `/text` | テキスト入力欄の値を設定 |
@@ -1109,6 +1176,7 @@ java -jar packages/runner-cli\build\libs\runner-cli-0.2.0-all.jar run `
 | GET | `/health` | プロトコルバージョン、side、Mod 情報 |
 | GET | `/state` | tick、ディメンション、プレイヤー一覧、時刻、天候、seed、難易度、ゲームモード、gamerule、スポーン地点 |
 | POST | `/gameplay` | プレイヤー 1 人に対する `give` / `teleport` / `position` |
+| POST | `/inspect` | 指定座標の BlockEntity が公開した状態を取得 |
 | POST | `/events` | サーバーイベントの連番差分 |
 | GET | `/packs` | 読み込んだデータパックの ID |
 | POST | `/command` | サーバーコンソールとしてコマンドを実行し、出力を返す |

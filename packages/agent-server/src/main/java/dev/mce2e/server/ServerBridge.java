@@ -46,6 +46,7 @@ final class ServerBridge {
         dev.mce2e.protocol.GameEvents.register(bridge, false);
         bridge.register("GET", "/packs", request -> mainThread.call(() -> ServerPacks.loaded(server)));
         bridge.register("POST", "/gameplay", request -> mainThread.call(() -> gameplay(server, request)));
+        bridge.register("POST", "/inspect", request -> mainThread.call(() -> inspect(server, request)));
         bridge.register("POST", "/command", request -> command(mainThread, server, request));
         bridge.register("POST", "/fixture/apply", request -> fixture(mainThread, server, request));
         bridge.register("POST", "/save", request -> save(mainThread, server));
@@ -136,6 +137,20 @@ final class ServerBridge {
                 inventory.getSelectedSlot(),
                 Map.copyOf(items)
         );
+    }
+
+    private static Map<String, ?> inspect(MinecraftServer server, JsonObject request) {
+        var players = server.getPlayerList().getPlayers();
+        if (players.size() != 1) return Map.of("success", false, "reason", "single_player_required");
+        var level = players.getFirst().level();
+        var pos = new BlockPos(requiredInt(request, "x"), requiredInt(request, "y"), requiredInt(request, "z"));
+        if (!level.isInWorldBounds(pos) || !level.hasChunkAt(pos)) {
+            return Map.of("success", false, "reason", "not_loaded");
+        }
+        if (!(level.getBlockEntity(pos) instanceof dev.mce2e.protocol.Inspectable machine)) {
+            return Map.of("success", false, "reason", "not_inspectable");
+        }
+        return Map.of("success", true, "state", Map.copyOf(machine.inspectState()));
     }
 
     private static Map<String, Object> gameplay(MinecraftServer server, JsonObject request) {
