@@ -1,9 +1,0 @@
-{
-  "ok": true,
-  "data": {
-    "path": "screen/10",
-    "type": "Plain",
-    "label": "Back",
-    "screenAfter": "TitleScreen"
-  }
-}

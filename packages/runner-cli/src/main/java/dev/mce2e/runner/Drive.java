@@ -52,7 +52,7 @@ final class Drive {
                 return fail(out, err, machine, 1, "REJECTED", message, data);
             }
             if (machine) out.println(JSON.toJson(Map.of("ok", true, "data", data)));
-            else if (verb.equals("skill")) out.println(data.get("skill").getAsString());
+            else if (verb.equals("skill")) out.print(data.get("skill").getAsString());
             else printHuman(out, verb, data);
             return 0;
         } catch (IllegalArgumentException e) {
@@ -120,7 +120,7 @@ final class Drive {
         JsonObject data = new JsonObject();
         if (verb.equals("skill")) {
             requireEmpty(args);
-            data.addProperty("skill", DriveSkill.text(usage()));
+            data.addProperty("skill", DriveSkill.text());
             return data;
         }
         if (verb.equals("list")) {

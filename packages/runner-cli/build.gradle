@@ -22,6 +22,26 @@ application {
 
 test {
     useJUnitPlatform()
+    systemProperty "mce2e.root", rootProject.projectDir.absolutePath
+    inputs.files(rootProject.fileTree("packages") {
+        include "*/src/main/**/*.java", "*/build.gradle", "scenario/examples/*.json", "scenario/fixtures/*.json"
+    }, rootProject.file("README.md"), rootProject.file("gradle.properties"),
+        rootProject.file("build.gradle"), rootProject.file("gradle/wrapper/gradle-wrapper.properties"))
+}
+
+def specification = rootProject.file("docs/spec.md")
+
+processResources {
+    from(specification) { into "dev/mce2e/runner" }
+}
+
+tasks.register("updateSpec", JavaExec) {
+    group = "documentation"
+    description = "Refresh the generated sections of docs/spec.md"
+    javaLauncher = javaToolchains.launcherFor(java.toolchain)
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = "dev.mce2e.runner.SpecificationTest"
+    workingDir = rootProject.projectDir
 }
 
 apply from: rootProject.file('gradle/freshness.gradle')

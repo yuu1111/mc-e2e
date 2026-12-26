@@ -1,7 +1,0 @@
-{
-  "ok": false,
-  "error": {
-    "code": "ELEMENT_NOT_FOUND",
-    "message": "No element with label 'No Such Button'"
-  }
-}

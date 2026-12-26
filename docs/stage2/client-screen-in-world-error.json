@@ -1,7 +1,0 @@
-{
-  "ok": false,
-  "error": {
-    "code": "NO_SCREEN",
-    "message": "No screen is currently open"
-  }
-}

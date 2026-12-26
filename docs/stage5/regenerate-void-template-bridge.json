@@ -1,7 +1,0 @@
-{
-  "clientPort": 52199,
-  "serverPort": 52200,
-  "clientDiscoveryMatchedExpected": true,
-  "serverDiscoveryMatchedExpected": true,
-  "token": "<redacted>"
-}

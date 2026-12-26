@@ -1,9 +1,0 @@
-{
-  "serverMode": "dedicated",
-  "clientPort": 54915,
-  "serverPort": 54916,
-  "minecraftServerPort": 54917,
-  "clientDiscoveryMatchedExpected": true,
-  "serverDiscoveryMatchedExpected": true,
-  "token": "\u003credacted\u003e"
-}

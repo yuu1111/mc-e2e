@@ -1,0 +1,135 @@
+package dev.mce2e.runner;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+import dev.mce2e.protocol.Protocol;
+import dev.mce2e.protocol.snapshot.SnapshotDiff;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Properties;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
+import org.junit.jupiter.api.Test;
+
+public class SpecificationTest {
+    private static final String SPEC = "docs/spec.md";
+
+    public static void main(String[] args) throws IOException {
+        Path root = Path.of("").toAbsolutePath();
+        Path spec = root.resolve(SPEC);
+        String before = read(spec);
+        String after = generate(root, before);
+        if (!before.equals(after)) Files.writeString(spec, after);
+    }
+
+    private static String read(Path file) throws IOException {
+        return Files.readString(file).replace("\r\n", "\n");
+    }
+
+    private static String generate(Path root, String text) throws IOException {
+        text = replace(text, "environment", environment(root));
+        text = replace(text, "drive", Drive.usage().entrySet().stream()
+                .map(e -> "- `" + e.getKey() + "` " + e.getValue()).collect(Collectors.joining("\n")));
+        text = replace(text, "runner", "```text\n" + RunnerOptions.usage().replace("\r\n", "\n") + "\n```");
+        text = replace(text, "drive-timeout", driveTimeouts(root));
+        text = replace(text, "screenshot", screenshot(root));
+        text = replace(text, "scenario", ScenarioSpec.render(root));
+        text = replace(text, "operations", OperationSpec.render(root));
+        text = replace(text, "bridge", BridgeSpec.render(root));
+        return replace(text, "profile", "```text\n" + ProfileManager.optionsText(ProfileManager.defaultProfile())
+                .replace("\r\n", "\n").stripTrailing() + "\n```\n\n比較の既定値は `channelThreshold = "
+                + SnapshotDiff.DEFAULT_CHANNEL_THRESHOLD + "`、`maxDiffPixelRatio = "
+                + SnapshotDiff.DEFAULT_MAX_DIFF_PIXEL_RATIO + "`。タグや文字の意味は比較しない。");
+    }
+
+    private static String driveTimeouts(Path root) throws IOException {
+        String source = read(root.resolve("packages/runner-cli/src/main/java/dev/mce2e/runner/DriveActions.java"));
+        var table = new StringBuilder("| drive 操作 | 既定の応答待ち（ms） |\n|---|---:|\n");
+        var entries = Pattern.compile("(?:case ([^\n]+?)|default) -> ([0-9_]+);").matcher(source);
+        while (entries.find()) {
+            String verbs = entries.group(1);
+            table.append("| ").append(verbs == null ? "その他の操作" : verbs.replace('"', '`'))
+                    .append(" | ").append(entries.group(2).replace("_", "")).append(" |\n");
+            if (verbs == null) {
+                String limit = extract(root, "packages/runner-cli/src/main/java/dev/mce2e/runner/DriveActions.java",
+                        "integer[(]body, \"timeoutMs\", ([0-9_, ]+)[)]");
+                return table + "\n`--timeout-ms` の範囲は " + limit.replace("_", "").replace(", ", "～")
+                        + " ms。起動・停止やセッション探索は対象外。操作により通信の猶予時間が加わる。";
+            }
+        }
+        throw new IOException("Missing drive timeout defaults");
+    }
+
+    private static String screenshot(Path root) throws IOException {
+        String client = "packages/agent-client/src/main/java/dev/mce2e/client/ClientBridge.java";
+        return "`settleFrames` は撮影前に待つフレーム数（0～" + Protocol.MAX_SETTLE_FRAMES
+                + "、既定 " + extract(root, client, "\"settleFrames\", ([0-9]+), 0, Protocol.MAX_SETTLE_FRAMES")
+                + "）。`freezePanorama` が true ならタイトルの回転を止める（既定 "
+                + extract(root, client, "\"freezePanorama\", (true|false)") + "）。";
+    }
+
+    private static String replace(String text, String key, String value) {
+        String start = "<!-- generated:" + key + " -->";
+        String end = "<!-- end:" + key + " -->";
+        int a = text.indexOf(start);
+        int b = text.indexOf(end);
+        if (a < 0 || b <= a || a != text.lastIndexOf(start) || b != text.lastIndexOf(end) || value.isBlank()) {
+            throw new IllegalStateException("Invalid specification section: " + key);
+        }
+        return text.substring(0, a + start.length()) + "\n\n" + value.strip() + "\n\n" + text.substring(b);
+    }
+
+    private static String environment(Path root) throws IOException {
+        Properties properties = new Properties();
+        try (var file = Files.newBufferedReader(root.resolve("gradle.properties"))) {
+            properties.load(file);
+        }
+        return "Minecraft " + properties.getProperty("minecraft_version") + " / NeoForge "
+                + properties.getProperty("neo_version") + " / Java "
+                + extract(root, "packages/runner-cli/build.gradle", "JavaLanguageVersion[.]of[(]([0-9]+)[)]")
+                + " / Gradle " + extract(root, "gradle/wrapper/gradle-wrapper.properties", "gradle-([0-9.]+)-")
+                + " / ModDevGradle " + extract(root, "build.gradle", "net[.]neoforged[.]moddev' version '([0-9.]+)")
+                + "。ランナーは `packages/runner-cli/build/libs/runner-cli-" + properties.getProperty("mod_version") + "-all.jar`。";
+    }
+
+    private static String extract(Path root, String path, String regex) throws IOException {
+        var match = Pattern.compile(regex).matcher(read(root.resolve(path)));
+        if (!match.find()) throw new IllegalStateException("Missing version: " + path);
+        return match.group(1);
+    }
+
+    @Test
+    void packagedSkillAndGeneratedSectionsMatchTheSpecification() throws IOException {
+        Path root = Path.of(System.getProperty("mce2e.root"));
+        String spec = read(root.resolve(SPEC));
+        assertTrue(spec.endsWith("\n"));
+        var output = new java.io.ByteArrayOutputStream();
+        try (var stream = new java.io.PrintStream(output, true, java.nio.charset.StandardCharsets.UTF_8)) {
+            assertEquals(0, Drive.run(new String[]{"skill"}, stream, System.err));
+        }
+        assertEquals(spec, output.toString(java.nio.charset.StandardCharsets.UTF_8));
+        assertEquals(generate(root, spec), spec, "Run :packages:runner-cli:updateSpec and review docs/spec.md");
+        var options = Pattern.compile("case \"(--[a-z-]+)\"").matcher(read(root.resolve(
+                "packages/runner-cli/src/main/java/dev/mce2e/runner/RunnerOptions.java")));
+        while (options.find()) assertTrue(RunnerOptions.usage().contains(options.group(1)), options.group(1));
+    }
+
+    @Test
+    void localDocumentationLinksResolve() throws IOException {
+        Path root = Path.of(System.getProperty("mce2e.root"));
+        var links = Pattern.compile("\\]\\(([^)]+)\\)");
+        for (Path file : new Path[]{root.resolve("README.md"), root.resolve(SPEC)}) {
+            String text = read(file);
+            var matches = links.matcher(text);
+            while (matches.find()) {
+                String href = matches.group(1);
+                if (href.startsWith("https://")) continue;
+                String[] parts = href.split("#", 2);
+                Path target = parts[0].isEmpty() ? file : file.resolveSibling(parts[0]).normalize();
+                assertTrue(target.startsWith(root) && Files.exists(target), href);
+                if (parts.length == 2) assertTrue(read(target).contains("id=\"" + parts[1] + "\""), href);
+            }
+        }
+    }
+}

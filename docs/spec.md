@@ -1,0 +1,886 @@
+# mc-e2e 仕様書
+
+この文書が仕様の正本。`drive skill` はビルド時に同梱した本文を表示し、`drive skill --json` は `data.skill` に同じ本文を返す。相対リンクの起点はリポジトリの `docs/`。
+
+[対話操作](#drive) · [シナリオ実行](#runner) · [シナリオと fixture](#scenario) · [ゲーム操作](#operations) · [ブリッジとイベント](#bridge) · [画像比較](#snapshot) · [失敗の調査](#diagnostics) · [更新方法](#maintenance)
+
+## 環境と構成
+
+<!-- generated:environment -->
+
+Minecraft 26.4.1 / NeoForge 26.4.1.5-beta / Java 25 / Gradle 9.2.1 / ModDevGradle 2.0.151。ランナーは `packages/runner-cli/build/libs/runner-cli-0.2.0-all.jar`。
+
+<!-- end:environment -->
+
+Windows 11 と Vulkan 対応 GPU を使う。コマンド例はリポジトリ直下の PowerShell 7.4 以上を想定する。専用サーバーは開発用のオフライン設定で起動し、`eula=true` を書き込む。Minecraft EULA に同意した環境でのみ実行する。
+
+Mod の動作は意味情報、状態、イベントで確かめる。入力が受理されてもサーバーに反映されたとは限らない。画像比較は配置や色など見た目の検証に限る。コマンドにはサーバー権限があり、保存 NBT やログには機密情報が含まれ得る。信頼できるローカルのテストワールドだけを使う。
+
+- **protocol**: プロトコルバージョン、成功／エラーエンベロープ、DTO、HTTP サーバー、Bearer 認証、発見用ファイル、メインスレッド実行ヘルパー、`SnapshotDiff` を置く。Minecraft / NeoForge のクラスは一切含まない。
+- **agent-client**: `mce2e_client`。`@Mod(dist = Dist.CLIENT)` で物理クライアントにだけロードされる。クライアントスレッドで UI ツリー・入力操作・撮影を実行する。
+- **agent-server**: `mce2e_server`。side 制限を付けず、`ServerStartedEvent` でブリッジを起動し、`ServerStoppingEvent` で停止する。専用サーバーでもシングルプレイの統合サーバーでも、サーバーが動いている間だけ有効になる。
+- **scenario**: シナリオ JSON とワールドフィクスチャ JSON の型・パース・検証。`protocol` の `SnapshotDiff` と定数を参照する。
+- **runner-cli**: profile と fixture を準備し、クライアントと必要な専用サーバーを起動する。ブリッジ経由でシナリオを実行し、結果を保存する。
+- **test-mod**: `--test-mod` で読み込む操作・検証用のサンプル Mod。
+
+統合では物理クライアントに両エージェントを読み込み、専用ではゲームサーバーを別 JVM に分ける。ローダーに依存する処理はエージェントとサンプル Mod が担う。共通モジュールはゲームやローダーのクラスに依存しない。
+
+<a id="drive"></a>
+## drive：ゲームを起動したまま操作する
+
+```powershell
+.\gradlew.bat build :packages:runner-cli:runnerJar
+$jar = (Get-Item packages/runner-cli/build/libs/runner-cli-*-all.jar).FullName
+function drive { java -jar $jar drive @args }
+$id = "demo-$(Get-Date -Format yyyyMMddHHmmss)"
+drive start --headless --run-id $id
+if ($LASTEXITCODE) { throw "start failed" }
+try {
+    drive wait --client '{"screen":"TitleScreen","overlay":null,"titleFadeComplete":true}' --timeout-ms 60000 --run-id $id
+    drive screen --run-id $id
+    drive click --label-key menu.options --run-id $id
+    drive wait --client '{"screen":"OptionsScreen"}' --run-id $id
+} finally {
+    drive stop --run-id $id
+}
+```
+
+- 統合は既定でタイトル画面まで起動する。`--fixture` でワールドを用意する。専用は `drive start --server dedicated --headless` でサーバー、クライアントの順に起動し、既定では `gameplay` フィクスチャを使う。専用は EULA への同意が前提。通常表示なら `--headless` を省く。
+- 新規とテンプレートを扱える。`source=existing` は対話セッションの異常終了で元ワールドへの書き戻しを保証できないため拒否する。起動後の `drive fixture --file ...` は実行時設定を適用するもので、ワールドの再生成は行わない。
+- `drive list` で接続先を確認する。`profile/drive/<ID>/` と開発起動の `packages/agent-client/run/`、`packages/agent-server/run/` を探す。発見ファイルの PID、ループバックアドレス、認証と `/health` のバージョン・side を確認する。発見ファイルにはトークンが入るため共有しない。
+- 有効な候補が 1 件なら自動選択する。複数なら `--run-id ID`（drive 専用）か `--profile DIR` で指定する。例：`drive state --profile profile/drive/demo --side server`。`--profile` は `client/` と `server/` の親、または単独のゲームディレクトリ。`run` や suite の実行先は誤操作を避けるため自動選択しない。
+- `start --run-id demo` のように ID を指定できる。省略時は自動生成する。停止後も `profile/drive/<ID>/` と `artifacts/drive/<ID>/` を残し、同じ ID での上書きは拒否する。`quit` と `stop` は同じ操作。クライアントに終了を要求し、専用ではサーバーにも `stop` を送る。
+- 動詞の後に `--json` を付けると、標準出力は成功時 `{"ok":true,"data":{...}}`、失敗時 `{"ok":false,"error":{"code":"...","message":"..."}}`。終了コードは成功 0、操作・接続失敗 1、引数エラー 2。通常は画面をツリー、ログを行ごとに表示する。
+
+`--repo-root DIR` でリポジトリを指定できる。引数は `--名前 値`、配列・オブジェクトは JSON を 1 引数として渡す。警告は標準エラーに出る。タイムアウトした操作は盲目的に再送せず、先に現在の状態を調べる。
+
+<!-- generated:drive -->
+
+- `skill` この手順を表示 (help, --help も可)
+- `start` [--headless] [--test-mod] [--server integrated|dedicated] [--fixture FILE] [--run-id ID] [--gradle-launch | --production-client FILE]
+- `list` 接続可能なプロファイルを列挙
+- `infer` セレクタなしで画面全体を読む。--kind / --slot / --label-key / --text / --id / --path / --x と --y で絞る。--op read|hover|click（既定 read）。
+- `read` サーバーの状態を読む。--target player|world|blockEntity|entity。blockEntity は --x --y --z、entity は --entity minecraft:cow または --entity-id 数値を指定。--player でプレイヤーを指定でき、player 以外の対象では --dimension も指定できる。任意の上限は --max-bytes、--max-depth、--max-nodes。--fields は互換用で結果を絞らない。
+- `inspect` サーバーの公開状態を取得。`drive inspect --x 0 --y 100 --z 2`
+- `operate` `drive operate --id slider --op set --amount 4`。scroll は相対量、drag は --target ID、click は引数なし。
+- `semantic` Mod の意味情報を ID で読む。`drive semantic --id power`。操作は `drive click --id power`。
+- `record` `drive record --mode start --name demo --fps 10` → `drive record --mode frames --frames 5` → `drive record --mode stop`。frames または ticks で取り込む。
+- `events` 連番の差分を取得。`drive events --side server --after 0 --type block_place --limit 50`。次回は next を after に渡す。dropped > 0 は欠落。直近は `drive events --tail --limit 10`。
+- `goto` 足元の整数座標まで歩き、サーバーで着地を確認。例: `drive goto --x 6 --y 100 --z 1 --timeout-ms 15000`。画面を閉じて使う。失敗時は data.reason を確認。
+- `state` 状態を取得する。例: `drive state` / `drive state --side server`
+- `screen` 画面の要素ツリーを取得する。例: `drive screen`
+- `click` path、label、label-key のいずれかでクリックする。例: `drive click --label-key menu.options`
+- `text` click と同じ方法で入力欄を選び、文字を入力する。例: `drive text --path screen/0 --text hello`
+- `key` キーを押す。例: `drive key --key escape` / `drive key --key w --mode hold --ticks 5`
+- `mouse` GUI 座標でクリックやドラッグ。例: `drive mouse --button left --x 100 --y 50`。ドラッグは --mode drag と --points 配列を指定。座標を省いたクリックは照準に向けて行う。
+- `look` 視点を角度で指定する。例: `drive look --yaw 90 --pitch 30`
+- `move` 方向と距離または tick 数を指定して移動する。例: `drive move --direction forward --distance 2`
+- `interact` ブロックまたは個体を右クリックする。例: `drive interact --target block --x 7 --y 99 --z -6`
+- `place` 手持ちのブロックを設置する。例: `drive place --x 8 --y 100 --z -6 --face up --block minecraft:stone`
+- `dig` ブロックを掘る。例: `drive dig --x 8 --y 100 --z -6`
+- `attack` 種類または ID で個体を選んで攻撃する。例: `drive attack --entity minecraft:zombie`
+- `give` アイテムを渡す。例: `drive give --item minecraft:stone --count 2 --slot 0`
+- `teleport` プレイヤーを移動する。例: `drive teleport --x 7.5 --y 100 --z -5.5`
+- `observe` 手持ち、ブロック、個体の現状を読む。例: `drive observe --target hand` / `drive observe --target entity --entity-id 12`
+- `command` サーバーでコマンドを実行する。例: `drive command --command 'time set day'`
+- `wait` 指定した状態またはフレーム数を待つ。例: `drive wait --client '{"inWorld":true}' --server '{"tickFrozen":true}' --timeout-ms 30000` / `drive wait --frames 3`
+- `shot` 画面を PNG で保存する。例: `drive shot --out artifacts/screen.png --settle-frames 2 --freeze-panorama`
+- `logs` クライアントログを絞り込む。上限は 4096 件。--raw は機密情報を含む可能性がある。例: `drive logs --level WARN --limit 20`
+- `bench` 指定フレーム数の描画性能を測る。例: `drive bench --frames 60 --timeout-ms 30000`
+- `fixture` 現在のワールドに runtime を適用する。例: `drive fixture --file packages/scenario/fixtures/drive-runtime.json`
+- `packs` 読み込み済みパックを取得する。例: `drive packs` / `drive packs --side server`
+- `stop` 正常終了を要求する。停止できないときだけ `drive stop --force --run-id ID --side client` または `--side server`。対象 1 JVM のみ。Gradle は対象外。未保存の変更は失われる。
+- `quit` stop と同じ。専用ではサーバーも停止
+
+<!-- end:drive -->
+
+### 操作の待ち時間
+
+<!-- generated:drive-timeout -->
+
+| drive 操作 | 既定の応答待ち（ms） |
+|---|---:|
+| `wait`, `fixture`, `key`, `mouse`, `move`, `dig` | 30000 |
+| `record` | 60000 |
+| `shot` | 20000 |
+| `command`, `goto` | 15000 |
+| その他の操作 | 10000 |
+
+`--timeout-ms` の範囲は 1～120000 ms。起動・停止やセッション探索は対象外。操作により通信の猶予時間が加わる。
+
+<!-- end:drive-timeout -->
+
+### セッションの停止
+
+まず `drive stop --run-id ID` を使う。正常停止できない場合だけ、対象を明示して `drive stop --force --run-id ID --side client` または `--side server` を使う。**1 回に 1 JVM を即時終了するため、未保存の変更は失われる。** 統合では client のみ。`--profile` や自動選択による強制終了はできない。
+
+起動時に runner の直接の子で同じ Java 実行ファイルかを検査し、ゲームディレクトリに所有記録を新規作成する。強制停止時は記録、発見ファイル、OS のプロセス情報を照合する。PID・OS 開始時刻・実行ファイルの実パス、ゲームディレクトリ・side・ポート・トークンの SHA-256、ループバックホスト・プロトコル・発見時刻の範囲を検査する。HTTP 応答は不要。不一致、記録なし、既に終了、直接の子がゲーム JVM ではない Gradle 起動では拒否する。PID 単独では終了しない。書き換え可能なローカルファイルを使うため、信頼できるプロファイル内だけで実行する。
+
+<a id="runner"></a>
+## run / run-suite：シナリオを実行する
+
+```powershell
+java -jar $jar run --scenario packages/scenario/examples/title-smoke.json --headless
+java -jar $jar run --scenario packages/scenario/examples/limits-dedicated.json --test-mod --headless
+java -jar $jar run-suite --suite packages/scenario/examples/mixed-suite.json --headless
+```
+
+[サンプル一覧](../packages/scenario/examples/)のうち、console・machine・nbt・full-read・limits 系には `--test-mod` を付ける。`--headless` を省くとウィンドウが開く。終了コードは成功 0、実行失敗 1、引数や定義の不備 2。
+
+<!-- generated:runner -->
+
+```text
+Usage: runner-cli run --scenario <file> [options]
+       runner-cli run-suite --suite <file> [options]
+       runner-cli drive skill | drive <verb> [options] [--json]
+Options:
+  --suite <file>            Restart when the fixture or server mode changes
+  --production-client <file> Load both mods from jars using a trusted production Java argument file
+  --gradle-launch           Use Gradle run tasks instead of direct Java launch
+  --continue-on-failure       Continue remaining suite scenarios after a failure
+  --update-snapshots        Create or overwrite missing/mismatched snapshots
+  --test-mod                Install the example console mod in the launch profile
+  --headless                Hide the client window and disable focus, mouse warp, and audio
+  --repo-root <dir>         Repository root (default: current directory)
+  --profile-dir <dir>       Generated profile directory (default: <repo>/profile/runs/<run-id>)
+  --artifacts-dir <dir>     JUnit XML and failure artifacts directory (default: <repo>/artifacts/runs/<run-id>)
+  --run-id <id>             Run identifier for default profile/artifacts directories (default: generated)
+  --template-output <name>  Save the newly generated world as <repo>/packages/scenario/fixtures/templates/<name>
+  --startup-timeout-ms <ms> Timeout waiting for the client bridge (default: 180000)
+```
+
+<!-- end:runner -->
+
+シナリオと suite ファイルの指定は現在のディレクトリ基準。`--profile-dir` と `--artifacts-dir` はリポジトリ基準で、ルートや祖先、互いに同じ場所や親子のパスは指定できない。**プロファイルは再生成されるため、既存データのある場所を指定しない。** 並列実行には異なる run ID と保存先を使う。
+
+### 起動と停止
+
+既定は Java の直接起動。ビルドが各エージェントの `build/direct/launch.args` を準備する。起動時に再コンパイルはしない。ソース・設定・依存関係・配置を変更したときや `[WARN] stale` が出たときは、全セッションを止めてから再ビルドする。`--gradle-launch` は開発用タスクを使う代替手段で、自動フォールバックはしない。
+
+- 専用サーバーでは、サーバーのブリッジ起動後にクライアントを `--quickPlayMultiplayer 127.0.0.1:<minecraftServerPort>` で接続する。終了時はクライアントへ `/quit`、サーバーへ `stop` コマンドを送り、クライアント→サーバーの順に正常停止する。
+- 統合サーバーでは、`source=template` / `source=existing` は `--quickPlaySingleplayer <worldName>` でワールドに直接入り、`source=new` はタイトル画面で `/world/create` を呼び出す。専用サーバーではクライアントを `--quickPlayMultiplayer 127.0.0.1:<minecraftServerPort>` で接続し、`source=new` はサーバー側の `server.properties` で生成する。
+
+### 非表示実行
+
+headless は SDL ウィンドウを隠す方式で、GPU を使わないオフスクリーン描画ではない。表示を抑止し、非表示・フォーカス不可を確認する。入力フォーカス、マウスの grab・capture・相対モード、全画面は許可しない。SDL のマウス位置だけでは失敗としない。
+
+- 音声は子プロセスの `ALSOFT_DRIVERS=null` と `SDL_AUDIODRIVER=dummy` で無効化する（ログは `OpenAL Soft on No Output`）。
+- headless 時のみ、クリップボード、メッセージボックス、URL open、`MouseHandler` のキャプチャを Mixin で抑止する。
+- 起動時に `Window.show` 抑止、Mixin 適用マーカー、クリップボードの往復プローブ、ウィンドウの hidden／input focus／mouse grab／mouse relative mode／fullscreen フラグを検証し、満たさなければ起動を失敗させる。`MCE2E_HEADLESS_FORCE_FAIL=1` はこの失敗経路の確認用フック。
+
+通常表示では撮影時にマウスを左上へ移す。非表示時はゲーム内の座標だけを動かす。OS 全体を隔離する機能ではない。
+
+### 配布用 jar での起動
+
+Windows x64、PowerShell 7.4 以上、Java 25 で、リポジトリルートから次を実行する。初回は公式 NeoForge インストーラと依存ライブラリをダウンロードする。
+
+```powershell
+.\gradlew.bat build :packages:runner-cli:runnerJar
+.\scripts\stage9\prepare-production.ps1
+java -jar $jar run `
+  --scenario packages/scenario/examples/title-smoke.json --headless `
+  --production-client artifacts/production9/client.args
+```
+
+ランナーはプロファイルの `client/mods/` に両 Mod の jar をコピーし、NeoForge の配布用クライアントを起動する。DevLaunch や Mod のクラスディレクトリを使わない。アセットのみ開発環境のキャッシュを再利用する。指定ファイルは Java の起動オプションを含むため、自分で生成したものだけを使う。公式ランチャーの GUI、アカウント認証、オンライン接続は検証しない。専用サーバー側は従来の直接起動になる。
+
+<a id="scenario"></a>
+
+<!-- generated:scenario -->
+
+## シナリオ・fixture・suite の JSON 仕様
+
+### JSON のキーと型
+
+| オブジェクト | キーと型（`?` は省略可。条件付きの必須項目は後述） |
+| --- | --- |
+| シナリオ | `name?: String`, `description?: String`, `fixture?: String`, `server?: String`, `steps: Array` |
+| fixture | `name?: String`, `description?: String`, `source: String`, `worldName: String`, `template?: String`, `existingWorld?: String`, `acknowledgeDestructive?: Boolean`, `generation?: Object`, `runtime?: Object`, `hudStabilize?: Boolean` |
+| generation | `seed: Long`, `worldType: String`, `structures: Boolean`, `bonusChest: Boolean`, `gameMode: String`, `difficulty: String`, `allowCheats: Boolean` |
+| runtime | `gamerules?: Object`, `commands?: Array`, `time?: Long`, `weather?: String`, `tickFreeze?: Boolean`, `spawnPoint?: Object`, `player?: Object`, `difficulty?: String`, `allowCommands?: Boolean`, `defaultGameMode?: String`, `dataPacks?: String[]`, `resourcePacks?: String[]` |
+| runtime.spawnPoint | `x: Int`, `y: Int`, `z: Int`, `yaw?: Float`, `pitch?: Float` |
+| runtime.player | `position?: Object`, `rotation?: Object`, `gameMode?: String`, `health?: Double`, `food?: Int`, `saturation?: Double`, `selectedSlot?: Int`, `inventory?: Object`, `clearInventory?: Boolean` |
+| runtime.player.position | `x: Double`, `y: Double`, `z: Double` |
+| runtime.player.rotation | `yaw: Float`, `pitch: Float` |
+| suite（オブジェクト形式） | `name`, `scenarios` |
+
+### 列挙値
+
+| キー | 指定できる文字列 |
+| --- | --- |
+| `server` | `integrated`, `dedicated` |
+| `source` | `new`, `template`, `existing` |
+| `worldType` | `normal`, `flat`, `void`, `large_biomes`, `amplified` |
+| `generation.gameMode` | `survival`, `creative`, `hardcore`, `adventure`, `spectator` |
+| `difficulty` | `peaceful`, `easy`, `normal`, `hard` |
+| `weather` | `clear`, `rain`, `thunder` |
+| `runtime.defaultGameMode`, `runtime.player.gameMode` | `survival`, `creative`, `adventure`, `spectator` |
+
+### ステップ一覧
+
+| `action` | 引数と処理 | `timeoutMs` の既定値 | `expect` |
+| --- | --- | ---: | --- |
+| `waitForScreen` | `screen` と画面名が一致するまで待つ | 30000 | — |
+| `waitForState` | `client` または `server` の状態が一致するまで待つ | 30000 | — |
+| `waitForElement` | セレクターで指定した要素が操作可能になるまで待つ | 30000 | — |
+| `click` | 要素を待ってクリックする | 10000 | — |
+| `type` | 入力欄を待って `text` を入力する（空文字可） | 10000 | — |
+| `key` | `key` を入力する。拡張入力では `mode`、`ticks`、`expect` を使える | 10000 / 拡張 30000 | 任意 |
+| `waitForInferred` | 推定要素の応答が一致するまで待つ | 30000 | 任意 |
+| `assertInferred` | 推定要素を即時照合する | 10000 | 任意 |
+| `clickInferred` | 推定要素をクリックする | 10000 | 任意 |
+| `hover` | 推定要素にポインターを移す | 10000 | 任意 |
+| `assertServer` | `target` のサーバー情報が一致するまで待つ | 30000 | 任意 |
+| `inspect` | 整数座標 `x`, `y`, `z` の公開値または保存 NBT が一致するまで待つ | 10000 | 任意 |
+| `operate` | `id` で指定した仮想要素を `op` で操作する | 10000 | 任意 |
+| `record` | `mode` に従って録画を開始、収録、終了する | 60000 | 任意 |
+| `waitForSemantic` | `id` に対応する意味情報が一致するまで待つ | 10000 | 任意 |
+| `assertSemantic` | `id` に対応する意味情報を即時照合する | 10000 | 任意 |
+| `clickSemantic` | `id` に対応する意味情報を照合してクリックする | 10000 | 任意 |
+| `goto` | 整数座標 `x`, `y`, `z` まで歩き、到着をサーバーで確認する | 15000 | 任意 |
+| `markEvents` | `side` の最新イベント連番を保存する | 10000 | — |
+| `waitForEvent` | `type` が該当するイベントを待つ | 10000 | 任意 |
+| `assertEvent` | `type` が該当するイベントを即時照合する | 10000 | 任意 |
+| `look` | `yaw`, `pitch` で視線を変える | 10000 | 任意 |
+| `move` | `direction` に `distance` または `ticks` を指定して移動する | 30000 | 任意 |
+| `interact` | `target` のブロックまたは個体を右クリックする | 10000 | 任意 |
+| `place` | `x`, `y`, `z` に設置する。任意で `face` と `block` を指定する | 10000 | 任意 |
+| `dig` | `x`, `y`, `z` を採掘する。任意で `face` を指定する | 30000 | 任意 |
+| `attack` | `entity` または `entityId` で指定した個体を攻撃する | 10000 | 任意 |
+| `give` | `item` を付与する。`count` は既定で 1、`slot` は空きスロット | 10000 | 任意 |
+| `teleport` | `x`, `y`, `z` に移動する。`yaw`, `pitch` の省略時は向きを保つ | 10000 | 任意 |
+| `observe` | `target` のブロック、個体、手持ちの状態が一致するまで待つ | 10000 | 任意 |
+| `mouse` | `mode` と `button` に従ってマウスを操作する | 30000 | 任意 |
+| `waitFrames` | `frames` 回の描画を待つ | 10000 | 任意 |
+| `logs` | `level`, `mod`, `limit`, `raw` でログの抽出条件を指定する | 10000 | 任意 |
+| `bench` | `frames` 回の描画間隔を測る | 10000 | 任意 |
+| `command` | サーバーで `command` を実行する。`allowFailure: true` で失敗を許容する | 15000 | — |
+| `assertState` | `client` または `server` の状態を即時照合する | — | — |
+| `expectScreenshot` | `name` の基準画像と比較する | — | — |
+
+### 推定要素とサーバー照合の引数
+
+推定要素の検索条件: `kind`, `slot`, `labelKey`, `text`, `id`, `path`, `x`, `y`。
+
+| `assertServer.target` | 指定できる引数（`action`, `expect`, `timeoutMs` を除く） |
+| --- | --- |
+| `player` | `target`, `fields`, `maxBytes`, `maxDepth`, `maxNodes`, `player` |
+| `world` | `target`, `fields`, `maxBytes`, `maxDepth`, `maxNodes`, `player`, `dimension` |
+| `blockEntity` | `target`, `fields`, `maxBytes`, `maxDepth`, `maxNodes`, `player`, `dimension`, `x`, `y`, `z` |
+| `entity` | `target`, `fields`, `maxBytes`, `maxDepth`, `maxNodes`, `player`, `dimension`, `entity`, `entityId` |
+
+読取上限の指定範囲（整数）: `maxBytes` 256〜67108864、`maxDepth` 1〜256、`maxNodes` 1〜1000000。
+
+<!-- end:scenario -->
+
+### シナリオの書き方
+
+シナリオは UTF-8 の JSON オブジェクトで、`steps` に 1 件以上のステップを実行順に並べる。各ステップに文字列 `action` が必要で、未知の名前は読み込み時にエラーになる。次の例はタイトル画面でオプションボタンが操作可能になるまで待つ。
+
+```json
+{
+  "name": "title-options",
+  "steps": [
+    {"action":"waitForScreen", "screen":"TitleScreen"},
+    {"action":"waitForElement", "labelKey":"menu.options"},
+    {"action":"assertState", "client":{"inWorld":false}}
+  ]
+}
+```
+
+シナリオと fixture の `name` を省略するか空白にすると、拡張子を除くファイル名を使う。`description` は説明文。`server` の既定値は `integrated`。`fixture` を省略するとタイトル画面から始まる。`dedicated` には空白でない `fixture` パスが必要で、ランナーが専用サーバーとクライアントを起動する。相対パスはシナリオ、fixture、suite のいずれでもリポジトリルートを基準にする。
+
+`timeoutMs` は正の整数（ミリ秒）。`expect` 欄が「任意」の操作と `markEvents` では最大 120000。`key` は拡張入力の場合だけこの上限を適用する。`command` の `allowFailure` は真偽値で既定は `false`。
+
+### 状態・要素・イベントの照合
+
+- `waitForState` と `assertState` には `client` と `server` の少なくとも一方をオブジェクトで指定する。両方を指定すると両方の一致が必要になる。
+- 状態と `expect` は、指定したキーだけを再帰的に照合する。期待値 `null` はキーの欠落にも一致する。配列は長さと順序も照合し、数値は値で比較する。
+- `expect` は照合用のオブジェクトで、操作の引数としては送らない。意味情報とイベントを除き、`success` を省略すると `true` を期待する。拒否の例は `{"action":"give","item":"minecraft:dirt","slot":0,"expect":{"success":false,"reason":"slot_occupied"}}`。
+- `waitForElement`、`click`、`type` のセレクターには、ツリーの `path`、表示文字列の `label`、翻訳キーの `labelKey` のどれか一つを指定する。空文字や空白だけの値は使えない。ラベルはルート画面を除いて完全一致で探す。複数一致したら `"path":"screen/0/1"` のようにパスで指定する。
+- 推定要素では検索条件を組み合わせられる。`slot` は非負の整数、`x` と `y` は整数の組、ほかは空白でない文字列。`clickInferred` と `hover` には検索条件が必要。`op` は `action` で決まるため指定できない。推定要素と `assertServer` は一覧にない引数を拒否する。
+- `assertServer` には `target` が必要。`blockEntity` は整数の `x`, `y`, `z`、`entity` は種類 `entity`（文字列）と個体番号 `entityId`（整数）のどちらか一つを指定する。`player` はプレイヤー名、`dimension` はディメンション ID。`fields` は配列として受け付けるが、サーバーは返却項目を絞り込まない。
+- イベントの `side` は `client`（既定）か `server`。`waitForEvent` と `assertEvent` は `type` にイベント名を指定し、イベントの `data` を `expect` と照合する。`after` は指定した連番より後を検索する非負整数で、省略時は同じ側の `markEvents` の連番、未記録なら 0 を使う。
+
+[推定要素の例](../packages/scenario/examples/inferred-integrated.json)・[サーバー照合の例](../packages/scenario/examples/full-read-integrated.json)・[イベントの例](../packages/scenario/examples/events-goto-integrated.json)
+
+### 入力・撮影で追加する引数
+
+`key` の通常入力では `modifiers` に修飾キーの配列（`shift`, `ctrl` / `control`, `alt`, `super` / `meta`）、`repeat` に真偽値（既定 `false`）を指定できる。`mode`, `ticks`, `expect` のいずれかを書くと拡張入力になる。その他の入力・移動・観測条件は[操作仕様](#operations)を参照。
+
+`expectScreenshot` では `name`、整数 `settleFrames`、真偽値 `freezePanorama` がすべて必須。`channelThreshold` は整数 0〜255、`maxDiffPixelRatio` は 0〜1 の範囲で指定する。[領域指定の例](../packages/scenario/examples/title-mask.json)と[画像比較の判定方法](#snapshot)を参照。
+
+`record` は `mode: start` で開始し、`frames` または `ticks` で 1 回以上収録してから `stop` で AVI を確定する。`name` は `[a-zA-Z0-9_-]{1,64}`。録画の入れ子と終了の省略はできない。
+
+### fixture の生成条件と保存先
+
+`worldName` はセーブフォルダー名。`template` と同じく `[A-Za-z0-9._-]+` に一致し、`.` と `..` は使えない。`source` ごとに次の設定だけを組み合わせる。
+
+| `source` | 必要な設定 | ワールドの扱い |
+| --- | --- | --- |
+| `new` | `generation` | 指定した条件で新規生成する。`--template-output <name>` を使えるのはこの形式だけ |
+| `template` | `template` | `packages/scenario/fixtures/templates/` にある指定名のワールドをコピーする。原本は変更しない |
+| `existing` | `existingWorld` と `acknowledgeDestructive: true` | `level.dat` があるディレクトリを相対パスまたは絶対パスで指定する。実行後に変更を元のワールドへ書き戻す |
+
+`existing` では同じワールドを並列に使わない。準備時に `.mce2e-backup` と `.mce2e-journal.json` を作る。書き戻し中に停止した場合は次回の準備時にバックアップから復元する。実行中に停止した場合は原本を変更せず、作業コピーを `.mce2e-recovery-<timestamp>-<suffix>` に退避する。
+
+`generation` では 64 ビット整数の `seed`、地形 `worldType`、構造物の生成 `structures`、ボーナスチェスト `bonusChest`、ゲームモード `gameMode`、難易度 `difficulty`、コマンド許可 `allowCheats` をすべて指定する。`hardcore` はサバイバルかつ難易度ハードで開始する。`template` と `existing` ではワールドの生成条件を引き継ぐので `generation` を指定できない。
+
+### fixture の初期状態
+
+任意の `runtime` にワールドとプレイヤーの初期状態を指定する。次は [新規ワールドの設定例](../packages/scenario/fixtures/new-normal.json) と同じ生成条件で、時刻を固定し、ホットバーに石を入れる例。
+
+```json
+{
+  "source": "new",
+  "worldName": "test-world",
+  "generation": {
+    "seed": 1234567890, "worldType": "normal", "structures": true,
+    "bonusChest": false, "gameMode": "survival", "difficulty": "normal", "allowCheats": true
+  },
+  "runtime": {
+    "time": 6000, "gamerules": {"advance_time": false},
+    "player": {"inventory": {"hotbar.0": "minecraft:stone 64"}, "selectedSlot": 0}
+  }
+}
+```
+
+- `gamerules` はルール ID をキーとし、文字列、数値、真偽値を値とする。`minecraft:` は省略できる。省略の有無だけが異なる同一 ID は併記できない。Mod の名前空間も使える。
+- `time` は 0〜2147483647 tick、`weather` は天候。`tickFreeze: true` で tick を止める。移動などゲームの更新が必要な操作には `false` を使う。`difficulty`、`allowCommands`、`defaultGameMode` は難易度、コマンド許可、既定ゲームモードを上書きする。
+- `commands` は空白でないサーバーコマンドの文字列配列。スポーン地点 `spawnPoint` を設定した後、`player.position` に移動する前に配列順で実行する。
+- `spawnPoint` の `yaw` と `pitch` は既定でともに 0。`player.rotation` では両方が必要。いずれも `yaw` は −180〜180 度、`pitch` は −90〜90 度。
+- `player` の `health` は 0 より大きく 1024 以下で、最大体力を超えると最大体力に丸める。`food` は 0〜20、`saturation` は 0 以上。`selectedSlot` はホットバーの番号 0〜8。
+- `player.inventory` のキーは `hotbar.0`〜`hotbar.8`、`inventory.0`〜`inventory.26`、`armor.head`、`armor.chest`、`armor.legs`、`armor.feet`、`offhand`。値は `namespace:path` に空白区切りで個数を付けた文字列。構文上は 1〜99 で、省略すると 1。`clearInventory: true` なら設定前に所持品を消去する。省略時は `inventory` がある場合だけ消去する。
+- `dataPacks` と `resourcePacks` には、ルートに `pack.mcmeta` があるディレクトリまたは ZIP を相対パスの配列で指定する。`/` 区切りの各部分は `[A-Za-z0-9._-]+` に一致し、末尾の `.` は不可。同じ配列では末尾の名前を大文字と小文字を区別せずに比較し、重複を拒否する。ステップ開始前に読み込みを確認する。[パック指定例](../packages/scenario/examples/packs.json)
+
+fixture 直下の `hudStabilize` は真偽値で、既定は `true`。`false` ではトーストの消去と画面周辺の明るさの補正を行わず、通知が自然に消えるのを待つ。一人称の構えと通知の確認はどちらの設定でも行う。
+
+### suite の形式と実行順
+
+suite にはシナリオのファイルパスを文字列の配列で 1 件以上指定する。配列だけでも、次のように `scenarios` と任意の `name` を持つオブジェクトでもよい。名前は空白不可で、省略時はファイル名から末尾の `.json` を除いた値を使う。
+
+```json
+{
+  "name": "world-checks",
+  "scenarios": [
+    "packages/scenario/examples/title-smoke.json",
+    "packages/scenario/examples/title-smoke-state.json"
+  ]
+}
+```
+
+ランナーは全シナリオを読み込み、成果物用に変換したシナリオ名が大文字と小文字を区別せずに重複すると実行を拒否する。配列の順序は変えず、`server` と正規化後の fixture パスが同じシナリオが連続する間は、同じプロセスと状態を引き継ぐ。fixture の準備はグループの先頭でだけ行う。どちらかが変わると新しいグループで起動し直す。[複数グループの例](../packages/scenario/examples/mixed-suite.json)
+
+既定では失敗後のシナリオをスキップする。`--continue-on-failure` で後続を実行できるが、安全に再起動できない場合は後続グループもスキップする。
+
+<a id="operations"></a>
+
+<!-- generated:operations -->
+
+## 操作・観測の既定値と上限
+
+| 項目 | 既定値 | 指定範囲・上限 |
+| --- | ---: | --- |
+| `key` / `mouse` の `hold`、`move` の `ticks`、連続採掘 | — | 1～400 tick |
+| `mouse` の `drag`：点間の `ticks` | 1 | 1 以上、始点を除く点数 × `ticks` は 400 以下 |
+| `move` で `distance` だけを指定したときの制限時間 | `ceil(distance × 6)` を 60～400 に制限 | tick |
+| `place` / `dig` の結果確認 | — | 最大 20 tick |
+| `attack` のダメージ確認 | — | 最大 30 tick |
+| `goto` の探索地点数 / 各経由点への移動 | — | 4096 地点 / 40 tick |
+| `goto` の `timeoutMs` | 15000 | 1～120000 ms |
+| `waitFrames` / `bench` の `frames` | 必須 | 1～10000 枚 |
+| `waitFrames` / `bench` の HTTP `timeoutMs` | 10000 | 1～120000 ms |
+| `logs` の `limit` | 40 | 1～4096 件 |
+| `logs` の読み取り範囲 | — | 末尾 1048576 バイト |
+| `logs` の `level` / `mod` の長さ | — | 各 1～128 文字 |
+| `logs` で `raw:false` のときの各文字列 | — | 1024 文字を超えた分を `…` に置換 |
+| `read` の `maxBytes`（`--max-bytes`） | 4194304 | 256～67108864 |
+| `read` の `maxDepth`（`--max-depth`） | 64 | 1～256 |
+| `read` の `maxNodes`（`--max-nodes`） | 100000 | 1～1000000 |
+| `record` の `fps` | 10 | 1～60 |
+| `record` の `frames` | 必須 | 1 回 1～120 枚、累計 600 枚まで |
+| `record` の `settleFrames` | `frames`: 1、`ticks`: 2 | 0～120 枚 |
+
+<!-- end:operations -->
+
+## 画面の読み取りと操作
+
+### UI ツリーと入力欄
+
+`GET /screen`（`drive screen`）で現在のツリーを調べる。`POST /click` と `POST /text` では、空白だけでない `path`、`label`、`labelKey` のいずれか一つを指定する。`path`（例：`screen/0/1`）は操作時に最新のツリーで解決する。表示名 `label` と翻訳キー `labelKey` はルート画面を除いて完全一致で検索する。複数の要素が一致したら、報告されたパスから選び直す。
+
+`/text`（シナリオの `type`）は有効な `EditBox` にフォーカスし、`text` で内容を置き換える。空文字で消去できる。入力欄が受け付けた値を応答で確認する。`/click` ではセレクタの代わりに登録済みの `id` も使える。
+
+### 自動推定と明示登録
+
+クライアントの `POST /infer` に `{}` を渡すと、画面クラス、タイトル、メニュータイプと `elements` の一覧を返す。セレクタを指定すると一致する `element` を返す。`source:inferred` は自動取得、`source:explicit` は `SemanticUi` で登録した情報。登録済みの要素では明示情報を優先する。安定した ID や独自操作が必要な場合だけ登録すればよい。
+
+`drive infer --op hover --slot 0` のように操作を指定する。`op` は `read`（既定）、`hover`、`click` のいずれか。次は[チェストの例](../packages/scenario/examples/inferred-integrated.json)でスロットを操作する手順。
+
+```json
+[
+  {"action":"waitForInferred","kind":"slot","slot":0,"expect":{"element":{"item":"minecraft:diamond","count":2}}},
+  {"action":"hover","slot":0},
+  {"action":"waitForInferred","kind":"tooltip","text":"Diamond"},
+  {"action":"clickInferred","slot":0},
+  {"action":"clickInferred","slot":1},
+  {"action":"assertInferred","slot":0,"expect":{"element":{"count":0}}}
+]
+```
+
+`waitForInferred` は条件を満たすまで待つ。`assertInferred` は即時照合、`clickInferred` と `hover` は 1 回だけ操作する。`expect` は応答全体に対する部分一致で、`success:true` が既定。配列は長さと順序も照合する。文字列は言語設定で変わるため、選べるなら `labelKey` や `id` を使う。
+
+要素は `kind`, `slot`, `labelKey`, `text`, `id`, `path`, `x` と `y` で絞り込む。条件はすべて完全一致。候補が複数なら明示登録を優先し、操作可能な候補があればそれに絞る。明示登録が操作を禁じた要素を自動取得した要素で代用しない。それでも複数なら `ambiguous` を返す。`slot` はメニュー全体での通し番号で、プレイヤーのインベントリ内の番号とは限らない。`hover` とクリックに座標だけを指定すると、その GUI 座標に直接入力する。操作結果の `element` は操作前の値なので、効果は別の読み取りで確認する。
+
+`Screen.children()` からたどれる Widget と `SlotWidget` を対象にする。`kind:text` と `kind:tooltip` は直近の画面で標準の文字描画処理を通った行で、座標は変換後の描画原点を GUI 単位で丸めた値。ツールチップは遅延描画された行を区別する。完全にクリップされた行は除くが、後の描画で覆われたかは判定しない。画像化した文字や独自 GPU 描画は読めない。文字の描画位置だけではクリック可能とは判断しない。ログイン画面など入力値や機密情報を含む画面での取得・結果の共有は避ける。
+
+スクリーンショットや録画では撮影時にカーソルを左上に移す。`hovered` やツールチップは撮影前に確認する。
+
+### Mod から意味情報を付ける
+
+[SemanticUi](../packages/protocol/src/main/java/dev/mce2e/protocol/SemanticUi.java) の引数にはローダーや Minecraft の型を使わない。クライアント側で `Screen.children()` からたどれる要素に登録する。描画だけの領域には `virtual` を使う。外部 Mod は protocol をコンパイル時に参照し、実行時は agent と同じ API クラスを使う。別のコピーを jar に埋め込まない。
+
+```java
+SemanticUi.describe(button, () -> new SemanticUi.Info(
+    "power", "switch", "Power", Map.of("checked", power.enabled),
+    power.enabled ? "on" : "off", true));
+```
+
+`id` は画面内で一意かつ言語に依存しない識別子。続く引数は役割、名前、状態、値、操作可能かどうか。状態は JSON で表現できる小さな値にする。読み取り時にゲームスレッドで評価するため、副作用や通信は避ける。キーは弱参照だが、提供関数が要素や画面を保持すると解放できない。独立した状態だけを参照するか、破棄時に `SemanticUi.remove(button)` を呼ぶ。
+
+`GET /screen` と `drive screen` はツリーに `semantic` を併記する。意味情報があれば優先し、なければ `labelKey`、表示名、パスの順で選ぶ。`POST /semantic` に `{"id":"power"}` を送ると `semantic` と現在の `path` が返る。未検出なら `success:false, reason:not_found`。重複 ID はエラー。`POST /click` も `id` を受け付け、クリック時に再解決する。無効・非表示または `actionable:false` の要素は ID でクリックできない。
+
+`expect` は意味情報の部分一致。`clickSemantic` では操作前に照合し、操作の効果は別に確認する。非同期で変わる場合は `assertSemantic` の代わりに `waitForSemantic` を使う。
+
+### Widget のない画面を操作する
+
+[MachineScreen](../packages/test-mod/src/main/java/dev/mce2e/testmod/MachineScreen.java) は `SemanticUi.virtual(screen, supplier)` で `Region` の一覧を登録し、画面を閉じるときに `SemanticUi.remove(screen)` で解除する。各領域は `Info`、GUI 座標の矩形、操作関数から成る。関数は `(op, amount, target)` を受け取り、受付時は `null`、拒否時は理由の文字列を返す。表示専用なら `actionable=false` とし、関数を省略できる。
+
+`GET /screen` のルート直下に `kind:virtual` として表示する。`click` では `virtual/<id>` のパスも使える。意味操作では一意の `id` を指定する。`POST /semantic` に `op` を加えると操作し、省略すると読み取る。シナリオでは `operate` に同じ引数を渡す。
+
+通常の Widget に対する意味操作は `click` のみ。仮想領域では `set` と `scroll` に整数の `amount`、`drag` に移動先の `target` を指定する。次の ID と値の範囲は[テスト Mod の機械](../packages/scenario/examples/machine-integrated.json)に固有のもの。
+
+| ID | drive の例 | 操作 |
+| --- | --- | --- |
+| `slot` | `drive operate --id slot --op click` | ダイヤを 1 個投入 |
+| `slot` → `player` | `drive operate --id slot --op drag --target player` | プレイヤーに戻す |
+| `list` | `drive operate --id list --op scroll --amount 2` | 相対移動。ページは 0～3 |
+| `slider` | `drive operate --id slider --op set --amount 4` | 出力を 0～10 の整数で指定 |
+| `power` | `drive click --id power` | 機械を起動 |
+| `gauge` | `drive semantic --id gauge` | 電力・進行度・個数・設定値・ページを表示 |
+
+`operate` のドラッグは始点と終点の ID を指定する。マウスの軌跡は生成しない。テスト Mod では手動入力と同じ領域の処理を呼ぶ。バニラの全スロットやスライダーを自動操作する仕組みではない。`not_actionable`、`out_of_range`、`target_not_found`、`invalid_target`、`unsupported_action` などは `success:false` の `reason` に返る。拒否を検証する場合は `expect` で両方を指定する。
+
+### サーバーの値を直接読む
+
+`operate` が成功しても、まだサーバーが操作を受理したとは限らない。テスト Mod では NeoForge のカスタムペイロードで操作を送り、サーバー側でプレイヤーの操作権限、距離などを調べる。処理後は `mce2e_test:changed` イベントを照合し、次に `inspect` で実際の機械の値を読む。最後に `waitForSemantic` でクライアントへの反映を待つ。
+
+```json
+[
+  {"action":"operate","id":"slider","op":"set","amount":4},
+  {"action":"waitForEvent","side":"server","type":"mce2e_test:changed","expect":{"op":"slider"}},
+  {"action":"inspect","x":0,"y":100,"z":2,"expect":{"state":{"level":4}}},
+  {"action":"waitForSemantic","id":"gauge","expect":{"state":{"level":4}}}
+]
+```
+
+### キー、マウスとドラッグ
+
+`POST /key` の `mode` は `press`（既定）、`release`、`hold`。`POST /mouse` では `click`（既定）と `drag` も使える。`button` は `left`（既定）、`right`、`middle` から選ぶ。`hold` は `ticks` の間押し続け、解放後に応答する。`handled` は入力を受け付けたかどうかを示す。操作の効果は画面や対象の状態で確認する。
+
+GUI では `x,y` を GUI 座標で指定する。HUD では座標を省き、照準に向けて操作する。HUD のキーは `KeyboardHandler`、マウスは `KeyMapping` を通し、`release` 以外は少なくとも 1 tick 押してから解放する。
+
+`mode:drag` は GUI 専用。始点と空でない `points` の全点を検査してから始点で押す。点ごとに `ticks` だけ待ち、`mouseDragged` に座標と前の点からの差を渡す。終点で離し、その応答を `handled` に返す。ドラッグ中に画面を切り替えたり、ほかの入力や撮影を並行させたりしない。
+
+```json
+{"action":"mouse","mode":"drag","x":223,"y":199,"points":[{"x":262,"y":199},{"x":301,"y":199},{"x":339,"y":199}],"ticks":1,"expect":{"handled":true,"points":3,"ticks":3}}
+```
+
+指定点の間は補間せず、実時間や OS のマウス状態、デバイスのポーリング周期は再現しない。途中の効果は `waitForEvent`、最終状態は `assertServer` などで確認する。
+
+## ワールド操作と観測
+
+### 操作の結果とサーバーへの反映
+
+[統合](../packages/scenario/examples/gameplay-integrated.json)と[専用](../packages/scenario/examples/gameplay-dedicated.json)の例は `tickFreeze:false` で実行する。移動や攻撃にはゲームの更新が必要になる。クライアントの `POST /gameplay` に `action` と引数を送る。シナリオでは `data` の `success:true` を既定で期待する。拒否を試す場合は `"expect":{"success":false,"reason":"slot_occupied"}` のように指定する。
+
+| 操作 | 引数 | 判定 |
+| --- | --- | --- |
+| `look` | `yaw`, `pitch` | 適用後の角度を読み直す。上下は −90～90 度 |
+| `move` | `direction`（`forward`, `back`, `left`, `right`）、`distance` または `ticks` | 開始時の向きに基づき指定方向への移動量を測る。距離は正の有限値。併記した `ticks` は制限時間。時間だけなら終了時に指定方向へ進んでいることを確認する。未達は `distance_not_reached` |
+| `place` | 設置先 `x,y,z`、支持面 `face`、任意 `block` | メインハンドのブロックを空きセルに置き、設置後の ID を確認する。`block` は手持ちの照合に使う |
+| `dig` | `x,y,z`、任意 `face` | 破壊後に空気になったことを確認する。採掘の中断は `mining_interrupted`、制限時間超過は `mining_timeout` |
+| `interact` | `target:block` と座標、または `target:entity` と `entity` / `entityId` | 右クリックを受け付けた後に対象を読み直す |
+| `attack` | `entity` または `entityId` | 攻撃前の `healthBefore` からの体力減少または死亡を確認する。最大ダメージの検査前にはサーバーの `players[].attackReady` を待つ |
+| `give` | `item`、任意 `count`（既定 1）、`slot`（0～35） | 省略時は空きスロットを使う。既存のスタックと種類や構成要素が異なる場合や、追加後に上限を超える場合は `slot_occupied` |
+| `teleport` | `x,y,z`、任意 `yaw`, `pitch` | 同じディメンション内で移動し、移動後の座標を返す |
+
+`give` と `teleport` はローカルのサーバーブリッジに中継し、接続プレイヤーが 1 人の場合だけ実行する。ほかの操作では GUI を閉じる。ブロックや個体への操作は距離と視線を確認する。`entity` は自分を除く最寄りの生存個体を種類で選ぶ。特定の個体には実行時 ID の `entityId` を使う。
+
+操作は再送しない。シナリオの `observe` は条件が一致するまでクライアントの `POST /observe` を繰り返す。`target:hand` は `item` と `count`、`block` は座標にあるブロックの ID と文字列の `properties`、`entity` は個体の種類、ID、位置、生存状態などを返す。クライアントの予測と区別するため、サーバーでの確定は `read` や `execute if block` でも確認する。
+
+### goto の到達条件
+
+クライアントの `POST /goto`、シナリオの `goto`、`drive goto` で同じ処理を使う。目的地は床の上に立ったプレイヤーの足元のブロック座標。例えば床が Y=100 なら Y=101 を指定する。
+
+```json
+{"action":"goto","x":7,"y":101,"z":1,"timeoutMs":15000,"expect":{"serverConfirmed":true}}
+```
+
+- 読み込み済みの地形を A* で探索する。東西南北、上下差 1 まで。支持面、衝突、ジャンプ時の頭上の空間を調べる。視点を変え、前進と必要なときだけジャンプを入力する。座標の書き換えやテレポートはしない。
+- クライアントで目標中心から水平 0.25 未満、高さ差 0.05 未満に着地して減速後、サーバーの `/gameplay` に `{"action":"position"}` を送り、接地と XYZ を切り下げたブロック座標を確認する。接続プレイヤーは 1 人が前提。`serverConfirmed:true` と `server` の実座標が成功の証拠になる。
+- `timeoutMs` は移動に適用する。別途サーバー反映を約 1 秒再確認する（HTTP 応答待ちは別）。`server_unconfirmed` はサーバー側で確認できなかった場合。`unreachable` は経路なし、探索上限、または 経由点に制限時間内に到達できなかった場合。`timeout` は時間切れ、`screen_open` は GUI が開いている場合。
+- 期待する失敗は `"expect":{"success":false,"reason":"unreachable"}` と書く。CLI は失敗時に終了コード 1、`--json` では `data.reason` を返す。
+- 通常の陸上歩行が対象。泳ぎ、飛行、はしご、ドアの開閉、ブロックを掘る・積む操作、危険地形の評価、動的な再探索は行わない。特殊な当たり判定の Mod ブロックや動く障害物では停止する場合がある。
+
+ドアは `interact` で明示的に開き、`observe` で状態を確認してから `goto` を再実行する。
+
+### フレーム計測とログ
+
+`POST /waitFrames` は `RenderFrameEvent.Post` の回数で待つ。`POST /bench` は最初の描画を起点に次の `frames` 回の間隔を測る。総時間 `elapsedMs`、`avgFrameMs`、`minFrameMs`、`p95FrameMs`、`maxFrameMs`、`fps` を返す。ゲーム tick や GPU 単体の処理時間とは異なる。
+
+`POST /logs` はクライアントの `logs/latest.log` から、条件に一致する最新 `limit` 件を古い順で `entries` に返す。`count` は件数、`tailOnly:true` は末尾だけを読んだことを表す。ログ形式に合わない行やスタックトレースの続きは含まない。
+
+`level` は `TRACE`（既定）、`DEBUG`、`INFO`、`WARN`、`ERROR`、`FATAL` の順で指定以上を抽出する。`mod` は Mod のクラス名とロガー名の一致、ロガー名の部分一致、マーカーの一致のいずれかで絞り込む。共有ロガーでは出力元を断定できない。
+
+既定では秘密情報やパスの疑いがある項目を `[redacted]` に置換し、長い値は短縮する。`raw:true`（`drive logs --raw`）で両方を解除する。結果をそのまま共有しない。失敗時の自動診断では取得可能な WARN 以上をマスクし、`diagnostics.json` の `clientLogs` に記録する。
+
+## サーバーの公開状態と保存 NBT
+
+### BlockEntity の公開状態
+
+`POST /inspect` に `x,y,z` を指定する。[Inspectable](../packages/protocol/src/main/java/dev/mce2e/protocol/Inspectable.java) を実装した BlockEntity では `inspectState()` の値を返す（`source:explicit`）。それ以外の BlockEntity では保存 NBT を返す（`source:nbt`、`truncated` を確認）。接続が 1 人なら現在の次元、それ以外は overworld の読み込み済み座標だけを調べる。次元や読み取り上限を指定するには `read` を使う。`drive inspect` は一度読み、シナリオの `inspect` は `expect` の部分一致を待つ。
+
+### サーバーの保存データを読む
+
+`POST /read` は認証済みの読み取り専用 API。サーバースレッドで取得し、未ロードのチャンクを新たに読み込まない。全項目とは Minecraft と Mod が保存 API に出力した内容を指す。任意の Java フィールド、ディスク上のファイル全体、未ロードのエンティティは対象外。
+
+**信頼できるローカルの開発環境でのみ使う。** ループバックとトークン認証は接続を制限するが、取り出したデータを匿名化しない。Mod が保存した秘密情報、プレイヤー識別子、座標などが CLI 出力、結果 JSON、失敗時のログに含まれ得る。テスト専用ワールドを使い、レポート共有時は必要な値だけを抜き出す。
+
+キー名や文字列の内容で保存データを除外しない。`fields` を指定しても全項目が対象になる。`target:player` と `dimension` の併記はできない。
+
+`player`（`--player`）に名前または UUID を指定できる。省略時は接続が 1 人ならその人を基準にする。`target:player` で基準が決まらなければ `single_player_required`、指定した人がいなければ `player_not_found`。それ以外の対象は `dimension`（`--dimension`）、基準プレイヤーの現在地、overworld の順に選ぶ。存在しない次元は `dimension_not_found`。同じ次元に基準がないときの種類検索は候補が 1 体なら成功し、複数なら `ambiguous_entity`。その場合は `entityId` を指定する。
+
+| `target` | 指定 | `state` の内容 |
+| --- | --- | --- |
+| `blockEntity` | `x`, `y`, `z` | 同じディメンションの指定座標にある BlockEntity の保存 NBT を直下に展開 |
+| `entity` | `entityId` または `entity` | 実行時 ID または最寄りの同種個体。種類、座標、生存状態などと `nbt` |
+| `player` | なし | プレイヤーの `nbt` とゲームモード、食料、選択スロットなど |
+| `world` | なし | ワールドの保存メタデータ `nbt`、現在のディメンション、難易度、tick の凍結、時刻。保存時刻などは取得ごとに変わり得る |
+
+`target:entity` の `entityId` と `entity` はどちらか一つだけを指定する。同距離なら実行時 ID が小さい個体を選ぶ。範囲外または未ロードの座標は `not_loaded`、保存処理の失敗は `serialization_failed`。
+
+```json
+{"action":"assertServer","target":"blockEntity","x":0,"y":100,"z":2,"maxDepth":96,"expect":{"truncated":false,"state":{"phase":10,"energy":40}}}
+```
+
+`assertServer` は応答が一致するまで待つ。`drive read` は 1 回だけ読む。`/inspect` は登録した意味値を優先して読む別の API で、保存値と異なる計算結果の検証などに使える。
+
+### 保存 NBT の変換と切り捨て
+
+[変換処理](../packages/agent-server/src/main/java/dev/mce2e/server/NbtProjection.java) は HTTP 応答の JSON 全体を UTF-8 バイト数で制限する。NBT ルートを深さ 0 とし、ルート以外のキーの値と配列・リストの各要素を数える。キーの形式、文字列、リスト単体の件数には別の制限を設けない。NBT の型幅を保持する SNBT 形式ではなく、数値は JSON 数値、配列は JSON 配列として返す。
+
+PowerShell 7 で機械向け出力を扱う場合は `drive read --target world --json | ConvertFrom-Json -AsHashtable -Depth 280` を使う。通常の `ConvertFrom-Json` は実際のワールドに共存する `version` と `Version` を区別できない。
+
+応答の外枠と切り捨て理由の領域を先に確保するため、実際のサイズは上限より小さくなる場合がある。JSON で表せない非有限数は `"NaN"`、`"Infinity"`、`"-Infinity"`、終端タグは `"END"` の文字列になる。64 ビット整数の精度が必要な場合は、大きな整数を丸めない JSON パーサーを使う。
+
+上限や循環参照に達すると `truncated:true` を返し、`truncationReasons` に `maxBytes`、`maxDepth`、`maxNodes`、`cycle` の該当理由を示す。部分結果では、キーが見えなくても元データにないとは判断できない。完全な取得が必要なら `expect` に `truncated:false` を含める。上限は保存 NBT 生成後の変換に適用され、Mod の保存処理自体の負荷を制限しない。
+
+## 録画
+
+### 指定枚数の撮影と保存
+
+クライアントの `POST /record` を `start` → `frames`（繰り返し可）→ `stop` の順に呼ぶ。録画中は `status` で進捗を確認できる。次は[コンソールの例](../packages/scenario/examples/console-integrated.json)でスイッチの操作前後を記録する手順。
+
+```json
+[
+  {"action":"waitForSemantic","id":"power","expect":{"role":"switch","actionable":true}},
+  {"action":"record","mode":"start","name":"console","fps":10},
+  {"action":"record","mode":"frames","frames":5,"settleFrames":2},
+  {"action":"clickSemantic","id":"power","expect":{"value":"off"}},
+  {"action":"assertSemantic","id":"power","expect":{"state":{"checked":true}}},
+  {"action":"record","mode":"frames","frames":5,"settleFrames":2},
+  {"action":"record","mode":"stop","expect":{"frames":10}}
+]
+```
+
+`frames` は各撮影前に `settleFrames` 回の描画を見送り、指定枚数を書き終えてから応答する。タイトル画面では `freezePanorama:true` を指定できる。操作中やコマンド間の待ち時間は収録しない。無音の MJPEG / AVI を描画解像度のまま出力し、録画中の解像度変更は受け付けない。ファイルサイズは 2 GiB 未満。
+
+- 名前は半角英数字、`_`、`-` を使う。シナリオと `drive` は 1～64 文字に制限する。Windows の予約名は不可。`artifacts/runs/<run-id>/video/<name>.avi` または `artifacts/drive/<run-id>/video/<name>.avi` に保存する。`--artifacts-dir` がリポジトリの `artifacts/` 外の場合、動画だけ `artifacts/recordings/<run-id>/video/` に置く。同じ suite 内でも名前の再利用は不可。
+- `stop` は枚数、解像度、fps、ファイル名、圧縮前の各 PNG の SHA-256（`frameHashes`）を返す。JPEG は非可逆なので、復号後の画素とは別に比較する。
+- 常時録画は描画やディスクへの負荷が大きく、意図しない画面も保存するため、失敗前後の自動収録はしない。明示的な録画中にステップが失敗した場合、取得済みのフレームだけで終了を試みる。空の録画・取得や書き込みの失敗では動画を破棄する。`drive` ではセッション停止前に録画を終了する。異常終了時には `.part` が残り得る。
+
+### サーバーを 1 tick ずつ進めて録画する
+
+機械の準備を終え、起動ボタンを押す前に tick を止める。次は `$jar` に runner のパスを設定し、機械の GUI を開いた状態からの例。
+
+```powershell
+function drive { java -jar $jar drive @args }
+drive command --command "tick freeze"
+try {
+    drive click --id power
+    drive record --mode start --name cycle --fps 10
+    try {
+        drive record --mode ticks --frames 10 --id gauge --field phase --x 0 --y 100 --z 2 --settle-frames 3
+    } finally { drive record --mode stop }
+} finally { drive command --command "tick unfreeze" }
+```
+
+`record` の `ticks` は runner が制御する。ブリッジに `ticks` を直接送る方式ではない。開始時に録画中であることとサーバーの凍結を確認し、`field` で指定した整数の初期値をサーバーと画面で照合する。以後は `tick step 1` → 両側の値が 1 増えるまで待機 → 描画を `settleFrames` 回見送る → 1 枚撮影、を指定枚数だけ繰り返す。初期値のフレームは含めない。`fps` は再生速度で、実行時間とは独立している。
+
+対象には、毎 tick 必ず 1 増え、`x,y,z` で選ぶ `/inspect` と `id` で選ぶ `/semantic` の両方の `state` に同じ名前で公開される整数が必要。停止や飛び越しはタイムアウトになる。別の操作で tick を進めないこと。描画時計、パーティクル、外部通信まで固定されない。比較にはサーバーの値から描く不透明な GUI が適している。通知はその上に重なるので、サンプルでは凍結前に `notificationsClear:true` を待つ。機械だけを比較する場合はゲージと操作部を含む矩形に絞る。
+
+解像度、GUI スケール、言語、リソースをそろえても、背景や光沢、カーソルの点滅で全画面のハッシュは変わり得る。画像を比較する場合は、同じ進行度のフレームからゲージなどの不透明な領域を切り出す。
+
+<a id="bridge"></a>
+
+<!-- generated:bridge -->
+
+## ブリッジとイベント
+
+[プロトコル](../packages/protocol/src/main/java/dev/mce2e/protocol/Protocol.java) バージョン `1`。接続先は `127.0.0.1`、認証ヘッダーは `Authorization: Bearer <token>`。
+
+| 側 | ポート | トークン | 発見用ファイル | ゲームスレッドの既定待ち時間（ms） |
+|---|---|---|---|---:|
+| client | `MCE2E_CLIENT_PORT` | `MCE2E_CLIENT_TOKEN` | `mce2e-client.json` | 5000 |
+| server | `MCE2E_SERVER_PORT` | `MCE2E_SERVER_TOKEN` | `mce2e-server.json` | 10000 |
+
+POST 本文の上限は `1048576` バイト、スクリーンショットの PNG の上限は `16777216` バイト。撮影の待ち時間は `15000` ms。
+
+### HTTP ルート一覧
+
+| 登録元 | 対象 | メソッドとパス |
+|---|---|---|
+| [BridgeHttpServer](../packages/protocol/src/main/java/dev/mce2e/protocol/BridgeHttpServer.java) | 共通 | `GET /health` |
+| [GameEvents](../packages/protocol/src/main/java/dev/mce2e/protocol/GameEvents.java) | 共通 | `POST /events` |
+| [ClientBridge](../packages/agent-client/src/main/java/dev/mce2e/client/ClientBridge.java) | client | `GET /packs`、`GET /screen`、`GET /state`、`POST /click`、`POST /gameplay`、`POST /goto`、`POST /hud/vignette/settle`、`POST /infer`、`POST /key`、`POST /mouse`、`POST /observe`、`POST /quit`、`POST /screenshot`、`POST /semantic`、`POST /text`、`POST /toasts/clear`、`POST /world/create` |
+| [Observation](../packages/agent-client/src/main/java/dev/mce2e/client/Observation.java) | client | `POST /bench`、`POST /logs`、`POST /waitFrames` |
+| [VideoRecorder](../packages/agent-client/src/main/java/dev/mce2e/client/VideoRecorder.java) | client | `POST /record` |
+| [ServerBridge](../packages/agent-server/src/main/java/dev/mce2e/server/ServerBridge.java) | server | `GET /packs`、`GET /state`、`POST /command`、`POST /fixture/apply`、`POST /gameplay`、`POST /inspect`、`POST /read`、`POST /save` |
+
+### 状態レスポンス
+
+[API](../packages/protocol/src/main/java/dev/mce2e/protocol/Api.java) の型とフィールド名を示す。`ClientState` と `ServerState` は各側の `GET /state` の `data` に入る。
+
+| 型 | フィールド（Java 型と名前） |
+|---|---|
+| `Success` | `boolean ok`、`Object data` |
+| `Failure` | `boolean ok`、`Error error` |
+| `Error` | `String code`、`String message`、`Map<String, Object> details` |
+| `Health` | `String status`、`String protocolVersion`、`String side`、`String modId`、`String modVersion` |
+| `ClientState` | `boolean inWorld`、`String screen`、`String screenTitle`、`String player`、`String dimension`、`boolean integratedServer`、`String overlay`、`Double playerX`、`Double playerY`、`Double playerZ`、`Float yaw`、`Float pitch`、`Integer loadedChunks`、`Integer maxChunks`、`Integer renderDistance`、`Integer expectedChunks`、`Boolean chunksLoaded`、`Boolean sectionQueueEmpty`、`Boolean playerSectionCompiled`、`Boolean titleFadeComplete`、`Boolean firstPersonSettled`、`Boolean notificationsClear`、`Boolean headless`、`Boolean windowHidden`、`Boolean windowFocused`、`Boolean windowMouseGrabbed`、`Boolean windowMouseRelativeMode` |
+| `ServerState` | `int tick`、`String dimension`、`List<String> dimensions`、`List<PlayerInfo> players`、`TimeInfo time`、`WeatherInfo weather`、`long seed`、`String worldType`、`boolean generateStructures`、`boolean bonusChest`、`String difficulty`、`boolean allowCommands`、`boolean hardcore`、`String defaultGameMode`、`boolean tickFrozen`、`Map<String, String> gameRules`、`SpawnPoint spawnPoint` |
+| `PlayerInfo` | `String name`、`String uuid`、`String dimension`、`double x`、`double y`、`double z`、`float yaw`、`float pitch`、`String gameMode`、`float health`、`boolean attackReady`、`int food`、`float saturation`、`int selectedSlot`、`Map<String, String> inventory` |
+| `TimeInfo` | `long gameTime`、`long dayTime` |
+| `WeatherInfo` | `boolean raining`、`boolean thundering`、`float rainLevel`、`float thunderLevel` |
+| `SpawnPoint` | `int x`、`int y`、`int z`、`float yaw`、`float pitch` |
+
+### 組み込みイベント
+
+| 発行元 | `type` | `data` のキー |
+|---|---|---|
+| [ClientEvents](../packages/agent-client/src/main/java/dev/mce2e/client/ClientEvents.java) | `chat` | `message`、`system` |
+| [ClientEvents](../packages/agent-client/src/main/java/dev/mce2e/client/ClientEvents.java) | `world_enter` | `dimension` |
+| [ClientEvents](../packages/agent-client/src/main/java/dev/mce2e/client/ClientEvents.java) | `world_leave` | なし |
+| [ClientEvents](../packages/agent-client/src/main/java/dev/mce2e/client/ClientEvents.java) | `screen` | `from`、`to` |
+| [ServerEvents](../packages/agent-server/src/main/java/dev/mce2e/server/ServerEvents.java) | `chat` | `sender`、`message` |
+| [ServerEvents](../packages/agent-server/src/main/java/dev/mce2e/server/ServerEvents.java) | `damage` | `entity`、`uuid`、`source`、`amount` |
+| [ServerEvents](../packages/agent-server/src/main/java/dev/mce2e/server/ServerEvents.java) | `death` | `entity`、`uuid`、`source` |
+| [ServerEvents](../packages/agent-server/src/main/java/dev/mce2e/server/ServerEvents.java) | `block_place` | `x`、`y`、`z`、`block` |
+| [ServerEvents](../packages/agent-server/src/main/java/dev/mce2e/server/ServerEvents.java) | `block_break` | `x`、`y`、`z`、`block` |
+| [ServerEvents](../packages/agent-server/src/main/java/dev/mce2e/server/ServerEvents.java) | `item_pickup` | `player`、`item`、`count` |
+| [ServerEvents](../packages/agent-server/src/main/java/dev/mce2e/server/ServerEvents.java) | `advancement` | `player`、`advancement` |
+
+### イベントの上限
+
+[GameEvents](../packages/protocol/src/main/java/dev/mce2e/protocol/GameEvents.java) は各側で最大 `4096` 件、種類と JSON データを合わせて `33554432` 文字まで保持する。種類は空白だけの値を除き 1～4096 文字。データが JSON で 65536 文字を超えると `{"truncated":true}` に置き換える。`POST /events` の `limit` は 1～512 件（既定 100 件）。
+
+<!-- end:bridge -->
+
+### 接続と認証
+
+両ブリッジはループバックにのみバインドする。ポートを外部に公開したり、リバースプロキシで中継したりしない。`GET /health` を含む全ルートでトークンを定数時間で比較する。CORS ヘッダーは返さない。
+
+ポートの環境変数が未指定か空白、または値が `0` なら、OS が空きポートを割り当てる。トークンが未指定か空白なら、`SecureRandom` で生成した 32 バイトを URL セーフな Base64 に変換し、末尾の `=` を除く。
+
+起動時に、クライアントはゲームディレクトリ、サーバーはサーバーディレクトリに実効ポートとトークンを含む発見用ファイルを書く。統合サーバーではクライアントと同じディレクトリを使う。通常停止時にはファイルのトークンが自分のものと一致する場合だけ削除する。
+
+**サーバーのトークンを読めるプロセスは、`/command` でサーバーコンソールの権限を使える。** 発見用ファイルはトークンを平文で含む。実行ディレクトリへのアクセスを制限し、発見用ファイルや診断結果、失敗時の画像、`artifacts/`、`profile/` はコミットしない。
+
+### リクエストとレスポンス
+
+POST 本文は UTF-8 の JSON オブジェクトとし、空の本文は `{}` として扱う。成功時は HTTP 200 で `{"ok":true,"data":{}}` の形で結果を返す。`POST /screenshot` の成功時だけは `image/png` を直接返す。エラー時は撮影を含め、次の形式で返す。
+
+```json
+{"ok":false,"error":{"code":"INVALID_REQUEST","message":"Request body must be a JSON object","details":{}}}
+```
+
+主な HTTP ステータスは `400` リクエスト不正、`401` 認証失敗、`404` パスや要素が見つからない、`405` メソッド不一致、`409` 状態の競合、`413` 本文の上限超過、`422` 要素や操作の指定に問題がある場合、`500` 内部エラー。
+
+各ブリッジは HTTP 用のデーモンスレッドを 2 本持つ。`/health` と `/events` はゲームスレッドを待たない。`MainThreadExecutor` は処理を各側のゲームスレッドに渡し、受け付けを拒否されたら `503 GAME_THREAD_UNAVAILABLE`、待ち時間を超えたら `504 GAME_THREAD_TIMEOUT` を返す。`/world/create` では最大 120 秒待つ。
+
+### 状態の読み方
+
+`GET /state` では値が `null` のフィールドを省略する。クライアントの `screen` と `overlay` はクラス名、`screenTitle` は表示中のタイトル。`headless` は起動時の指定を示す。実際の非表示、フォーカス、マウスの捕捉、相対移動モードは `window` で始まる各フィールドで確認する。
+
+- `chunksLoaded`：`loadedChunks` が `expectedChunks`（`(2 * renderDistance + 1)²`）以上。描画待ちにはセクション処理のキューが空かを示す `sectionQueueEmpty` と、プレイヤー位置のセクションの描画準備を示す `playerSectionCompiled` も使える。
+- `titleFadeComplete`：タイトル画面のフェードが終了したか、タイトル画面以外を表示している。
+- `firstPersonSettled`：両手の構えが安定し、腕振り、攻撃のクールダウン、持ち物名の表示が終わっている。プレイヤーがいない場合も `true`。
+- `notificationsClear`：表示中と待機中のトースト通知がない。
+
+サーバーの `tick` はサーバーの tick 数。`dimension`、`seed`、`worldType`、`time` はオーバーワールドの値で、`dimensions` は全ディメンションの ID 一覧。`time.gameTime` はゲーム時間、`time.dayTime` は時計の時刻を示す。`gameRules` はルール ID から現在値の文字列への対応表。`players` の各要素では `attackReady` が攻撃の回復状態を示す。`inventory` は空きスロットを除き、スロット名に `namespace:path` または `namespace:path count` を対応させる。個数が 1 なら省略する。
+
+### イベントの差分取得
+
+`POST /events` で `{"after":12,"type":"block_place","limit":50}` を送ると、連番 12 より後で種類が完全一致するイベントを古い順に取得する。`after` は 0（既定）から最新の連番までの 64 ビット整数。`type` を省くと全種類が対象になる。直近だけなら `{"tail":true,"limit":10}` を使う。`tail` を指定するときは `after` と `type` を省く。
+
+`data.events` の各要素は連番 `seq`、記録時の Unix 時刻 `timeMs`（ミリ秒）、種類 `type`、内容 `data` を持つ。読み取りで記録は消えない。次のページでは検索条件を変えずに `data.next` を `after` に渡す。`data.latest` は最新の連番なので、これを渡すと未読分を飛ばしてしまう。
+
+上限を超えると最古の記録から捨てる。`oldest` は保持範囲の先頭、`dropped` は要求位置から欠けた件数を種類で絞る前に数えた値。`tail` で意図して省いた分は数えない。欠落があれば「発生しなかった」と判断せずに操作を再現する。
+
+連番は JVM 内でクライアントとサーバーがそれぞれ 1 から付ける。統合サーバーでも両側の連番は比較できない。同じ JVM でワールドを切り替えても履歴は残る。再起動後は連番を取り直す。
+
+### イベントが示す範囲
+
+- サーバーの `chat` は直接の `say` では実行前の本文を記録する。配信を確かめるにはクライアントの受信を確認する。
+- `screen` は tick 終了時の画面の変化を記録し、画面がないときは `none` とする。同じ tick 内の中間画面は残らない。`world_enter` と `world_leave` はログインとログアウトを表し、次元間の移動は含まない。
+- `damage` の `amount` は体力の減少量。`item_pickup` の `count` は拾った個数で、`give` による付与は拾得に含まない。
+- `block_place` は設置通知を記録する。`block_break` は破壊通知後の tick 終了時にチャンクが読み込まれ、元の種類のブロックがなくなった場合だけ記録する。`setblock` や同じ種類への即時復元を検証するには、`observe` や `assertState` で最終状態も確認する。
+
+### Mod 独自のイベント
+
+コンパイル時には [protocol](../packages/protocol/) を参照し、実行時には agent が同梱する `GameEvents` を使う。クラスを複製しない。統合サーバーでも発行先を明示し、種類には Mod ID を付けると他の Mod と区別できる。
+
+```java
+import dev.mce2e.protocol.GameEvents;
+import java.util.Map;
+
+GameEvents.emit("example:charged", Map.of("x", 7, "energy", 80));
+GameEvents.emitClient("example:panel", Map.of("tab", "energy"));
+```
+
+`emit` はサーバー側、`emitClient` はクライアント側に記録する。データは発行時に JSON に変換してコピーする。チャットや独自データは診断結果に残るため秘密情報を含めない。
+
+### サーバーコマンドと保存
+
+`POST /command` に `{"command":"time query gametime"}` のように渡す。`createCommandSourceStack()` のサーバーコンソール相当（owner 権限）で、サーバースレッド上で実行する。先頭の `/` は付けても付けなくてもよい。出力は `Component.getString()` を配列にしたもの。
+存在しないコマンドなどは HTTP 200 のまま `success: false` とエラー出力を返す。空文字は `400 INVALID_REQUEST`。 シナリオでは `allowFailure:true` の場合を除き、コマンド失敗で停止する。
+
+`/fixture/apply` では `gamerule` / `time` / `weather` が「すでにその値」と返しても成功とする。プレイヤー設定の適用時に誰も接続していなければ `409 NO_PLAYER`。
+
+`POST /save` は統合サーバーでも利用できる。テンプレート保存や既存ワールドへの書き戻しの前に使う。
+
+<a id="snapshot"></a>
+## 撮影と画像比較
+
+起動時にプロファイルを作り直す。次はパック適用前の標準設定。ウィンドウの幅と高さは起動引数でも指定する。
+
+<!-- generated:profile -->
+
+```text
+version:5141
+graphicsPreset:"custom"
+onboardAccessibility:false
+panoramaScrollSpeed:0.0
+renderDistance:2
+simulationDistance:5
+chunkSectionFadeInTime:0.0
+maxFps:30
+tutorialStep:none
+guiScale:2
+lang:en_us
+fullscreen:false
+hideSplashTexts:true
+pauseOnLostFocus:false
+overrideWidth:1280
+overrideHeight:720
+```
+
+比較の既定値は `channelThreshold = 8`、`maxDiffPixelRatio = 0.001`。タグや文字の意味は比較しない。
+
+<!-- end:profile -->
+
+`POST /screenshot` はクライアント専用。認証とエラー形式は他のルートと共通。
+
+リクエストボディ（省略可、`{}` 可）:
+
+<!-- generated:screenshot -->
+
+`settleFrames` は撮影前に待つフレーム数（0～120、既定 1）。`freezePanorama` が true ならタイトルの回転を止める（既定 false）。
+
+<!-- end:screenshot -->
+
+成功時は HTTP 200、`Content-Type: image/png` の PNG バイナリを直接返す。レスポンスヘッダーに撮影メタデータを付ける:
+
+- `X-Mce2e-Protocol-Version`
+- `X-Mce2e-Width`, `X-Mce2e-Height`
+- `X-Mce2e-Window-Width`, `X-Mce2e-Window-Height`
+- `X-Mce2e-Gui-Scale`, `X-Mce2e-Gui-Scaled-Width`, `X-Mce2e-Gui-Scaled-Height`
+- `X-Mce2e-Language`
+- `X-Mce2e-Screen`（画面クラス名、画面なしのときは `none`）
+- `X-Mce2e-Sha256`（PNG バイト列の SHA-256、小文字 hex）
+- `X-Mce2e-Captured-At`（UTC ISO-8601）
+- `X-Mce2e-Settle-Frames`, `X-Mce2e-Freeze-Panorama`
+
+ワールドと HUD、開いている画面を含む描画結果が対象。タイトルの回転停止とマウス移動は撮影後に元に戻さない。`shot` の保存先は新規 PNG に限る。
+
+### 基準画像と差分
+
+- 保存先: シナリオファイルと同じディレクトリの `<scenario-basename>-snapshots/`。
+- ファイル名: `<name>.png`。`name` は `[A-Za-z0-9._-]+`、`.` / `..` 不可。
+- `expectScreenshot` の `region` は比較する矩形、`masks` は除外矩形の配列。矩形は左上を原点とする PNG の画素単位で `{"x":0,"y":0,"width":320,"height":180}` のように指定する。GUI 座標とは異なる。範囲外・空の矩形、全画素の除外はエラー。省略時は画像全体を比較する。
+- `--update-snapshots` で作成・上書き。snapshot が無い場合は、フラグなしでは失敗する。並列実行中に `--update-snapshots` を使わない。
+- 画像サイズが違う場合は即不一致（`match:false`, `sameDimensions:false`, `diffPixels = snapshot の全画素`, `diffPixelRatio = 1.0`, `maxChannelDelta = 255`）。
+- 同じサイズなら指定領域からマスクを除いた画素を比較し、ARGB 各チャンネルの絶対差の最大値 `delta` を求める。
+- `delta > channelThreshold` の画素を差分画素として数える。
+- `diffPixelRatio = diffPixels / totalPixels`、`match = diffPixelRatio <= maxDiffPixelRatio`。
+- `maxChannelDelta` は閾値以下でも含めた比較対象画素の最大チャンネル差。
+
+単体比較は `.\gradlew.bat :packages:protocol:snapshotDiff --args="--snapshot expected.png --actual actual.png --diff-out diff.png"`。入力はタスクの作業ディレクトリ基準。`--channel-threshold` と `--max-diff-ratio` で既定値を上書きできる。差分は赤、一致部分はグレースケール。終了コードは一致 0、不一致 1、引数・読込エラー 2。
+
+<a id="diagnostics"></a>
+## 失敗の調査と成果物
+
+- 固定 sleep ではなく、200ms 間隔の条件ポーリングで画面名・state・要素の出現を待つ。タイトル撮影は `titleFadeComplete: true`、ワールド撮影は `chunksLoaded` / `sectionQueueEmpty` / `playerSectionCompiled` / `firstPersonSettled` / `notificationsClear` を待つ。`firstPersonSettled` には HUD の選択アイテム名ツールチップが消えていることも含まれる。
+- タイムアウト時は失敗メッセージに加えて、現在の画面、クライアント state、サーバー state、直近のクライアントログ（専用サーバーではサーバーログも）を標準エラーと `diagnostics.json` に出す。
+- 起動待ちでクライアントプロセスが終了した場合は、終了コードとログ末尾を報告する。
+- ステップは最初の失敗で停止し、後続ステップは実行しない。
+- 失敗時はクライアント／サーバーを停止する前に state / screen / screenshot / diagnostics を収集し、停止後に両方のログをコピーする。停止はクライアント→サーバーの順。
+
+`artifacts/runs/<run-id>/<scenario-name>/`（scenario name はファイル名として安全な文字列に正規化）:
+
+| ファイル | タイミング | 内容 |
+| --- | --- | --- |
+| `result.json` | 常時 | scenario、success、exitCode、durationMs、updateSnapshots、steps、error、diagnostics |
+| `junit.xml` | 常時 | 1 シナリオ = 1 testcase。失敗時は `<failure>` と `<system-out>` |
+| `bridge.json` | 常時 | `serverMode`、生成ポート、専用サーバーの `minecraftServerPort`、発見用ファイル照合結果（トークンなし） |
+| `fixture.json` | フィクスチャ利用時 | `serverMode`、フィクスチャ定義、`/fixture/apply` に送った request、適用後の client/server state |
+| `timings.json` | 常時 | profile 準備、fixture 準備（ワールド生成・ワールド ready・apply・state 検証などの内訳）、server/client 起動、JVM／Mod 初期化の相対時刻、steps、shutdown の所要時間 |
+| `screenshot.png` | 失敗時 | 失敗時の画面、または snapshot 不一致時の actual |
+| `diff.png` | snapshot 不一致時 | snapshot と actual の差分画像 |
+| `state.json` / `screen.json` / `server-state.json` | 失敗時 | 取得できた state / UI tree |
+| `diagnostics.json` | 失敗時 | エラー、現在画面、state、直近ログ |
+| `client.log` / `client-gradle.log` | 失敗時 | クライアントの Minecraft ログと Gradle 出力 |
+| `server.log` / `server-gradle.log` | 失敗時（専用サーバー） | 専用サーバーの Minecraft ログと Gradle 出力 |
+
+- suite では 1 区間なら実行ルート直下、複数なら profile と artifacts の各ルートの `groups/<1始まりの番号>/` に分離する。区間に `bridge.json`、適用時に `fixture.json`、実行したシナリオごとに `<name>/result.json`、`junit.xml`、`timings.json`、失敗時の診断を置く。
+- `--template-output` は使用不可。各シナリオの `durationMs` は起動を含まない。`suite.json` の `groups[].timings` に区間別の起動・停止時間、`scenarios[].group` に所属区間、`totalMs` に全体の時間を記録する。
+
+`artifacts/` と `profile/` は Git 管理外。基準画像だけをシナリオと一緒に管理する。失敗時の証拠画像・録画・実行レポートは `artifacts/` に残し、`docs/` に実行ごとの記録を追加しない。履歴は Git を参照する。
+
+<a id="maintenance"></a>
+## 仕様の更新
+
+説明・例はこの文書の生成区間外で編集する。`generated:` から対応する `end:` までの区間は直接編集しない。実装を直した後、次のコマンドを順に実行し、差分を確認する。
+
+```powershell
+.\gradlew.bat :packages:runner-cli:updateSpec
+git diff -- docs/spec.md
+.\gradlew.bat test build :packages:runner-cli:runnerJar
+```
+
+[生成処理と一致テスト](../packages/runner-cli/src/test/java/dev/mce2e/runner/SpecificationTest.java)は設定・ヘルプ・動詞・プロファイル・比較閾値を読み、各分野の表を差し替える。テストは再生成との差分、同梱した本文、文書のローカルリンクを検査する。自由記述の意味は検査できないので、挙動変更時は説明とサンプルも照合する。
+
+## ライセンス
+
+[MIT License](../LICENSE)。Gradle Wrapper とビルド設定の雛形には NeoForge MDK の [MIT ライセンス](../TEMPLATE_LICENSE.txt) が適用される。

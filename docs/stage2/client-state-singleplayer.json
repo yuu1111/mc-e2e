@@ -1,9 +1,0 @@
-{
-  "ok": true,
-  "data": {
-    "inWorld": true,
-    "player": "Dev",
-    "dimension": "minecraft:overworld",
-    "integratedServer": true
-  }
-}
