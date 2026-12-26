@@ -27,7 +27,7 @@ class DriveTest {
         Path file = game.resolve("mce2e-client.json");
         var server = new BridgeHttpServer(new BridgeSettings("client", 0, "private-test-value", file), "test", "1");
         server.register("GET", "/state", request -> Map.of("screen", id));
-        for (String path : List.of("/infer", "/mouse", "/key", "/logs", "/events", "/goto")) {
+        for (String path : List.of("/infer", "/mouse", "/key", "/logs", "/events", "/goto", "/resize", "/frame")) {
             server.register("POST", path, request -> request);
         }
         server.register("POST", "/gameplay", request -> request.get("action").getAsString().equals("look")
@@ -55,6 +55,21 @@ class DriveTest {
         var envelope = JsonParser.parseString(output).getAsJsonObject();
         assertEquals(exit == 0, envelope.get("ok").getAsBoolean());
         return envelope.getAsJsonObject(exit == 0 ? "data" : "error");
+    }
+
+    @Test
+    void displayOperationsValidateOptionsBeforeChangingTheClient() throws Exception {
+        open("display");
+        var resized = run(0, "resize", "--width", "3840", "--height", "2160", "--gui-scale", "4");
+        assertEquals(3840, resized.get("width").getAsInt());
+        assertEquals(4, resized.get("guiScale").getAsInt());
+        run(2, "resize", "--width", "0", "--height", "900", "--gui-scale", "3");
+        run(2, "frame", "--op", "step", "--auto-resume-ms", "1000");
+        run(2, "frame", "--op", "pause", "--auto-resume-ms", "120001");
+        var paused = run(0, "frame", "--op", "pause", "--auto-resume-ms", "2000");
+        assertEquals(2000, paused.get("autoResumeMs").getAsInt());
+        var fluid = run(0, "infer", "--material", "fluid", "--fluid", "mekanism:heavy_water");
+        assertEquals("mekanism:heavy_water", fluid.get("fluid").getAsString());
     }
 
     @Test
@@ -115,6 +130,10 @@ class DriveTest {
         var byId = run(0, "read", "--target", "recipe", "--recipe", "minecraft:stick");
         assertEquals("minecraft:stick", byId.get("recipe").getAsString());
         run(2, "read", "--target", "recipe", "--recipe", "minecraft:stick", "--item", "minecraft:stick");
+        var input = run(0, "read", "--target", "recipe", "--recipe", "minecraft:stick", "--input",
+                "{\"width\":1,\"height\":1,\"stacks\":[null]}");
+        assertTrue(input.getAsJsonObject("input").getAsJsonArray("stacks").get(0).isJsonNull());
+        run(2, "read", "--target", "recipe", "--item", "minecraft:stick", "--input", "{}");
         run(2, "read", "--target", "recipe");
         run(2, "infer", "--op", "hover");
     }
@@ -185,7 +204,7 @@ class DriveTest {
     void skillDocumentsEveryRequiredVerb() {
         String text = run(0, "skill").get("skill").getAsString();
         for (String name : ("skill start list state screen click text key mouse look move interact place dig attack "
-                + "give teleport command wait shot logs bench fixture observe packs events goto semantic record inspect operate infer read quit stop").split(" ")) {
+                + "give teleport command wait shot logs bench fixture observe packs events goto semantic record inspect operate infer read pages frame resize stream quit stop").split(" ")) {
             assertTrue(text.contains("- `" + name + "` "), name);
         }
     }

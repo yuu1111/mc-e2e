@@ -269,7 +269,7 @@ public final class StepExecutor {
             case "goto" -> "/goto";
             case "record" -> "/record";
             case "look", "move", "interact", "place", "dig", "attack", "give", "teleport" -> "/gameplay";
-            case "key", "mouse", "observe", "waitFrames", "logs", "bench" -> "/" + step.action();
+            case "key", "mouse", "observe", "waitFrames", "logs", "bench", "frame", "resize" -> "/" + step.action();
             default -> throw new IllegalArgumentException("Unknown operation: " + step.action());
         };
         Map<String, Object> details = new LinkedHashMap<>();

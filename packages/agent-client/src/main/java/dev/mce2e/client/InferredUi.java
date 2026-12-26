@@ -23,9 +23,9 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.component.ItemLore;
 
 final class InferredUi {
-    private static final Set<String> STRINGS = Set.of("kind", "labelKey", "text", "id", "path", "sprite", "item", "narration", "type", "inventory", "accepts", "background");
+    private static final Set<String> STRINGS = Set.of("kind", "labelKey", "text", "id", "path", "sprite", "item", "narration", "type", "inventory", "accepts", "material", "fluid", "background");
     private static final Set<String> NUMBERS = Set.of("slot", "cell", "count", "page", "index", "x", "y");
-    private static final Set<String> DRAW_ONLY = Set.of("text", "tooltip", "rect", "sprite", "item", "edit");
+    private static final Set<String> DRAW_ONLY = Set.of("text", "tooltip", "rect", "sprite", "item", "edit", "gpu");
     private static final java.util.regex.Pattern PAGE = java.util.regex.Pattern.compile("([1-9][0-9]{0,8})/([1-9][0-9]{0,8})");
 
     private InferredUi() {}

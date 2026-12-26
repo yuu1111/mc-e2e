@@ -20,16 +20,26 @@ class ProfileManagerTest {
     @Test
     void customDisplaySettingsReachClientOptionsAndMetadata() throws Exception {
         var profile = ProfileManager.fromEnvironment(Map.of(
-                "MCE2E_WINDOW_WIDTH", "1600", "MCE2E_WINDOW_HEIGHT", "900", "MCE2E_GUI_SCALE", "3"));
+                "MCE2E_WINDOW_WIDTH", "1600", "MCE2E_WINDOW_HEIGHT", "900", "MCE2E_GUI_SCALE", "3",
+                "MCE2E_LANGUAGE", "ja_jp"));
         var prepared = ProfileManager.prepare(tempDir.resolve("custom"), profile);
         var options = Files.readAllLines(prepared.clientOptionsFile());
         assertTrue(options.contains("overrideWidth:1600"));
         assertTrue(options.contains("overrideHeight:900"));
         assertTrue(options.contains("guiScale:3"));
+        assertTrue(options.contains("lang:ja_jp"));
         var metadata = JsonParser.parseString(Files.readString(prepared.profileJson())).getAsJsonObject();
         assertEquals(1600, metadata.get("windowWidth").getAsInt());
         assertEquals(900, metadata.get("windowHeight").getAsInt());
         assertEquals(3, metadata.get("guiScale").getAsInt());
+        assertEquals("ja_jp", metadata.get("language").getAsString());
+    }
+
+    @Test
+    void blankLanguageUsesEnglishAndExtraOptionLinesAreRejected() {
+        assertEquals("en_us", ProfileManager.fromEnvironment(Map.of("MCE2E_LANGUAGE", " ")).language());
+        assertThrows(IllegalArgumentException.class,
+                () -> ProfileManager.fromEnvironment(Map.of("MCE2E_LANGUAGE", "ja_jp\nfullscreen:true")));
     }
 
     @Test

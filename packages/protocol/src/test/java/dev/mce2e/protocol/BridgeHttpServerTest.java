@@ -29,6 +29,7 @@ class BridgeHttpServerTest {
     Path tempDir;
 
     private BridgeHttpServer server;
+    private final GameEvents.Logs logs = new GameEvents.Logs();
     private int port;
     private final HttpClient client = HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).build();
 
@@ -46,7 +47,7 @@ class BridgeHttpServerTest {
         server.register("POST", "/boom", request -> {
             throw new RuntimeException("boom");
         });
-        GameEvents.register(server, true);
+        GameEvents.register(server, true, logs);
         port = server.start();
     }
 
@@ -168,6 +169,49 @@ class BridgeHttpServerTest {
         assertEquals(1, events.size());
         assertEquals(7, events.get(0).getAsJsonObject().getAsJsonObject("data").get("value").getAsInt());
         assertEquals(400, send("POST", "/events", "{\"after\":-1}", TOKEN).statusCode());
+    }
+
+    @Test
+    @org.junit.jupiter.api.Timeout(10)
+    void liveSubscriptionContinuesAfterHistoryAndLeavesHealthAvailable() throws Exception {
+        String body = "{\"source\":\"logs\",\"durationMs\":5000}";
+        assertEquals(401, send("POST", "/stream", body, null).statusCode());
+        logs.record(10, "INFO", "test", "same");
+        var request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/stream"))
+                .header("Authorization", "Bearer " + TOKEN).POST(HttpRequest.BodyPublishers.ofString(body)).build();
+        try (var first = client.send(request, HttpResponse.BodyHandlers.ofLines()).body();
+             var second = client.send(request, HttpResponse.BodyHandlers.ofLines()).body()) {
+            var lines = first.map(line -> JsonParser.parseString(line).getAsJsonObject())
+                    .filter(row -> row.get("kind").getAsString().equals("log")).iterator();
+            var history = lines.next();
+            assertEquals(1, history.get("seq").getAsInt());
+            assertEquals(200, send("GET", "/health", null, TOKEN).statusCode());
+            logs.record(11, "INFO", "test", "same");
+            var live = lines.next();
+            assertEquals(2, live.get("seq").getAsInt());
+            assertEquals(11, live.get("timeMs").getAsInt());
+            assertEquals(history.get("message"), live.get("message"));
+        }
+    }
+
+    @Test
+    void streamRejectsFutureCursorAndReportsLossBeforeResuming() throws Exception {
+        var query = new JsonObject();
+        query.addProperty("source", "logs");
+        query.addProperty("durationMs", 200);
+        query.addProperty("after", 1);
+        assertEquals(400, send("POST", "/stream", query.toString(), TOKEN).statusCode());
+        for (int i = 0; i < 4100; i++) logs.record(i, "INFO", "test", "x");
+        query.addProperty("after", 4099);
+        var response = send("POST", "/stream", query.toString(), TOKEN);
+        assertTrue(response.headers().firstValue("Content-Type").orElseThrow().startsWith("application/x-ndjson"));
+        var rows = response.body().lines().map(line -> JsonParser.parseString(line).getAsJsonObject()).toList();
+        assertEquals(4100, rows.getFirst().get("seq").getAsLong());
+        assertEquals("end", rows.getLast().get("kind").getAsString());
+        assertEquals(4100, rows.getLast().get("seq").getAsLong());
+        query.addProperty("after", 1);
+        var gap = send("POST", "/stream", query.toString(), TOKEN).body().lines().findFirst().orElseThrow();
+        assertEquals(JsonParser.parseString("{kind:dropped,count:3,seq:4}"), JsonParser.parseString(gap));
     }
 
     private HttpResponse<String> send(String method, String path, String body, String token) throws Exception {

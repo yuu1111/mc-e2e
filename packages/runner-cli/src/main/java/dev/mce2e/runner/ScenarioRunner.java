@@ -25,6 +25,13 @@ public final class ScenarioRunner {
     }
 
     public int run(Scenario scenario, Path scenarioPath, WorldFixture fixture) {
+        try {
+            options.validateOutputs();
+            options.validateInputs(scenarioPath, scenario.fixture(), fixture);
+        } catch (IOException | IllegalArgumentException e) {
+            System.err.println("Invalid run paths: " + e.getMessage());
+            return 2;
+        }
         Path artifactsDir = ArtifactWriter.scenarioArtifactsDir(options.artifactsDir(), scenario.name());
         long started = System.nanoTime();
         boolean dedicated = scenario.serverMode() == Scenario.ServerMode.DEDICATED;

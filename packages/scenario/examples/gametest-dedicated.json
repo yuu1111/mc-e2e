@@ -3,8 +3,12 @@
   "server": "dedicated",
   "fixture": "packages/scenario/fixtures/gameplay.json",
   "steps": [
+    {"action":"assertServer","target":"gametest","expect":{"truncated":false,"state":{"matches":2,"tests":["mce2e_test:machine","minecraft:always_pass"]}}},
+    {"action":"markEvents","side":"server"},
+    {"action":"command","command":"execute as @p positioned 32 100 32 run test run minecraft:always_pass"},
+    {"action":"waitForEvent","side":"server","type":"gametest","expect":{"test":"minecraft:always_pass","passed":true},"timeoutMs":15000},
     {"action":"markEvents","side":"server"},
     {"action":"command","command":"execute as @p positioned 16 100 16 run test run mce2e_test:machine"},
-    {"action":"waitForEvent","side":"server","type":"mce2e_test:gametest","expect":{"test":"mce2e_test:machine","passed":true,"phase":10,"energy":40},"timeoutMs":15000}
+    {"action":"waitForEvent","side":"server","type":"gametest","expect":{"test":"mce2e_test:machine","passed":true},"timeoutMs":15000}
   ]
 }

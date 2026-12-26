@@ -69,7 +69,11 @@ java -jar $jar run --scenario packages/scenario/examples/gametest-integrated.jso
 java -jar $jar run --scenario packages/scenario/examples/gametest-dedicated.json --test-mod --headless
 ```
 
-サーバー側で `markEvents` の後に `execute as @p positioned 16 100 16 run test run mce2e_test:machine` を実行する。機械を設置し、レベルを 4 にして起動する。実際の tick で進行度が 10 に達してから 2 tick 後にも蓄電量が 40 のままかを調べる。コマンドの受理だけでは成功にならない。`GameTestListener` が発行する `mce2e_test:gametest` のテスト ID、`passed:true`、進行度、蓄電量を照合する。他の Mod も同じ方法で結果を公開できる。通知のないテストはコマンドだけでは合否を区別できない。
+`drive read --target gametest` はサーバーの `TEST_INSTANCE` 登録 ID を昇順で `state.tests` に、件数を `state.matches` に返す。外部 Mod の変更や独自通知は不要。登録前の Java 関数、無効なパック、別のテスト基盤は含まない。
+
+[統合](../packages/scenario/examples/gametest-integrated.json)・[専用](../packages/scenario/examples/gametest-dedicated.json) の例はバニラとテスト Mod の登録を照合する。`markEvents` の後に `execute as @p positioned 16 100 16 run test run mce2e_test:machine` を送り、サーバーの `gametest` イベントで `test`, `passed` を確かめる。機械の進行度 10、停止 2 tick 後の蓄電量 40 はテスト内で照合する。
+
+終了した `GameTestInfo` ごとに成否と経過 `tick` を 1 回通知する。再試行は別の試行として数える。実行前の拒否やプロセス異常終了では通知が届かないため、コマンド受理だけで成功にせずタイムアウトを設ける。
 
 <a id="drive"></a>
 ## drive：ゲームを起動したまま操作する
@@ -103,11 +107,14 @@ try {
 <!-- generated:drive -->
 
 - `skill` この手順を表示 (help, --help も可)
-- `start` [--headless] [--test-mod] [--server integrated|dedicated] [--fixture FILE] [--run-id ID] [--gradle-launch | --production-client FILE]
+- `start` [--headless] [--test-mod] [--server integrated|dedicated] [--fixture FILE] [--config-from ID] [--run-id ID] [--gradle-launch | --production-client FILE]
 - `list` 接続可能なプロファイルを列挙
-- `pages` --sprite 次ページの画像ID。先頭から最終ページまで進み、ページ別と合計の描画アイテム件数を返す。
-- `infer` セレクタなしで画面全体を読む。--kind / --sprite / --item / --inventory / --accepts / --narration / --type / --background / --cell / --count / --page / --slot / --label-key / --text / --id / --path / --x と --y で絞る。--op read|hover|click（既定 read）。--all で全一致、--index で 0 始まりの候補、--center で描画領域の中心を操作。
-- `read` サーバーの状態を読む。--target player|world|blockEntity|entity|recipe。recipe は --recipe 登録ID または --item 完成品ID。blockEntity は --x --y --z、entity は --entity minecraft:cow または --entity-id 数値を指定。--player でプレイヤーを指定でき、world, blockEntity, entityの対象では --dimension も指定できる。任意の上限は --max-bytes、--max-depth、--max-nodes。--fields は互換用で結果を絞らない。
+- `pages` --sprite 次ページの画像ID。先頭から最終ページまで進み、ページ別と合計のアイテム件数、素材別の推定件数とその他の GUI 描画件数を返す。
+- `infer` セレクタなしで画面全体を読む。--kind / --sprite / --material / --fluid / --item / --inventory / --accepts / --narration / --type / --background / --cell / --count / --page / --slot / --label-key / --text / --id / --path / --x と --y で絞る。--op read|hover|click（既定 read）。--all で全一致、--index で 0 始まりの候補、--center で描画領域の中心を操作。
+- `read` サーバーの状態を読む。--target player|world|blockEntity|entity|recipe|gametest。recipe は --recipe 登録ID（--input にクラフト入力 JSON）または --item 完成品ID。blockEntity は --x --y --z、entity は --entity minecraft:cow または --entity-id 数値を指定。--player でプレイヤーを指定でき、world, blockEntity, entity の対象では --dimension も指定できる。任意の上限は --max-bytes、--max-depth、--max-nodes。--fields は互換用で結果を絞らない。
+- `stream` --out 新規 trace.json [--side both|client|server] [--source both|events|logs] [--after 連番]。記録時間は --timeout-ms。
+- `frame` --op pause|step|resume|status。pause は --auto-resume-ms も指定できる。
+- `resize` --width 幅 --height 高さ --gui-scale 倍率。反映後の実測値を返す。
 - `inspect` サーバーの公開状態を取得。`drive inspect --x 0 --y 100 --z 2`
 - `operate` `drive operate --id slider --op set --amount 4`。scroll は相対量、drag は --target ID、click は引数なし。
 - `semantic` Mod の意味情報を ID で読む。`drive semantic --id power`。操作は `drive click --id power`。
@@ -185,7 +192,7 @@ JEI には MezzConfig が必要。設定操作のため、任意依存の MezzCo
 
 プロファイルを再生成すると両側の古い jar も消える。コピー元を再生成先に置かない。配置時に未指定または内容の違う jar があれば、勝手に削除せず起動を拒否する。`drive` の実行 ID は再利用できない。環境変数を解除しても実行中や保存済みの環境は変わらない。
 
-Java 25 を PATH に置き、英語表示で実行する。以下は [統合](../packages/scenario/examples/jei-mekanism-integrated.json) と [専用](../packages/scenario/examples/jei-mekanism-dedicated.json) のシナリオを順に起動する。
+Java 25 を PATH に置き、英語または日本語で実行する。以下は [統合](../packages/scenario/examples/jei-mekanism-integrated.json) と [専用](../packages/scenario/examples/jei-mekanism-dedicated.json) のシナリオを順に起動する。
 
 ```powershell
 .\gradlew.bat build prepareDirectLaunch :packages:runner-cli:runnerJar
@@ -199,7 +206,10 @@ try {
         if ($LASTEXITCODE) { throw $mode }
     }
 } finally { $env:MCE2E_MODS_DIR = $previous }
+.\scripts\drive-jei-mekanism.ps1 -Server integrated -CheckPersistence
 ```
+
+`-CheckPersistence` は英語の設定画面で「Hide Ingredients When Not Searching」を有効にし、終了後に保存値を確認する。次に `drive start --config-from <停止済みの実行 ID>` で新規セッションを起動し、空の検索欄で 0 件、検索後にツルハシ 1 件となることを確認する。コピー対象は元のクライアントの `config/` 以下の通常ファイルだけ。リンクはたどらず、ワールド・ブリッジの認証情報・jar は引き継がない。設定自体に秘密情報が含まれ得るため、信頼できるセッションだけを指定する。
 
 [drive での再現手順](../scripts/drive-jei-mekanism.ps1) は取得と照合、起動、操作、停止までを行う。既定の Java が異なる場合は `-Java` に Java 25 の実行ファイルを指定する。
 
@@ -210,7 +220,7 @@ try {
 
 JEI の検索欄は `kind:edit`、アイコンは `kind:sprite`、検索結果は `kind:item` で選ぶ。どちらのシナリオも GUI 座標は指定しない。チェストと機械を置くワールド座標は固定する。
 
-先頭ページで `drive pages --sprite jei:icons/arrow_next_v2 --timeout-ms 60000` を実行すると、最後まで実際に移動してページ数 `pages`、各ページの描画件数 `counts`、合計 `items` を返す。空のチェストで栞と履歴を隠し、一覧以外にアイテムがない状態で使う。固定構成の倍率 2 では未入力で 19 ページ合計 2534 件。液体や化学物質など標準アイテム描画を通らない候補は数えず、同一 ID でも別に表示されれば別件になる。このため、JEI の最終ページに液体しか表示されなければ、アイテムは 0 件となる。
+先頭で `drive pages --sprite jei:icons/arrow_next_v2 --timeout-ms 60000` を実行すると、最後まで移動して `pages`、ページ別のアイテム件数 `counts`、合計 `items`、素材別の推定件数 `materials`、その他の GUI 描画数 `gpu` を返す。空のチェストで栞と履歴を隠して使う。固定構成の未検索時は 19 ページでアイテム 2534 件、流体 21 件、化学物質 64 件。画面全体が対象で同じ ID も表示ごとに数える。各分類の単位が異なるため、合算して JEI 内部の登録総数とはみなせない。
 
 各ページで画面の種類、唯一のページ表示、連番、総ページ数、`drawTruncated:false` を確認する。途中で条件が崩れれば合計を返さない。検索条件が変わってもページ数が変わらない場合は検知できないため、巡回中はほかの操作をしない。
 
@@ -218,7 +228,7 @@ JEI の検索欄は `kind:edit`、アイコンは `kind:sprite`、検索結果�
 drive infer --kind text --page 1
 drive infer --op click --kind sprite --sprite jei:icons/arrow_next_v2 --center
 drive infer --op click --kind edit --center
-drive key --key type --text "diamond pickaxe"
+drive key --key type --text "diamond pick|ダイヤ ツル"
 drive key --key escape
 drive infer --kind item --all
 drive infer --op hover --kind item --item minecraft:diamond_pickaxe --center
@@ -288,14 +298,16 @@ drive infer --kind item --background jei:output_slot
 <!-- end:recipe -->
 
 - 材料は上段のダイヤ 3 個、中央と下段中央の棒各 1 個。`cell` は背景の描画順なので、空きマスも数える。ここでは 3 × 3 の左上から行順だが、他の画面でも同じとは限らない。
-- `@minecraft stick` は 4 件。棒に U を送ってから PageDown を 2 回使い、同じ矢印の描画順に依存せず 3 ページ目まで進む。`#logs` は 56 件。検索語と件数は英語の表示名、言語、タグ、Mod 構成に依存する。検索構文自体の検証ではこれらを固定する。
-- 原木に A を送り、栞と履歴を切り替える。設定アイコンは確認を挟んで 2 回押す。`ConfigScreen` で `mezz_config_gui.config.screen.search` を選び、`history` の入力と読み戻しを確認して戻る。設定ファイルへの永続化は検証しない。
+- `diamond pick|ダイヤ ツル` と `@mine stick|@mine 棒` で日英両方の表示名に対応する。候補数は言語によって変わるため、棒は登録 ID で絞って 1 件と照合する。U を送り、PageDown を 2 回使って 3 ページ目まで進む。`#logs` は固定のタグと Mod 構成で 56 件。
+- 原木に A を送り、栞と履歴を切り替える。設定アイコンは確認を挟んで 2 回押す。`ConfigScreen` で `mezz_config_gui.config.screen.search` を選び、`history` の入力と読み戻しを確認して戻る。永続化は `-CheckPersistence` で別に検証する。
 
-- Mekanism：濃縮室を設置し、赤石制御を `high` にして砂 1 個とレッドストーンブロック 20 個を入れる。`low` に変えると蓄電量 900 を使い切って進行度 180 で止まる。3 個を追加し、機械側の砂利スロット と保存 NBT の `items`（`container:1`）で砂利 1 個、残量 35 を確認する。給電が空のときは `energy_container` が省略される。
+- Mekanism：濃縮室を設置し、赤石制御を `high` にして砂 1 個とレッドストーンブロック 20 個を入れる。`low` に変えると蓄電量 900 を使い切って進行度 180 で止まる。3 個を追加し、機械側の砂利スロットと保存 NBT の `items`（`container:1`）で砂利 1 個、残量 35 を確認する。給電が空のときは `energy_container` が省略される。
 - 濃縮室の入力先は `inventory:menu` と `accepts`、移動元は `inventory:player` と `item` で指定する。テストデータの投入先（選択中のホットバー 0 と予備の 1）と保存形式の `container:1` は、配置と保存先そのものを検証するため固定する。
 
 <a id="runner"></a>
 ## run / run-suite：シナリオを実行する
+
+`run` と `run-suite` は出力の再生成前に、プロファイル・成果物とシナリオ、fixture、パック、ワールド、外部 Mod などの入力パスが重ならないかを確認する。suite は後続グループも先に検査する。競合時は出力せず終了コード 2 を返す。無関係なファイルの保護までは行わないため、出力先には専用ディレクトリを使う。
 
 ```powershell
 java -jar $jar run --scenario packages/scenario/examples/title-smoke.json --headless
@@ -433,6 +445,8 @@ java -jar $jar run `
 | `teleport` | `x`, `y`, `z` に移動する。`yaw`, `pitch` の省略時は向きを保つ | 10000 | 任意 |
 | `observe` | `target` のブロック、個体、手持ちの状態が一致するまで待つ | 10000 | 任意 |
 | `mouse` | `mode` と `button` に従ってマウスを操作する | 30000 | 任意 |
+| `resize` | `width`, `height`, `guiScale` を変更し反映を待つ | 10000 | 任意 |
+| `frame` | `op` は pause / step / status / resume。pause は `autoResumeMs` を指定可能 | 10000 | 任意 |
 | `waitFrames` | `frames` 回の描画を待つ | 10000 | 任意 |
 | `logs` | `level`, `mod`, `limit`, `raw` でログの抽出条件を指定する | 10000 | 任意 |
 | `bench` | `frames` 回の描画間隔を測る | 10000 | 任意 |
@@ -442,11 +456,12 @@ java -jar $jar run `
 
 ### 推定要素とサーバー照合の引数
 
-推定要素の検索条件: `kind`, `sprite`, `item`, `narration`, `type`, `inventory`, `accepts`, `background`, `cell`, `count`, `page`, `index`, `center`, `all`, `slot`, `labelKey`, `text`, `id`, `path`, `x`, `y`。
+推定要素の検索条件: `kind`, `sprite`, `item`, `narration`, `type`, `inventory`, `accepts`, `material`, `fluid`, `background`, `cell`, `count`, `page`, `index`, `center`, `all`, `slot`, `labelKey`, `text`, `id`, `path`, `x`, `y`。
 
 | `assertServer.target` | 指定できる引数（`action`, `expect`, `timeoutMs` を除く） |
 | --- | --- |
-| `recipe` | `target`, `recipe`, `item`, `maxBytes`, `maxDepth`, `maxNodes` |
+| `gametest` | `target`, `maxBytes`, `maxDepth`, `maxNodes` |
+| `recipe` | `target`, `recipe`, `item`, `input`, `maxBytes`, `maxDepth`, `maxNodes` |
 | `player` | `target`, `fields`, `maxBytes`, `maxDepth`, `maxNodes`, `player` |
 | `world` | `target`, `fields`, `maxBytes`, `maxDepth`, `maxNodes`, `player`, `dimension` |
 | `blockEntity` | `target`, `fields`, `maxBytes`, `maxDepth`, `maxNodes`, `player`, `dimension`, `x`, `y`, `z` |
@@ -613,7 +628,7 @@ suite にはシナリオのファイルパスを文字列の配列で 1 件以�
 
 `waitForInferred` は条件を満たすまで待つ。`assertInferred` は即時照合、`clickInferred` と `hover` は 1 回だけ操作する。`expect` は応答全体に対する部分一致で、`success:true` が既定。配列は長さと順序も照合する。文字列は言語設定で変わるため、選べるなら `labelKey` や `id` を使う。
 
-要素は `kind`, `type`, `inventory`, `accepts`, `narration`, `sprite`, `item`, `count`, `background`, `cell`, `page`, `slot`, `labelKey`, `text`, `id`, `path`, `x` と `y` で絞り込む。条件はすべて完全一致。候補が複数なら明示登録を優先し、操作時は操作可能な候補があればそれに絞る。明示登録が操作を禁じた要素を自動取得した要素で代用しない。それでも複数なら `ambiguous` を返す。`slot` はメニュー全体での通し番号で、プレイヤーのインベントリ内の番号とは限らない。`hover` とクリックに座標だけを指定すると、その GUI 座標に直接入力する。操作結果の `element` は操作前の値なので、効果は別の読み取りで確認する。
+要素は `kind`, `type`, `inventory`, `accepts`, `narration`, `sprite`, `material`, `fluid`, `item`, `count`, `background`, `cell`, `page`, `slot`, `labelKey`, `text`, `id`, `path`, `x` と `y` で絞り込む。条件はすべて完全一致。候補が複数なら明示登録を優先し、操作時は操作可能な候補があればそれに絞る。明示登録が操作を禁じた要素を自動取得した要素で代用しない。それでも複数なら `ambiguous` を返す。`slot` はメニュー全体での通し番号で、プレイヤーのインベントリ内の番号とは限らない。`hover` とクリックに座標だけを指定すると、その GUI 座標に直接入力する。操作結果の `element` は操作前の値なので、効果は別の読み取りで確認する。
 
 `inventory` はプレイヤー自身のインベントリと同じコンテナなら `player`、それ以外なら `menu`。`accepts` は指定 ID の既定スタック 1 個をアクティブなスロットの `mayPlace` に渡す。空き容量や個別コンポーネント付きの投入成功は保証しない。座標だけの操作に `index` を足すことはできない。
 
@@ -623,6 +638,8 @@ suite にはシナリオのファイルパスを文字列の配列で 1 件以�
 - `kind:text` で `現在/総数` の形をした行には `page` と `pages` を付ける。正整数で現在値が総数以下のときに限る。分数や残量と区別できないので画面も確認する。
 - `kind:item` は標準のアイテム描画から `item`（登録 ID）、`count`（スタック数）、描画領域を返す。直前の名前付き背景スプライトが領域を含む場合、`background` と同じ背景の連続描画番号 `cell` を付ける。これは配置の推定で、内部のレシピやスロット情報ではない。`matches` は別ページを含まず、同じアイテムが複数の場所にあれば別々に数える。
 - `kind:edit` は標準の EditBox を描画した位置、クラス名 `type` とフォーカス `focused` を返す。入力値はこの要素に含めない。`item` と `edit` も `draw/番号` を使い、変換とクリップ後の領域を返す。
+- `kind:sprite` のタイル描画では、直前に参照した流体モデルと静止画像が一致すると `material:fluid` と登録 ID `fluid` を付ける。例：`drive infer --fluid mekanism:heavy_water`。水の画像だけで水と断定しない。化学物質用の共有画像は `chemical`、明示的な `gas/` パスは `gas` と推定する。共通画像だけでは気体かどうかや物質の ID を確定できない。
+- `kind:gpu` は矩形・画像に分類できない GUI 描画状態や画面内の別描画（Picture in Picture）の型名 `type` と領域を返す。装飾も含み、描画 API を直接呼ぶものや領域が取れないものは拾えない。
 
 `Screen.children()` からたどれる Widget と `SlotWidget` を対象にする。`kind:text` と `kind:tooltip` は直近の画面で標準の文字描画処理を通った行で、座標は変換後の描画原点を GUI 単位で丸めた値。ツールチップは遅延描画された行を区別する。完全にクリップされた行は除くが、後の描画で覆われたかは判定しない。文字の描画位置だけではクリック可能とは判断しない。ログイン画面など入力値や機密情報を含む画面での取得・結果の共有は避ける。
 
@@ -780,10 +797,21 @@ GUI では `x,y` を GUI 座標で指定する。HUD では座標を省き、照
 | `player` | なし | プレイヤーの `nbt` とゲームモード、食料、選択スロットなど |
 | `world` | なし | ワールドの保存メタデータ `nbt`、現在のディメンション、難易度、tick の凍結、時刻。保存時刻などは取得ごとに変わり得る |
 | `recipe` | `recipe`（登録 ID）または `item`（完成品 ID）の一方 | `matches` と登録 ID 順の `recipes` |
+| `gametest` | なし | 登録数 `matches` と ID 一覧 `tests` |
 
 `drive read --target recipe --recipe minecraft:stick` は読み込み済みのサーバー定義から `id`、`type`、`serializer`、`result`、`ingredients` を返す。各 `cell` は配置定義内の 0 始まりで空きマスを数える。定形の `width` と `height` はレシピ自体の寸法。`alternatives` は各材料が列挙する全アイテム ID を重複なく昇順にしたもの。この構成の棒では上下とも板材 13 種。`drive read --target recipe --item minecraft:diamond_pickaxe` は完成品から検索する。大きな結果では `truncated` を必ず確認する。
 
-標準の定形・不定形・単一材料加工・鍛冶変換のうち、単一の固定出力と材料配置を持つものに限る。対象外の ID は `unsupported_recipe`、該当なしは `recipe_not_found`。動的な結果、コンポーネント条件、独自の機械、JEI だけの表示には一般に対応する定義がなく、完成品が同じ複数の登録と画面の一意な対応も保証できない。JEI の API や内部データには依存しない。
+`--item` は標準の定形・不定形・単一材料加工・鍛冶変換で、固定出力と配置が取れるものを検索する。登録 ID が分かる場合は `--recipe` を使う。`definition` はサーバーが `Recipe.DIRECT_CODEC` で再出力した定義で、元ファイルと表現が異なる場合がある。例：`drive read --target recipe --recipe mekanism:enriching/conversion/sand_to_gravel` は入力 `#c:sands` と出力 `minecraft:gravel` を返す。該当なしは `recipe_not_found`、変換に失敗すると `serialization_failed`。
+
+クラフトレシピでは `--input`（シナリオは `input`）に幅・高さ各 1～3 と行順の `stacks` を渡せる。空きは `null`、他は `id` と必要に応じて `count`, `components` を指定する。次は損傷値 200 の鉄のツルハシ 2 本から、損傷値 138 の 1 本を得る例。
+
+```powershell
+drive read --target recipe --recipe minecraft:repair_item --input '{"width":2,"height":1,"stacks":[{"id":"minecraft:iron_pickaxe","components":{"minecraft:damage":200}},{"id":"minecraft:iron_pickaxe","components":{"minecraft:damage":200}}]}'
+```
+
+実際の `matches` の結果が `matched`。一致して空でなければ `assemble` の結果を `assembled` に含める。持ち物を消費しない。`ingredients[].accepts` は配置定義の同じ添字のスタックを `Ingredient.test` に渡す。余白・反転・順不同を含む全体の成否は `matched` を使う。[条件付き材料](../packages/scenario/fixtures/packs/mce2e-data/data/mce2e/recipe/worn_pickaxe.json) は同じ ID でも損傷値 200 と 199 を区別する。
+
+機械の入力や実行条件には共通のクラフト格子がないため、クラフト以外への `input` は `unsupported_recipe`。JEI だけにある表示にはサーバー登録 ID がない。GUI からは表示中の材料と出力を読めるが、非表示の候補や登録との一意な対応までは判断できない。JEI の API は使わない。
 
 `target:entity` の `entityId` と `entity` はどちらか一つだけを指定する。同距離なら実行時 ID が小さい個体を選ぶ。範囲外または未ロードの座標は `not_loaded`、保存処理の失敗は `serialization_failed`。
 
@@ -869,8 +897,9 @@ POST 本文の上限は `1048576` バイト、スクリーンショットの PNG
 | 登録元 | 対象 | メソッドとパス |
 |---|---|---|
 | [BridgeHttpServer](../packages/protocol/src/main/java/dev/mce2e/protocol/BridgeHttpServer.java) | 共通 | `GET /health` |
-| [GameEvents](../packages/protocol/src/main/java/dev/mce2e/protocol/GameEvents.java) | 共通 | `POST /events` |
-| [ClientBridge](../packages/agent-client/src/main/java/dev/mce2e/client/ClientBridge.java) | client | `GET /packs`、`GET /screen`、`GET /state`、`POST /click`、`POST /gameplay`、`POST /goto`、`POST /hud/vignette/settle`、`POST /infer`、`POST /key`、`POST /mouse`、`POST /observe`、`POST /quit`、`POST /screenshot`、`POST /semantic`、`POST /text`、`POST /toasts/clear`、`POST /world/create` |
+| [GameEvents](../packages/protocol/src/main/java/dev/mce2e/protocol/GameEvents.java) | 共通 | `POST /events`、`POST /stream` |
+| [ClientBridge](../packages/agent-client/src/main/java/dev/mce2e/client/ClientBridge.java) | client | `GET /packs`、`GET /screen`、`GET /state`、`POST /click`、`POST /gameplay`、`POST /goto`、`POST /hud/vignette/settle`、`POST /infer`、`POST /key`、`POST /mouse`、`POST /observe`、`POST /quit`、`POST /resize`、`POST /screenshot`、`POST /semantic`、`POST /text`、`POST /toasts/clear`、`POST /world/create` |
+| [FrameControl](../packages/agent-client/src/main/java/dev/mce2e/client/FrameControl.java) | client | `POST /frame` |
 | [Observation](../packages/agent-client/src/main/java/dev/mce2e/client/Observation.java) | client | `POST /bench`、`POST /logs`、`POST /waitFrames` |
 | [VideoRecorder](../packages/agent-client/src/main/java/dev/mce2e/client/VideoRecorder.java) | client | `POST /record` |
 | [ServerBridge](../packages/agent-server/src/main/java/dev/mce2e/server/ServerBridge.java) | server | `GET /packs`、`GET /state`、`POST /command`、`POST /fixture/apply`、`POST /gameplay`、`POST /inspect`、`POST /read`、`POST /save` |
@@ -907,6 +936,7 @@ POST 本文の上限は `1048576` バイト、スクリーンショットの PNG
 | [ServerEvents](../packages/agent-server/src/main/java/dev/mce2e/server/ServerEvents.java) | `block_break` | `x`、`y`、`z`、`block` |
 | [ServerEvents](../packages/agent-server/src/main/java/dev/mce2e/server/ServerEvents.java) | `item_pickup` | `player`、`item`、`count` |
 | [ServerEvents](../packages/agent-server/src/main/java/dev/mce2e/server/ServerEvents.java) | `advancement` | `player`、`advancement` |
+| [GameTestInfoMixin](../packages/agent-server/src/main/java/dev/mce2e/server/mixin/GameTestInfoMixin.java) | `gametest` | `test`、`passed`、`tick` |
 
 ### イベントの上限
 
@@ -916,11 +946,27 @@ POST 本文の上限は `1048576` バイト、スクリーンショットの PNG
 
 ### イベントとログの逐次取得
 
+```powershell
+drive stream --run-id demo --timeout-ms 10000 --out artifacts/live.json
+pwsh -File scripts/check-trace.ps1 -Path artifacts/live.json
+```
+
+`drive stream` はクライアントとサーバーのイベント、クライアントのログを並列に購読する。タイトル画面などサーバーがない場合は `--side client` を指定する。`--source events` でログを除外できる。`--source logs` はクライアントのみ。Chrome Trace Event 形式で新規ファイルに書き、終了時に件数と各配信の `next`, `dropped` を返す。単一配信なら `--after` に同じセッションの `next` を渡して続きから読める。上の検査は `uv` で Perfetto 0.60.0 と公式 trace processor を取得し、ローカルで SQL 集計した件数を種別ごとに原本と比較する。
+
+認証付き `POST /stream` は `source`（`events` または `logs`）、任意の `after` と `durationMs`（1～120000、HTTP 既定 5000、drive の `--timeout-ms` 既定 10000）を受け取る。ブリッジごとに 4 接続まで。超過は `503 STREAM_LIMIT`。保持分から始め、接続中は追加のたびに NDJSON を送る。`kind` は `event`, `log`, `dropped`, `heartbeat`, `end`。無通信時は約 1 秒ごとに生存を通知する。無期限の接続は残さず、切断時に `end` がなければ CLI は失敗する。
+
+配信ごとに `seq` を振り、同文の連続も別件として扱う。保持上限（4096 件または 32 Mi 文字）を越えて未読分が消えた場合は欠落数を記録する。通知のない連番の飛びは失敗。ログはブリッジ登録後に Log4j のルートに届いたものが対象で、メッセージなどにマスクと長さ制限を適用する。起動初期の記録や別の出力先は含まない。イベントには機密情報を書かない。
+
+フレーム間隔も調べる場合は以下のポーリング版を使う。
 ゲーム内のセッションに対して `pwsh -File scripts/trace.ps1 -RunId demo -Samples 3 -Frames 2 -Out artifacts/trace.json` を実行する。標準出力は 1 行 1 件の JSON、ファイルは Chrome Trace Event 形式（Perfetto 用）。`-Sides client` でサーバーを除外できる。イベントの内容はローカルで扱う。
 
 `drive wait --frames` で指定回数の描画を待つたび、各側のイベントを独立した連番で読み、クライアントのマスク済みログ末尾の差分を出す。初回は保持分を含む。`dropped` はイベント欠落、`possible gap` はログの重なりがない場合。ログに通し番号がなく、同じ行だけで窓が入れ替わると判別できない。時刻はイベントの発生時とログ取得時で異なり、待ちの時間には CLI 起動も含む。
 
-`-Samples` で指定した回数だけポーリングする。描画を止めると入力や HTTP 要求を処理するゲームスレッドも止まり得るため、厳密な単一フレーム送りにはしない。
+### 描画の停止と単一フレーム送り
+
+`drive frame --op pause` は通常描画を止める。`--op step` は次の描画完了まで HTTP 側で待ち、停止を維持する。`--op status` は完了した描画の通し番号 `frame`、`paused`、残り時間 `remainingMs` を返す。`--op resume` で再開する。停止中以外の送りは `not_paused`。
+
+入力や通信を受け付けるため、ゲームスレッドや tick は停止しない。`--auto-resume-ms`（1～120000、既定 30000）は停止時のみ指定できる。期限満了やロード時などの特殊な再描画では自動解除する。時間を固定して再生する機能ではない。`shot`、録画、リサイズ、描画待ちは再開後に行う。
 
 ### 接続と認証
 
@@ -934,7 +980,7 @@ POST 本文の上限は `1048576` バイト、スクリーンショットの PNG
 
 ### リクエストとレスポンス
 
-POST 本文は UTF-8 の JSON オブジェクトとし、空の本文は `{}` として扱う。成功時は HTTP 200 で `{"ok":true,"data":{}}` の形で結果を返す。`POST /screenshot` の成功時だけは `image/png` を直接返す。エラー時は撮影を含め、次の形式で返す。
+POST 本文は UTF-8 の JSON オブジェクトとし、空の本文は `{}` として扱う。成功時は HTTP 200 で `{"ok":true,"data":{}}` の形で結果を返す。例外は `POST /screenshot`（PNG または ZIP）と `POST /stream`（`application/x-ndjson`）。エラー時は撮影を含め、次の形式で返す。
 
 ```json
 {"ok":false,"error":{"code":"INVALID_REQUEST","message":"Request body must be a JSON object","details":{}}}
@@ -1001,7 +1047,9 @@ GameEvents.emitClient("example:panel", Map.of("tab", "energy"));
 
 起動時にプロファイルを作り直す。次はパック適用前の標準設定。ウィンドウの幅と高さは起動引数でも指定する。
 
-起動時に 1280×720・倍率 2、1600×900・倍率 3、1920×1080・倍率 1、2560×1440・倍率 4 を使い分ける。起動済みウィンドウのリサイズは OS のウィンドウ操作を伴うため、この指定の対象外。
+標準は 1280×720・倍率 2・英語。`MCE2E_LANGUAGE` でインストール済みの言語コードを指定する。例えば `ja_jp` と 3840×2160・倍率 4 で日本語の JEI を検証できる。環境変数は起動時に読む。
+
+`drive resize --width 1600 --height 900 --gui-scale 3` は実行中のウィンドウを変更する。`width`, `height` は SDL の論理サイズ、`framebufferWidth`, `framebufferHeight` は描画先の画素数。実際の倍率、GUI の寸法、選択言語 `language` も返す。全画面は対象外。反映結果が指定と違えば `resize_mismatch` となり、自動では元に戻さない。画面の再構築でフォーカスが外れることがある。JEI の検索欄では変更前に入力を終え、変更後に検索語と結果を読み直す。
 
 `MCE2E_WINDOW_WIDTH`, `MCE2E_WINDOW_HEIGHT`, `MCE2E_GUI_SCALE` はそれぞれ正整数で個別に上書きできる。未設定・空白は既定値。画面サイズに対して大きすぎる倍率はゲームが補正することがある。次は別の PowerShell で実行する例。標準解像度の画像比較には適用しない。
 

@@ -1,5 +1,8 @@
 package dev.mce2e.runner;
 
+import dev.mce2e.scenario.ScenarioParser;
+import dev.mce2e.scenario.WorldFixture;
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDateTime;
@@ -164,6 +167,55 @@ public record RunnerOptions(
         }
         return new RunnerOptions(repoRoot, scenarioPath, profileDir, artifactsDir, runId, templateOutput,
                 updateSnapshots, startupTimeoutMs, headless, suitePath, continueOnFailure, gradleLaunch, productionClient, testMod);
+    }
+
+    void validateOutputs() throws IOException {
+        Path profile = physicalPath(profileDir);
+        Path artifacts = physicalPath(artifactsDir);
+        Path root = repoRoot.toRealPath();
+        if (profile.startsWith(artifacts) || artifacts.startsWith(profile)
+                || root.startsWith(profile) || root.startsWith(artifacts)) {
+            throw new IllegalArgumentException("Overlapping output directories or repository root");
+        }
+        if (suitePath != null) protectInput(suitePath);
+        if (productionClient != null) protectInput(productionClient);
+        if (testMod) protectInput(repoRoot.resolve("packages/test-mod/build/libs/mce2e-test.jar"));
+        if (templateOutput != null) protectInput(FixtureManager.templateRoot(this).resolve(templateOutput));
+        String mods = System.getenv("MCE2E_MODS_DIR");
+        if (mods != null && !mods.isBlank()) protectInput(repoRoot.resolve(mods));
+    }
+
+    void validateInputs(Path scenario, String fixtureFile, WorldFixture fixture) throws IOException {
+        protectInput(scenario);
+        protectInput(ScenarioParser.snapshotDirectory(scenario));
+        if (fixtureFile != null) protectInput(repoRoot.resolve(fixtureFile));
+        if (fixture == null) return;
+        if (fixture.template() != null) protectInput(FixtureManager.templateRoot(this).resolve(fixture.template()));
+        if (fixture.existingWorld() != null) protectInput(repoRoot.resolve(fixture.existingWorld()));
+        if (fixture.runtime() != null) {
+            for (String pack : fixture.runtime().dataPacks()) protectInput(repoRoot.resolve(pack));
+            for (String pack : fixture.runtime().resourcePacks()) protectInput(repoRoot.resolve(pack));
+        }
+    }
+
+    private void protectInput(Path input) throws IOException {
+        Path path = input.toAbsolutePath().normalize();
+        Path real = physicalPath(path);
+        for (Path dir : List.of(profileDir, artifactsDir)) {
+            Path output = dir.toAbsolutePath().normalize();
+            Path target = physicalPath(output);
+            if (path.startsWith(output) || output.startsWith(path) || real.startsWith(target) || target.startsWith(real)) {
+                throw new IllegalArgumentException("Output directory " + dir + " overlaps input " + input);
+            }
+        }
+    }
+
+    private static Path physicalPath(Path path) throws IOException {
+        // A new output directory cannot be resolved directly, but its parent may already be a link.
+        Path absolute = path.toAbsolutePath().normalize();
+        Path parent = absolute;
+        while (parent.getParent() != null && Files.notExists(parent)) parent = parent.getParent();
+        return parent.toRealPath().resolve(parent.relativize(absolute));
     }
 
     String launchMode() {

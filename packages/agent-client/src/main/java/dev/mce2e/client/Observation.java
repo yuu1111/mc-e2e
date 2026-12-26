@@ -33,7 +33,7 @@ final class Observation {
         }
     }
 
-    private static JsonObject sample(JsonObject request, boolean bench) {
+    static JsonObject sample(JsonObject request, boolean bench) {
         if (!request.has("frames")) throw BridgeException.badRequest(Protocol.INVALID_REQUEST, "frames is required");
         int frames = positiveInt(request, "frames", 1, 10_000);
         int timeout = positiveInt(request, "timeoutMs", 10_000, 120_000);

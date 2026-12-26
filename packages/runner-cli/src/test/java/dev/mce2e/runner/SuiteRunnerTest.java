@@ -76,6 +76,21 @@ class SuiteRunnerTest {
         assertEquals(proceed, Files.isRegularFile(profile.resolve("groups/2/profile.json")));
     }
 
+    @Test
+    void rejectsLateGroupInputBeforePreparingFirstGroup() throws IOException {
+        fixture("first-world.json");
+        Path artifacts = Files.createDirectories(repo.resolve("results"));
+        fixture("results/second-world.json");
+        SuiteDefinition suite = load(scenario("first", "first-world.json", "integrated"),
+                scenario("second", "results/second-world.json", "dedicated"));
+        var options = new RunnerOptions(repo, null, repo.resolve("profile"), artifacts, "test", null,
+                false, 1000, true, repo.resolve("suite.json"), true, false, null, false);
+        assertEquals(2, new SuiteRunner(options).run(suite));
+        assertFalse(Files.exists(options.profileDir()));
+        assertFalse(Files.exists(artifacts.resolve("suite.json")));
+        assertTrue(Files.exists(artifacts.resolve("second-world.json")));
+    }
+
     private void fixture(String file) throws IOException {
         Files.writeString(repo.resolve(file), """
                 {"source":"template","template":"missing","worldName":"test"}

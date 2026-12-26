@@ -7,11 +7,14 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.renderer.block.FluidModel;
 import net.minecraft.client.renderer.state.gui.GuiElementRenderState;
+import net.minecraft.client.renderer.state.gui.pip.PictureInPictureRenderState;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.material.FluidState;
 import org.joml.Matrix3x2fc;
 import org.joml.Vector2f;
 
@@ -20,6 +23,7 @@ public final class RenderCapture {
     private static final List<Map<String, Object>> lines = new ArrayList<>();
     private static final DrawCommands draws = new DrawCommands();
     private static boolean collecting;
+    private static Thread captureThread;
     private static int tooltipDepth;
 
     private RenderCapture() {}
@@ -39,6 +43,16 @@ public final class RenderCapture {
         if (collecting) draws.sprite(id);
     }
 
+    public static void fluid(FluidState state, FluidModel model) {
+        if (Thread.currentThread() == captureThread && collecting && !state.isEmpty()) {
+            draws.fluid(BuiltInRegistries.FLUID.getKey(state.getType()), model.stillMaterial().sprite().contents().name());
+        }
+    }
+
+    public static void picture(PictureInPictureRenderState state) {
+        if (collecting) draws.picture(state.getClass().getName(), state.bounds());
+    }
+
     public static void draw(GuiElementRenderState state) {
         if (collecting) draws.add(state);
     }
@@ -56,6 +70,7 @@ public final class RenderCapture {
     }
 
     public static void begin(Screen screen) {
+        captureThread = Thread.currentThread();
         owner = screen;
         lines.clear();
         tooltipDepth = 0;
@@ -65,6 +80,7 @@ public final class RenderCapture {
 
     public static void end() {
         collecting = false;
+        captureThread = null;
     }
 
     public static void tooltip(boolean entering) {

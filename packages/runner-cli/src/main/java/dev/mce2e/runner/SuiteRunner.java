@@ -31,6 +31,17 @@ public final class SuiteRunner {
     }
 
     public int run(SuiteDefinition suite) {
+        try {
+            options.validateOutputs();
+            for (var group : suite.groups()) {
+                for (var entry : group.entries()) {
+                    options.validateInputs(entry.path(), entry.scenario().fixture(), group.fixture());
+                }
+            }
+        } catch (IOException | IllegalArgumentException e) {
+            System.err.println("Invalid suite paths: " + e.getMessage());
+            return 2;
+        }
         long started = System.nanoTime();
         boolean mixed = suite.groups().size() > 1;
         List<Map<String, Object>> groups = new ArrayList<>();

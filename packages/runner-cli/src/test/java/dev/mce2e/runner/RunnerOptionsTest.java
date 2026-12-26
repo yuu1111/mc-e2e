@@ -129,6 +129,25 @@ class RunnerOptionsTest {
         }));
     }
 
+    @Test
+    void preservesExistingWorldInsideProfileBeforeCleanup() throws Exception {
+        Path repo = createRepo();
+        Path profile = repo.resolve("work");
+        Path world = Files.createDirectories(profile.resolve("my-save"));
+        Path marker = Files.writeString(world.resolve("keep"), "original");
+        Path file = repo.resolve("run.json");
+        var options = new RunnerOptions(repo, file, profile, repo.resolve("output"), "test", null, false, 1000);
+        var scenario = dev.mce2e.scenario.ScenarioParser.parse("""
+                {"steps":[{"action":"waitForScreen","screen":"TitleScreen"}]}
+                """, "run");
+        var fixture = dev.mce2e.scenario.WorldFixtureParser.parse("""
+                {"source":"existing","worldName":"save","existingWorld":"work/my-save","acknowledgeDestructive":true}
+                """, "world");
+        assertEquals(2, new ScenarioRunner(options).run(scenario, file, fixture));
+        assertEquals("original", Files.readString(marker));
+        assertFalse(Files.exists(options.artifactsDir()));
+    }
+
     private Path createRepo() throws Exception {
         Files.writeString(tempDir.resolve("settings.gradle"), "rootProject.name = 'test'\n");
         Files.createDirectories(tempDir.resolve("packages/agent-client"));

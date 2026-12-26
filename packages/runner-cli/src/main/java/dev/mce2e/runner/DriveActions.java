@@ -24,9 +24,12 @@ final class DriveActions {
 
     static Map<String, String> usage() {
         Map<String, String> usage = new LinkedHashMap<>();
-        usage.put("pages", "--sprite 次ページの画像ID。先頭から最終ページまで進み、ページ別と合計の描画アイテム件数を返す。");
-        usage.put("infer", "セレクタなしで画面全体を読む。--kind / --sprite / --item / --inventory / --accepts / --narration / --type / --background / --cell / --count / --page / --slot / --label-key / --text / --id / --path / --x と --y で絞る。--op read|hover|click（既定 read）。--all で全一致、--index で 0 始まりの候補、--center で描画領域の中心を操作。");
-        usage.put("read", "サーバーの状態を読む。--target player|world|blockEntity|entity|recipe。recipe は --recipe 登録ID または --item 完成品ID。blockEntity は --x --y --z、entity は --entity minecraft:cow または --entity-id 数値を指定。--player でプレイヤーを指定でき、world, blockEntity, entityの対象では --dimension も指定できる。任意の上限は --max-bytes、--max-depth、--max-nodes。--fields は互換用で結果を絞らない。");
+        usage.put("pages", "--sprite 次ページの画像ID。先頭から最終ページまで進み、ページ別と合計のアイテム件数、素材別の推定件数とその他の GUI 描画件数を返す。");
+        usage.put("infer", "セレクタなしで画面全体を読む。--kind / --sprite / --material / --fluid / --item / --inventory / --accepts / --narration / --type / --background / --cell / --count / --page / --slot / --label-key / --text / --id / --path / --x と --y で絞る。--op read|hover|click（既定 read）。--all で全一致、--index で 0 始まりの候補、--center で描画領域の中心を操作。");
+        usage.put("read", "サーバーの状態を読む。--target player|world|blockEntity|entity|recipe|gametest。recipe は --recipe 登録ID（--input にクラフト入力 JSON）または --item 完成品ID。blockEntity は --x --y --z、entity は --entity minecraft:cow または --entity-id 数値を指定。--player でプレイヤーを指定でき、world, blockEntity, entity の対象では --dimension も指定できる。任意の上限は --max-bytes、--max-depth、--max-nodes。--fields は互換用で結果を絞らない。");
+        usage.put("stream", "--out 新規 trace.json [--side both|client|server] [--source both|events|logs] [--after 連番]。記録時間は --timeout-ms。");
+        usage.put("frame", "--op pause|step|resume|status。pause は --auto-resume-ms も指定できる。");
+        usage.put("resize", "--width 幅 --height 高さ --gui-scale 倍率。反映後の実測値を返す。");
         usage.put("inspect", "サーバーの公開状態を取得。`drive inspect --x 0 --y 100 --z 2`");
         usage.put("operate", "`drive operate --id slider --op set --amount 4`。scroll は相対量、drag は --target ID、click は引数なし。");
         usage.put("semantic", "Mod の意味情報を ID で読む。`drive semantic --id power`。操作は `drive click --id power`。");
@@ -74,6 +77,17 @@ final class DriveActions {
             body.remove("timeoutMs");
         }
         switch (verb) {
+            case "stream" -> {
+                return DriveStream.execute(body, client, server, root, timeout);
+            }
+            case "resize", "frame" -> {
+                try {
+                    ScenarioParser.validateDisplay(verb, body, "drive " + verb);
+                } catch (ScenarioFormatException e) {
+                    throw new IllegalArgumentException(e.getMessage(), e);
+                }
+                return require(client, "client").postData("/" + verb, body, timeout);
+            }
             case "pages" -> {
                 only(body, "sprite");
                 return PageScan.count(require(client, "client"), string(body, "sprite"), timeout);

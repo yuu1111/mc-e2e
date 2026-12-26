@@ -83,7 +83,7 @@ final class ScenarioSpec {
         check("operation timeout overrides", overrides.size(), 8);
         String fallback = match(operation, "default -> (\\w+);");
         var actions = cases(method(parser, "parseStep"));
-        check("parseStep", actions.size(), 37);
+        check("parseStep", actions.size(), 39);
         out.append("\n### ステップ一覧\n\n| `action` | 引数と処理 | `timeoutMs` の既定値 | `expect` |\n| --- | --- | ---: | --- |\n");
         actions.forEach((action, body) -> {
             boolean op = body.contains("operation(step,");
@@ -103,11 +103,11 @@ final class ScenarioSpec {
         });
         out.append("\n### 推定要素とサーバー照合の引数\n\n");
         String infer = match(method(parser, "validateInfer"), "only\\(body, context, (.*)\\);");
-        out.append("推定要素の検索条件: ").append(keys(infer.replace("\"op\", ", ""), "\"(\\w+)\"", 21)).append("。\n\n");
+        out.append("推定要素の検索条件: ").append(keys(infer.replace("\"op\", ", ""), "\"(\\w+)\"", 23)).append("。\n\n");
         out.append("| `assertServer.target` | 指定できる引数（`action`, `expect`, `timeoutMs` を除く） |\n| --- | --- |\n");
         String read = method(parser, "validateRead");
         var targets = cases(read);
-        check("assertServer", targets.size(), 5);
+        check("assertServer", targets.size(), 6);
         targets.forEach((target, body) -> {
             String args = match(body, "only\\(body, context, (.*)\\);");
             out.append("| `").append(target).append("` | ").append(keys(args, "\"(\\w+)\"", args.split(",").length)).append(" |\n");
@@ -193,6 +193,8 @@ final class ScenarioSpec {
             case "teleport" -> "`x`, `y`, `z` に移動する。`yaw`, `pitch` の省略時は向きを保つ";
             case "observe" -> "`target` のブロック、個体、手持ちの状態が一致するまで待つ";
             case "mouse" -> "`mode` と `button` に従ってマウスを操作する";
+            case "frame" -> "`op` は pause / step / status / resume。pause は `autoResumeMs` を指定可能";
+            case "resize" -> "`width`, `height`, `guiScale` を変更し反映を待つ";
             case "waitFrames" -> "`frames` 回の描画を待つ";
             case "logs" -> "`level`, `mod`, `limit`, `raw` でログの抽出条件を指定する";
             case "bench" -> "`frames` 回の描画間隔を測る";

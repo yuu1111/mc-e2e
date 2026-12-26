@@ -7,7 +7,9 @@ import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
 import dev.mce2e.protocol.Protocol;
 import dev.mce2e.scenario.ObservationJson;
+import java.io.BufferedReader;
 import java.io.IOException;
+import java.io.InputStreamReader;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -115,6 +117,21 @@ public final class BridgeClient {
     public JsonObject postData(String path, JsonObject body, long timeoutMs) {
         HttpResponse<String> response = sendString("POST", path, body, timeoutMs);
         return parseData(response.statusCode(), response.body());
+    }
+
+    BufferedReader openStream(JsonObject request, long timeoutMs) throws IOException, InterruptedException {
+        var post = requestBuilder("/stream", timeoutMs)
+                .setHeader("Accept", "application/x-ndjson")
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(GSON.toJson(request), StandardCharsets.UTF_8)).build();
+        var response = http.send(post, HttpResponse.BodyHandlers.ofInputStream());
+        var body = response.body();
+        if (response.statusCode() != 200) {
+            try (body) {
+                throw errorFromBody(response.statusCode(), new String(body.readAllBytes(), StandardCharsets.UTF_8));
+            }
+        }
+        return new BufferedReader(new InputStreamReader(body, StandardCharsets.UTF_8));
     }
 
     public Screenshot postScreenshot(JsonObject body, long timeoutMs) {

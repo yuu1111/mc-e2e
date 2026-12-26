@@ -21,14 +21,14 @@ final class Drive {
     private static final Set<String> FLAGS = Set.of("json", "headless", "repeat", "freezePanorama", "tail", "raw", "force", "gradleLaunch", "testMod", "center", "all");
     private static final Set<String> NUMBERS = Set.of("x", "y", "z", "yaw", "pitch", "distance", "count", "page", "index", "cell",
             "slot", "ticks", "frames", "entityId", "timeoutMs", "limit", "settleFrames", "after", "fps", "amount",
-            "maxBytes", "maxDepth", "maxNodes");
+            "maxBytes", "maxDepth", "maxNodes", "width", "height", "guiScale", "autoResumeMs");
 
     private Drive() {}
 
     static Map<String, String> usage() {
         Map<String, String> verbs = new LinkedHashMap<>();
         verbs.put("skill", "この手順を表示 (help, --help も可)");
-        verbs.put("start", "[--headless] [--test-mod] [--server integrated|dedicated] [--fixture FILE] [--run-id ID] [--gradle-launch | --production-client FILE]");
+        verbs.put("start", "[--headless] [--test-mod] [--server integrated|dedicated] [--fixture FILE] [--config-from ID] [--run-id ID] [--gradle-launch | --production-client FILE]");
         verbs.put("list", "接続可能なプロファイルを列挙");
         verbs.putAll(DriveActions.usage());
         verbs.put("stop", "正常終了を要求する。停止できないときだけ `drive stop --force --run-id ID --side client` または `--side server`。対象 1 JVM のみ。Gradle は対象外。未保存の変更は失われる。");
@@ -147,9 +147,11 @@ final class Drive {
             boolean gradle = args.remove("gradleLaunch") != null;
             boolean testMod = args.remove("testMod") != null;
             String production = take(args, "productionClient", null);
+            String previous = take(args, "configFrom", null);
+            if (previous != null) RunnerOptions.requireSafeName(previous, "--config-from");
             requireEmpty(args);
             data = DriveLifecycle.start(root, id, mode.equals("dedicated"), headless,
-                    file == null ? null : root.resolve(file), gradle, production == null ? null : root.resolve(production), testMod);
+                    file == null ? null : root.resolve(file), gradle, production == null ? null : root.resolve(production), testMod, previous);
             data.addProperty("runId", id);
             return data;
         }
@@ -215,6 +217,7 @@ final class Drive {
                 } else if (verb.equals("read") && key.equals("fields")) {
                     args.add(key, JSON.toJsonTree(value.split(",", -1)));
                 } else if (key.equals("modifiers") || key.equals("points")
+                        || (verb.equals("read") && key.equals("input"))
                         || (verb.equals("wait") && (key.equals("client") || key.equals("server")))) {
                     var json = JsonParser.parseString(value);
                     boolean array = key.equals("modifiers") || key.equals("points");

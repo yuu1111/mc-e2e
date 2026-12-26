@@ -179,7 +179,7 @@ public final class ScenarioParser {
                 yield operation(step, action, context);
             }
             case "look", "move", "interact", "place", "dig", "attack", "give", "teleport", "observe",
-                    "mouse", "waitFrames", "logs", "bench" -> operation(step, action, context);
+                    "mouse", "resize", "frame", "waitFrames", "logs", "bench" -> operation(step, action, context);
             case "command" -> new ScenarioStep.Command(
                     requiredString(step, "command", context),
                     timeout(step, DEFAULT_COMMAND_TIMEOUT_MS, context),
@@ -214,7 +214,11 @@ public final class ScenarioParser {
         }
         JsonObject request = step.deepCopy();
         request.remove("expect");
-        if (action.endsWith("Inferred") || action.equals("hover") || action.equals("assertServer")) {
+        if (action.equals("frame") || action.equals("resize")) {
+            request.remove("action");
+            request.remove("timeoutMs");
+            validateDisplay(action, request, context);
+        } else if (action.endsWith("Inferred") || action.equals("hover") || action.equals("assertServer")) {
             request.remove("action");
             request.remove("timeoutMs");
             if (action.equals("assertServer")) {
@@ -251,7 +255,7 @@ public final class ScenarioParser {
     }
 
     public static void validateInfer(JsonObject body, String context) {
-        only(body, context, "op", "kind", "sprite", "item", "narration", "type", "inventory", "accepts", "background", "cell", "count", "page", "index", "center", "all", "slot", "labelKey", "text", "id", "path", "x", "y");
+        only(body, context, "op", "kind", "sprite", "item", "narration", "type", "inventory", "accepts", "material", "fluid", "background", "cell", "count", "page", "index", "center", "all", "slot", "labelKey", "text", "id", "path", "x", "y");
         String op = body.has("op") ? requiredString(body, "op", context) : "read";
         if (!List.of("read", "click", "hover").contains(op)) {
             throw new ScenarioFormatException(context + ": unknown infer operation");
@@ -267,7 +271,7 @@ public final class ScenarioParser {
         if (!op.equals("read") && body.keySet().stream().allMatch(Set.of("op", "center", "index", "all")::contains)) {
             throw new ScenarioFormatException(context + ": " + op + " requires a selector");
         }
-        for (String key : List.of("kind", "sprite", "item", "narration", "type", "inventory", "accepts", "background", "labelKey", "text", "id", "path")) {
+        for (String key : List.of("kind", "sprite", "item", "narration", "type", "inventory", "accepts", "material", "fluid", "background", "labelKey", "text", "id", "path")) {
             if (body.has(key)) requiredString(body, key, context);
         }
         if (body.has("inventory") && !List.of("menu", "player").contains(body.get("inventory").getAsString())) {
@@ -287,6 +291,27 @@ public final class ScenarioParser {
         }
     }
 
+    public static void validateDisplay(String action, JsonObject body, String context) {
+        if (action.equals("resize")) {
+            only(body, context, "width", "height", "guiScale");
+            for (String key : List.of("width", "height", "guiScale")) {
+                if (requiredInt(body, key, context) < 1) throw new ScenarioFormatException(context + ": invalid " + key);
+            }
+        } else {
+            String op = requiredString(body, "op", context);
+            if (op.equals("pause")) {
+                only(body, context, "op", "autoResumeMs");
+                if (body.has("autoResumeMs")) {
+                    int ms = requiredInt(body, "autoResumeMs", context);
+                    if (ms < 1 || ms > 120000) throw new ScenarioFormatException(context + ": autoResumeMs must be 1..120000");
+                }
+            } else {
+                only(body, context, "op");
+                if (!List.of("step", "resume", "status").contains(op)) throw new ScenarioFormatException(context + ": unknown frame operation");
+            }
+        }
+    }
+
     public static void validateRead(JsonObject body, String context) {
         if (body.has("fields") && !body.get("fields").isJsonArray()) {
             throw new ScenarioFormatException(context + ": fields must be an array");
@@ -297,8 +322,12 @@ public final class ScenarioParser {
         if (body.has("player")) requiredString(body, "player", context);
         if (body.has("dimension")) requiredString(body, "dimension", context);
         switch (requiredString(body, "target", context)) {
+            case "gametest" -> only(body, context, "target", "maxBytes", "maxDepth", "maxNodes");
             case "recipe" -> {
-                only(body, context, "target", "recipe", "item", "maxBytes", "maxDepth", "maxNodes");
+                only(body, context, "target", "recipe", "item", "input", "maxBytes", "maxDepth", "maxNodes");
+                if (body.has("input") && (!body.has("recipe") || !body.get("input").isJsonObject())) {
+                    throw new ScenarioFormatException(context + ": input requires a recipe ID and a JSON object");
+                }
                 if (body.has("recipe") == body.has("item")) {
                     throw new ScenarioFormatException(context + ": specify exactly one of recipe and item");
                 }

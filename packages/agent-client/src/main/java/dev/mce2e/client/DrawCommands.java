@@ -17,6 +17,8 @@ final class DrawCommands {
     private final List<Map<String, Object>> entries = new ArrayList<>();
     private ScreenRectangle viewport;
     private Identifier nextSprite;
+    private Identifier fluid;
+    private Identifier stillSprite;
     private Map<String, Object> background;
     private int cell;
     private boolean truncated;
@@ -25,6 +27,8 @@ final class DrawCommands {
         entries.clear();
         background = null;
         nextSprite = null;
+        fluid = null;
+        stillSprite = null;
         truncated = false;
         viewport = new ScreenRectangle(0, 0, width, height);
     }
@@ -33,12 +37,18 @@ final class DrawCommands {
         if (nextSprite == null) nextSprite = id;
     }
 
+    void fluid(Identifier id, Identifier sprite) {
+        fluid = id;
+        stillSprite = sprite;
+    }
+
     void add(GuiElementRenderState state) {
         Identifier sprite = nextSprite;
         nextSprite = null;
+        Identifier candidate = sprite != null && sprite.equals(stillSprite) ? fluid : null;
+        fluid = null;
+        stillSprite = null;
         if (truncated || state.bounds() == null) return;
-        if (!(state instanceof ColoredRectangleRenderState || state instanceof BlitRenderState
-                || state instanceof TiledBlitRenderState)) return;
         var entry = entry(state.bounds());
         if (entry == null) return;
         if (state instanceof ColoredRectangleRenderState rect) {
@@ -51,19 +61,54 @@ final class DrawCommands {
             blit(entry, sprite, tile.color(), tile.u0(), tile.u1(), tile.v0(), tile.v1());
             entry.put("tileWidth", tile.tileWidth());
             entry.put("tileHeight", tile.tileHeight());
+            if (sprite != null) material(entry, sprite, candidate);
+        } else {
+            entry.put("kind", "gpu");
+            entry.put("type", state.getClass().getName());
         }
         cell = background != null && sprite != null && sprite.toString().equals(background.get("sprite"))
                 ? cell + 1 : 0;
         background = sprite == null ? null : entry;
     }
 
+    void picture(String type, ScreenRectangle bounds) {
+        fluid = null;
+        stillSprite = null;
+        if (truncated || bounds == null) return;
+        var entry = entry(bounds);
+        if (entry == null) return;
+        entry.put("kind", "gpu");
+        entry.put("type", type);
+    }
+
+    private void material(Map<String, Object> entry, Identifier sprite, Identifier candidate) {
+        // Fluids and chemicals can share a tinted icon, so the texture alone cannot identify a fluid.
+        String path = sprite.getPath();
+        if (candidate != null) {
+            entry.put("material", "fluid");
+            entry.put("fluid", candidate.toString());
+        } else if (path.startsWith("gas/") || path.contains("/gas/")) {
+            entry.put("material", "gas");
+        } else if (path.startsWith("chemical/") || path.startsWith("mek_chemical/")
+                || path.equals("mek_liquid/liquid") || path.equals("mek_liquid/steam")) {
+            entry.put("material", "chemical");
+        }
+        if (entry.containsKey("material")) attachBackground(entry);
+    }
+
     void item(Identifier item, int count, int x, int y, Matrix3x2fc pose, ScreenRectangle scissor) {
+        fluid = null;
+        stillSprite = null;
         if (count <= 0) return;
         var entry = transformed(new ScreenRectangle(x, y, 16, 16), pose, scissor);
         if (entry == null) return;
         entry.put("kind", "item");
         entry.put("item", item.toString());
         entry.put("count", count);
+        attachBackground(entry);
+    }
+
+    private void attachBackground(Map<String, Object> entry) {
         if (background != null && contains(background, entry, "x", "width")
                 && contains(background, entry, "y", "height")) {
             entry.put("background", background.get("sprite"));

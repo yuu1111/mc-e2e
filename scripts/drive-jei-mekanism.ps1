@@ -1,6 +1,7 @@
 #requires -Version 7.4
 param(
     [ValidateSet('integrated','dedicated')][string]$Server = 'integrated',
+    [switch]$CheckPersistence,
     [string]$Java = 'java'
 )
 
@@ -82,25 +83,69 @@ function Wait-Machine($condition) {
     throw "Machine timeout: progress=$($s.progress), control=$($s.control_type)"
 }
 
+function Open-Chest {
+    $null = Drive command --command "setblock 0 100 2 minecraft:chest"
+    Wait-Sync minecraft:chest
+    $null = Drive interact --target block --x 0 --y 100 --z 2
+    $null = Drive wait --frames 4
+    $null = Drive infer --label-key container.chest
+}
+
+function Open-Config {
+    Click-Sprite jei:icons/config_button
+    $null = Drive wait --frames 3
+    Click-Sprite jei:icons/config_button
+    $null = Drive wait --frames 3
+    $null = Drive infer --label-key $config
+}
+
+$config = "mezz_config_gui.config.screen.search"
+$language = $env:MCE2E_LANGUAGE
 Push-Location "$PSScriptRoot/.."
 $previous = $env:MCE2E_MODS_DIR
 try {
     & "$PSScriptRoot/fetch-mods.ps1"
     $env:MCE2E_MODS_DIR = "artifacts/mods20"
+    if ($CheckPersistence) {
+        $env:MCE2E_LANGUAGE = "en_us"
+        $null = Drive start --headless --server $Server --fixture packages/scenario/fixtures/gameplay.json
+        try {
+            Open-Chest
+            $null = Drive infer --kind item --item minecraft:oak_log
+            Open-Config
+            $null = Drive text --label-key $config --text "Hide Ingredients When Not Searching"
+            $null = Drive wait --frames 3
+            Click-Sprite mezz_config:checkbox
+            $null = Drive key --key escape
+            Check-Items 0
+        } finally { $null = Drive stop }
+        $from = $id
+        $ini = "profile/drive/$from/client/config/jei/client/jei-client.ini"
+        Check (Select-String -Quiet -LiteralPath $ini -Pattern "^\s*hideIngredientsWhenNotSearching\s*=\s*true\s*$") "saved JEI setting"
+        $id = "$from-restart"
+        $null = Drive start --headless --server $Server --fixture packages/scenario/fixtures/gameplay.json --config-from $from
+        try {
+            Open-Chest
+            Check-Items 0
+            Search-Items "diamond pickaxe"
+            Check-Items 1 --item minecraft:diamond_pickaxe
+        } finally { $null = Drive stop }
+        return
+    }
     $null = Drive start --headless --server $Server --fixture packages/scenario/fixtures/gameplay.json
     try {
         $sticks = Drive read --target recipe --recipe minecraft:stick
         $planks = $sticks.state.recipes[0].ingredients[0].alternatives
         Check (!$sticks.truncated -and $planks.Length -eq 13 -and $planks -contains "minecraft:oak_planks") "plank alternatives"
-        $null = Drive command --command "setblock 0 100 2 minecraft:chest"
-        Wait-Sync minecraft:chest
-        $null = Drive interact --target block --x 0 --y 100 --z 2
+        Open-Chest
         $null = Drive infer --kind sprite --sprite jei:icons/arrow_next_v2
         $total = (Drive infer --kind text --page 1).element.pages
         $null = Drive infer --kind item --item minecraft:oak_log --count 1
         $scan = Drive pages --sprite jei:icons/arrow_next_v2 --timeout-ms 60000
         Check ($scan.pages -eq $total -and $scan.items -eq 2534) "all $total pages: $($scan.items) item draws"
-        Search-Items "diamond pickaxe"
+        Check ($scan.materials.fluid -eq 21 -and $scan.materials.chemical -eq 64) "21 fluid and 64 chemical draws"
+        $null = Drive resize --width 1600 --height 900 --gui-scale 3
+        Search-Items "diamond pick|ダイヤ ツル"
         Check-Page 1 1
         Check-Items 1 --item minecraft:diamond_pickaxe
         $null = Drive infer --op hover --center --kind item --item minecraft:diamond_pickaxe
@@ -114,8 +159,8 @@ try {
             "4=minecraft:stick*1,7=minecraft:stick*1")) "pickaxe recipe"
         $null = Drive infer --kind item --background jei:output_slot --item minecraft:diamond_pickaxe --count 1
         $null = Drive key --key escape
-        Search-Items "@minecraft stick" -Clear
-        Check-Items 4
+        Search-Items "@mine stick|@mine 棒" -Clear
+        Check-Items 1 --item minecraft:stick
         $null = Drive infer --op hover --center --kind item --item minecraft:stick
         Check ((Drive key --key u).screenAfter -eq "RecipesGui") "stick uses"
         $total = ((Drive infer --kind text --page 1 --all).elements.pages | Measure-Object -Maximum).Maximum
@@ -138,10 +183,7 @@ try {
         Check-Items 1 --item minecraft:diamond_pickaxe
         Click-Sprite jei:icons/history_button_enabled
         Check-Items 0 --item minecraft:diamond_pickaxe
-        Click-Sprite jei:icons/config_button
-        $null = Drive wait --frames 3
-        Click-Sprite jei:icons/config_button
-        $config = "mezz_config_gui.config.screen.search"
+        Open-Config
         $null = Drive text --label-key $config --text history
         $inputBox = (Drive infer --label-key $config).element
         Check ($inputBox.value -eq "history" -and $inputBox.narration.Contains("history")) "config search and narration"
@@ -178,5 +220,6 @@ try {
     } finally { $null = Drive stop }
 } finally {
     $env:MCE2E_MODS_DIR = $previous
+    $env:MCE2E_LANGUAGE = $language
     Pop-Location
 }

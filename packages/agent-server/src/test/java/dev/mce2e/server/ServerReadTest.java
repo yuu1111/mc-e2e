@@ -2,11 +2,14 @@ package dev.mce2e.server;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import dev.mce2e.protocol.Api;
+import dev.mce2e.protocol.BridgeException;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
@@ -27,7 +30,28 @@ class ServerReadTest {
         var cell = RecipeRead.ingredient(7, Stream.of("minecraft:oak_planks", "minecraft:birch_planks", "minecraft:oak_planks"));
         var projection = new NbtProjection(new JsonObject());
         assertEquals(Map.of("cell", 7, "alternatives", List.of("minecraft:birch_planks", "minecraft:oak_planks")),
-                projection.project(cell));
+                projection.projectJson(cell));
+    }
+
+    @Test
+    void invalidCraftingDimensionsCannotChangeCellAlignment() {
+        var input = JsonParser.parseString("{width:1,height:2,stacks:[null]}").getAsJsonObject();
+        assertThrows(BridgeException.class, () -> RecipeRead.grid(input));
+        input.getAsJsonArray("stacks").add(new JsonObject());
+        assertTrue(RecipeRead.grid(input).stacks().get(0).isJsonNull());
+        input.addProperty("height", 1.75);
+        assertThrows(BridgeException.class, () -> RecipeRead.grid(input));
+    }
+
+    @Test
+    void recipeJsonKeepsTypedFlagsAndLimitsNestedComponents() {
+        var limits = new JsonObject();
+        limits.addProperty("maxDepth", 3);
+        var projection = new NbtProjection(limits);
+        var data = JsonParser.parseString("{matched:false,items:[{flag:true,components:{nested:123}}]}").getAsJsonObject();
+        var state = projection.projectJson(data);
+        assertEquals(Map.of("matched", false, "items", List.of(Map.of("flag", true, "components", Map.of()))), state);
+        assertEquals(List.of("maxDepth"), projection.success(state).get("truncationReasons"));
     }
 
     @Test

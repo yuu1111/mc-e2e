@@ -38,7 +38,7 @@ final class BridgeSpec {
         out.append("### HTTP ルート一覧\n\n| 登録元 | 対象 | メソッドとパス |\n|---|---|---|\n");
         routes(out, PROTOCOL + "BridgeHttpServer", "共通", http);
         routes(out, PROTOCOL + "GameEvents", "共通", events);
-        for (String name : List.of(CLIENT + "ClientBridge", CLIENT + "Observation", CLIENT + "VideoRecorder", SERVER + "ServerBridge")) {
+        for (String name : List.of(CLIENT + "ClientBridge", CLIENT + "FrameControl", CLIENT + "Observation", CLIENT + "VideoRecorder", SERVER + "ServerBridge")) {
             routes(out, name, name.startsWith(CLIENT) ? "client" : "server", Files.readString(root.resolve(name + ".java")));
         }
 
@@ -58,6 +58,7 @@ final class BridgeSpec {
         out.append("\n### 組み込みイベント\n\n| 発行元 | `type` | `data` のキー |\n|---|---|---|\n");
         eventTypes(out, root, CLIENT + "ClientEvents");
         eventTypes(out, root, SERVER + "ServerEvents");
+        eventTypes(out, root, SERVER + "mixin/GameTestInfoMixin");
         String limit = capture(events, "number[(]body, \"limit\", ([0-9, ]+)[)]");
         String[] bounds = limit.split(", ");
         if (bounds.length != 3) throw new IOException("GameEvents: invalid limit " + limit);
@@ -75,7 +76,7 @@ final class BridgeSpec {
         Pattern route = Pattern.compile("register[(]\"([A-Z]+)\", \"(/[^\"]+)\",");
         var entries = new TreeSet<String>();
         for (String line : source.lines().toList()) {
-            if (line.contains("GameEvents.register(") || line.contains("VideoRecorder.register(") || line.contains("Observation.register(")) continue;
+            if (line.contains("FrameControl.register(") || line.contains("GameEvents.register(") || line.contains("VideoRecorder.register(") || line.contains("Observation.register(")) continue;
             if (!line.stripLeading().matches("(?:\\w+[.])?register\\s*[(].*")) continue;
             Matcher m = route.matcher(line);
             if (!m.find()) throw new IOException(name + ": unknown route: " + line);

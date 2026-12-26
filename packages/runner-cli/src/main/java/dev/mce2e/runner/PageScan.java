@@ -11,6 +11,8 @@ final class PageScan {
     static JsonObject count(BridgeClient client, String sprite, int timeout) throws IOException {
         long end = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(timeout);
         var counts = new JsonArray();
+        var materials = new JsonObject();
+        int gpu = 0;
         var next = new JsonObject();
         next.addProperty("op", "click");
         next.addProperty("center", true);
@@ -40,6 +42,11 @@ final class PageScan {
                     }
                 }
                 if ("item".equals(e.get("kind").getAsString())) found++;
+                if ("gpu".equals(e.get("kind").getAsString())) gpu++;
+                if (e.has("material")) {
+                    String key = e.get("material").getAsString();
+                    materials.addProperty(key, materials.has(key) ? materials.get(key).getAsInt() + 1 : 1);
+                }
             }
             if (labels != 1) throw new IOException("Expected exactly one page label");
             counts.add(found);
@@ -55,6 +62,8 @@ final class PageScan {
         result.addProperty("pages", pages);
         result.addProperty("items", total);
         result.add("counts", counts);
+        result.add("materials", materials);
+        result.addProperty("gpu", gpu);
         return result;
     }
 

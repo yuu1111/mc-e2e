@@ -20,7 +20,7 @@ final class DriveLifecycle {
     private DriveLifecycle() {}
 
     static JsonObject start(Path root, String id, boolean dedicated, boolean headless, Path fixtureFile,
-                            boolean gradle, Path production, boolean testMod) throws IOException {
+                            boolean gradle, Path production, boolean testMod, String previous) throws IOException {
         if (production != null && (gradle || !Files.isRegularFile(production))) {
             throw new IllegalArgumentException("--production-client requires a Java argument file and excludes --gradle-launch");
         }
@@ -44,6 +44,10 @@ final class DriveLifecycle {
         var options = new RunnerOptions(root, null, profileDir, artifacts, id, null, false,
                 RunnerOptions.DEFAULT_STARTUP_TIMEOUT_MS, headless, null, false, gradle, production, testMod);
         var profile = ProfileManager.prepare(profileDir);
+        if (previous != null) {
+            Path source = root.resolve("profile/drive").resolve(previous).resolve("client/config");
+            inheritConfig(source, profile.clientGameDir().resolve("config"));
+        }
         var mode = dedicated ? Scenario.ServerMode.DEDICATED : Scenario.ServerMode.INTEGRATED;
         var prepared = fixture == null ? null : FixtureManager.prepare(fixture, options, profile, mode);
         Set<Integer> ports = new HashSet<>();
@@ -112,6 +116,20 @@ final class DriveLifecycle {
                 }
             }
             throw failure;
+        }
+    }
+
+    static void inheritConfig(Path source, Path destination) throws IOException {
+        if (!Files.isDirectory(source, LinkOption.NOFOLLOW_LINKS)) {
+            throw new IOException("No client config directory: " + source);
+        }
+        try (var paths = Files.walk(source)) {
+            for (Path file : paths.toList()) {
+                if (!Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)) continue;
+                Path target = destination.resolve(source.relativize(file));
+                Files.createDirectories(target.getParent());
+                Files.copy(file, target);
+            }
         }
     }
 

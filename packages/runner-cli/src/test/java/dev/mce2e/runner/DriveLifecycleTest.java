@@ -31,13 +31,27 @@ class DriveLifecycleTest {
         bridges.forEach(BridgeHttpServer::stop);
     }
 
+    @Test
+    void configTransferCopiesSettingsWithoutSharingFilesOrSessionCredentials() throws IOException {
+        Path original = Files.createDirectories(root.resolve("old/client/config/ui"));
+        Path setting = Files.writeString(original.resolve("mode.ini"), "enabled");
+        Files.writeString(root.resolve("old/client/mce2e-client.json"), "secret");
+        Path client = root.resolve("new/client");
+        DriveLifecycle.inheritConfig(original.getParent(), client.resolve("config"));
+        Path copy = client.resolve("config/ui/mode.ini");
+        assertEquals("enabled", Files.readString(copy));
+        Files.writeString(copy, "disabled");
+        assertEquals("enabled", Files.readString(setting));
+        assertFalse(Files.exists(client.resolve("mce2e-client.json")));
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {"profile", "artifacts"})
     void duplicateIdPreservesBothTrees(String existing) throws IOException {
         Path dir = Files.createDirectories(root.resolve(existing + "/drive/session"));
         Path marker = Files.writeString(dir.resolve("marker"), "keep");
         assertThrows(FileAlreadyExistsException.class,
-                () -> DriveLifecycle.start(root, "session", false, true, null, false, null, false));
+                () -> DriveLifecycle.start(root, "session", false, true, null, false, null, false, null));
         assertEquals("keep", Files.readString(marker));
         String other = existing.equals("profile") ? "artifacts" : "profile";
         assertFalse(Files.exists(root.resolve(other + "/drive/session")));
@@ -49,7 +63,7 @@ class DriveLifecycleTest {
                 {"source":"existing","worldName":"old-copy","existingWorld":"saves/old","acknowledgeDestructive":true}
                 """);
         var failure = assertThrows(IllegalArgumentException.class,
-                () -> DriveLifecycle.start(root, "session", false, true, fixture, false, null, false));
+                () -> DriveLifecycle.start(root, "session", false, true, fixture, false, null, false, null));
         assertTrue(failure.getMessage().contains("source=existing"));
         assertFalse(Files.exists(root.resolve("profile/drive/session")));
     }
@@ -63,7 +77,7 @@ class DriveLifecycleTest {
                   "gameMode":"creative","difficulty":"normal","allowCheats":true}}
                 """);
         var failure = assertThrows(IOException.class,
-                () -> DriveLifecycle.start(root, "session", true, true, null, false, null, false));
+                () -> DriveLifecycle.start(root, "session", true, true, null, false, null, false, null));
         assertTrue(failure.getMessage().contains("Missing server launch arguments"));
         String properties = Files.readString(root.resolve("profile/drive/session/server/server.properties"));
         assertTrue(properties.contains("level-seed=9527"));

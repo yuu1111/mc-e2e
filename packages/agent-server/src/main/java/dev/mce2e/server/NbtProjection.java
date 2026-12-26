@@ -1,6 +1,7 @@
 package dev.mce2e.server;
 
 import com.google.gson.GsonBuilder;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import dev.mce2e.protocol.Api;
 import dev.mce2e.protocol.BridgeException;
@@ -62,6 +63,44 @@ final class NbtProjection {
         compound(root, projected, 0);
         active.remove(root);
         return projected;
+    }
+
+    // NBT cannot distinguish a byte from a JSON boolean in a recipe codec.
+    Map<String, Object> projectJson(JsonObject root) {
+        projected = new LinkedHashMap<>();
+        jsonObject(root, projected, 0);
+        return projected;
+    }
+
+    private void jsonObject(JsonObject object, Map<String, Object> output, int depth) {
+        for (var entry : object.entrySet()) {
+            if (!visit(depth) || !key(entry.getKey(), output.isEmpty())) break;
+            Object value = jsonValue(entry.getValue(), depth + 1);
+            if (value != null) output.put(entry.getKey(), value);
+        }
+    }
+
+    private Object jsonValue(JsonElement element, int depth) {
+        if (element.isJsonNull()) return spend(4) ? element : null;
+        if (element.isJsonPrimitive()) {
+            var primitive = element.getAsJsonPrimitive();
+            if (primitive.isBoolean()) return scalar(primitive.getAsBoolean());
+            return primitive.isNumber() ? scalar(primitive.getAsNumber()) : scalar(primitive.getAsString());
+        }
+        if (!spend(2)) return null;
+        if (element.isJsonObject()) {
+            var child = new LinkedHashMap<String, Object>();
+            jsonObject(element.getAsJsonObject(), child, depth);
+            return child;
+        }
+        var list = new ArrayList<>();
+        for (var item : element.getAsJsonArray()) {
+            if (!visit(depth) || (!list.isEmpty() && !spend(1))) break;
+            Object value = jsonValue(item, depth + 1);
+            if (value == null && !spend(4)) break;
+            list.add(value);
+        }
+        return list;
     }
 
     Map<String, ?> inspection(CompoundTag root) {

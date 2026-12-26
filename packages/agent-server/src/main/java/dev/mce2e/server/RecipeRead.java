@@ -1,24 +1,32 @@
 package dev.mce2e.server;
 
+import static dev.mce2e.server.ServerBridge.requiredInt;
 import static dev.mce2e.server.ServerBridge.requiredString;
 
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.mojang.serialization.DynamicOps;
+import com.mojang.serialization.JsonOps;
 import dev.mce2e.protocol.BridgeException;
 import dev.mce2e.protocol.Protocol;
+import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.StringTag;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.ItemStackTemplate;
+import net.minecraft.world.item.crafting.CraftingInput;
+import net.minecraft.world.item.crafting.CraftingRecipe;
 import net.minecraft.world.item.crafting.PlacementInfo;
+import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.world.item.crafting.RecipeHolder;
-import net.minecraft.world.item.crafting.RecipeManager;
 import net.minecraft.world.item.crafting.ShapedRecipe;
 import net.minecraft.world.item.crafting.ShapelessRecipe;
 import net.minecraft.world.item.crafting.SingleItemRecipe;
@@ -28,75 +36,157 @@ import net.minecraft.world.item.crafting.display.SlotDisplay;
 final class RecipeRead {
     private RecipeRead() {}
 
-    static Map<String, ?> query(RecipeManager manager, JsonObject request, NbtProjection projection) {
+    static Map<String, ?> query(ServerLevel level, JsonObject request, NbtProjection projection) {
         boolean byId = request.has("recipe");
-        if (byId == request.has("item")) {
-            throw BridgeException.badRequest(Protocol.INVALID_REQUEST, "Specify exactly one of recipe or item");
-        }
+        if (byId == request.has("item")) throw invalid("Specify exactly one of recipe or item");
+        if (!byId && request.has("input")) throw invalid("input requires recipe");
         var id = Identifier.tryParse(requiredString(request, byId ? "recipe" : "item"));
-        if (id == null) throw BridgeException.badRequest(Protocol.INVALID_REQUEST, "Invalid recipe or item ID");
-        var recipes = new ListTag();
+        if (id == null) throw invalid("Invalid recipe or item ID");
+        var manager = level.getServer().getRecipeManager();
+        var recipes = new JsonArray();
         if (byId) {
             var holder = manager.byKey(ResourceKey.create(Registries.RECIPE, id)).orElse(null);
-            if (holder != null && !append(recipes, holder, null)) {
-                return Map.of("success", false, "reason", "unsupported_recipe");
+            if (holder == null) return Map.of("success", false, "reason", "recipe_not_found");
+            var recipe = holder.value();
+            var ops = level.registryAccess().createSerializationContext(JsonOps.INSTANCE);
+            var entry = describe(holder);
+            List<ItemStack> stacks = List.of();
+            if (request.has("input")) {
+                if (!(recipe instanceof CraftingRecipe crafting)) {
+                    return Map.of("success", false, "reason", "unsupported_recipe");
+                }
+                var grid = grid(request.get("input"));
+                stacks = grid.decode(ops);
+                var input = CraftingInput.of(grid.width(), grid.height(), stacks);
+                boolean matched = crafting.matches(input, level);
+                entry.addProperty("matched", matched);
+                if (matched) {
+                    var result = crafting.assemble(input);
+                    if (!result.isEmpty()) {
+                        var assembled = ItemStack.CODEC.encodeStart(ops, result).getOrThrow().getAsJsonObject();
+                        assembled.addProperty("count", result.getCount());
+                        entry.add("assembled", assembled);
+                    }
+                }
             }
+            // The holder codec would only return the key, hiding custom serializer fields.
+            entry.add("definition", Recipe.DIRECT_CODEC.encodeStart(ops, recipe).getOrThrow());
+            if (standard(recipe)) {
+                var output = output(recipe);
+                if (output != null) result(entry, output);
+            }
+            if (standard(recipe) || recipe instanceof CraftingRecipe) ingredients(entry, recipe, stacks);
+            recipes.add(entry);
         } else {
             manager.getRecipes().stream().sorted(Comparator.comparing(holder -> holder.id().identifier().toString()))
-                    .forEach(holder -> append(recipes, holder, id));
+                    .forEach(holder -> {
+                        var recipe = holder.value();
+                        if (!standard(recipe)) return;
+                        var output = output(recipe);
+                        if (output == null || !id.equals(BuiltInRegistries.ITEM.getKey(output.item().value()))) return;
+                        if (recipe.placementInfo().isImpossibleToPlace()) return;
+                        var entry = describe(holder);
+                        result(entry, output);
+                        ingredients(entry, recipe, List.of());
+                        recipes.add(entry);
+                    });
         }
         if (recipes.isEmpty()) return Map.of("success", false, "reason", "recipe_not_found");
-        var state = new CompoundTag();
-        state.putInt("matches", recipes.size());
-        state.put("recipes", recipes);
-        return projection.success(projection.project(state));
+        var state = new JsonObject();
+        state.addProperty("matches", recipes.size());
+        state.add("recipes", recipes);
+        return projection.success(projection.projectJson(state));
     }
 
-    private static boolean append(ListTag recipes, RecipeHolder<?> holder, Identifier requestedItem) {
-        var recipe = holder.value();
-        if (!(recipe instanceof ShapedRecipe || recipe instanceof ShapelessRecipe
-                || recipe instanceof SingleItemRecipe || recipe instanceof SmithingTransformRecipe)) return false;
+    private static boolean standard(Recipe<?> recipe) {
+        return recipe instanceof ShapedRecipe || recipe instanceof ShapelessRecipe
+                || recipe instanceof SingleItemRecipe || recipe instanceof SmithingTransformRecipe;
+    }
+
+    private static ItemStackTemplate output(Recipe<?> recipe) {
         var displays = recipe.display();
-        if (displays.size() != 1 || !(displays.getFirst().result() instanceof SlotDisplay.ItemStackSlotDisplay output)) {
-            return false;
-        }
-        ItemStackTemplate stack = output.stack();
-        var item = BuiltInRegistries.ITEM.getKey(stack.item().value());
-        if (requestedItem != null && !requestedItem.equals(item)) return false;
-        var placement = recipe.placementInfo();
-        if (placement.isImpossibleToPlace()) return false;
-        var entry = new CompoundTag();
-        entry.putString("id", holder.id().identifier().toString());
-        entry.putString("type", BuiltInRegistries.RECIPE_TYPE.getKey(recipe.getType()).toString());
-        entry.putString("serializer", BuiltInRegistries.RECIPE_SERIALIZER.getKey(recipe.getSerializer()).toString());
+        return displays.size() == 1 && displays.getFirst().result() instanceof SlotDisplay.ItemStackSlotDisplay output
+                ? output.stack() : null;
+    }
+
+    private static JsonObject describe(RecipeHolder<?> holder) {
+        var recipe = holder.value();
+        var entry = new JsonObject();
+        entry.addProperty("id", holder.id().identifier().toString());
+        entry.addProperty("type", BuiltInRegistries.RECIPE_TYPE.getKey(recipe.getType()).toString());
+        entry.addProperty("serializer", BuiltInRegistries.RECIPE_SERIALIZER.getKey(recipe.getSerializer()).toString());
         if (recipe instanceof ShapedRecipe shaped) {
-            entry.putInt("width", shaped.getWidth());
-            entry.putInt("height", shaped.getHeight());
+            entry.addProperty("width", shaped.getWidth());
+            entry.addProperty("height", shaped.getHeight());
         }
-        var result = new CompoundTag();
-        result.putString("item", item.toString());
-        result.putInt("count", stack.count());
-        entry.put("result", result);
-        var ingredients = new ListTag();
+        return entry;
+    }
+
+    private static void result(JsonObject entry, ItemStackTemplate stack) {
+        var result = new JsonObject();
+        result.addProperty("item", BuiltInRegistries.ITEM.getKey(stack.item().value()).toString());
+        result.addProperty("count", stack.count());
+        entry.add("result", result);
+    }
+
+    private static void ingredients(JsonObject entry, Recipe<?> recipe, List<ItemStack> stacks) {
+        var placement = recipe.placementInfo();
+        if (placement.isImpossibleToPlace()) return;
+        var ingredients = new JsonArray();
         var cells = placement.slotsToIngredientIndex();
         for (int cell = 0; cell < cells.size(); cell++) {
             int index = cells.getInt(cell);
             if (index == PlacementInfo.EMPTY_SLOT) continue;
             var ingredient = placement.ingredients().get(index);
-            ingredients.add(ingredient(cell, ingredient.items()
-                    .map(candidate -> BuiltInRegistries.ITEM.getKey(candidate.value()).toString())));
+            var data = ingredient(cell, ingredient.items()
+                    .map(candidate -> BuiltInRegistries.ITEM.getKey(candidate.value()).toString()));
+            if (!stacks.isEmpty()) data.addProperty("accepts", cell < stacks.size() && ingredient.test(stacks.get(cell)));
+            ingredients.add(data);
         }
-        entry.put("ingredients", ingredients);
-        recipes.add(entry);
-        return true;
+        entry.add("ingredients", ingredients);
     }
 
-    static CompoundTag ingredient(int cell, Stream<String> candidates) {
-        var alternatives = new ListTag();
-        candidates.distinct().sorted().map(StringTag::valueOf).forEach(alternatives::add);
-        var ingredient = new CompoundTag();
-        ingredient.putInt("cell", cell);
-        ingredient.put("alternatives", alternatives);
+    static JsonObject ingredient(int cell, Stream<String> candidates) {
+        var alternatives = new JsonArray();
+        candidates.distinct().sorted().forEachOrdered(alternatives::add);
+        var ingredient = new JsonObject();
+        ingredient.addProperty("cell", cell);
+        ingredient.add("alternatives", alternatives);
         return ingredient;
+    }
+
+    static Grid grid(JsonElement value) {
+        if (!value.isJsonObject()) throw invalid("Expected input object");
+        var input = value.getAsJsonObject();
+        int width = requiredInt(input, "width");
+        int height = requiredInt(input, "height");
+        if (width < 1 || width > 3 || height < 1 || height > 3) throw invalid("Expected 1..3 for width and height");
+        if (!input.has("stacks") || !input.get("stacks").isJsonArray()
+                || input.getAsJsonArray("stacks").size() != width * height) throw invalid("Expected width * height stacks");
+        return new Grid(width, height, input.getAsJsonArray("stacks"));
+    }
+
+    record Grid(int width, int height, JsonArray stacks) {
+        List<ItemStack> decode(DynamicOps<JsonElement> ops) {
+            var items = new ArrayList<ItemStack>(stacks.size());
+            for (var value : stacks) {
+                if (value.isJsonNull()) {
+                    items.add(ItemStack.EMPTY);
+                    continue;
+                }
+                if (!value.isJsonObject()) throw invalid("Expected item stack or null");
+                var data = value.getAsJsonObject();
+                requiredString(data, "id");
+                if (data.has("count") && requiredInt(data, "count") < 1) throw invalid("Expected positive count");
+                if (data.has("components") && !data.get("components").isJsonObject()) throw invalid("Expected components object");
+                var stack = ItemStack.CODEC.parse(ops, value).result().orElseThrow(() -> invalid("Invalid item stack or components"));
+                items.add(stack);
+            }
+            return items;
+        }
+    }
+
+    private static BridgeException invalid(String message) {
+        return BridgeException.badRequest(Protocol.INVALID_REQUEST, message);
     }
 }

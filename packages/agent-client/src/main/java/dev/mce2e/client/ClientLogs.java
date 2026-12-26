@@ -4,6 +4,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import dev.mce2e.protocol.BridgeException;
+import dev.mce2e.protocol.GameEvents;
 import dev.mce2e.protocol.Protocol;
 import java.io.IOException;
 import java.nio.ByteBuffer;
@@ -18,6 +19,11 @@ import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import net.neoforged.fml.ModList;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.core.LogEvent;
+import org.apache.logging.log4j.core.Logger;
+import org.apache.logging.log4j.core.appender.AbstractAppender;
+import org.apache.logging.log4j.core.config.Property;
 
 final class ClientLogs {
     private static final int MAX_BYTES = 1 << 20;
@@ -29,6 +35,29 @@ final class ClientLogs {
     private static final Pattern PATH = Pattern.compile("[A-Za-z]:[/\\\\]|\\\\\\\\|(?:^|[\\s=:(\"\'])/");
 
     private ClientLogs() {}
+
+    static GameEvents.Logs stream() {
+        return StreamHolder.LOGS;
+    }
+
+    private static final class StreamHolder {
+        private static final GameEvents.Logs LOGS = install();
+
+        private static GameEvents.Logs install() {
+            if (!(LogManager.getRootLogger() instanceof Logger root)) return null;
+            var logs = new GameEvents.Logs();
+            var appender = new AbstractAppender("mc-e2e-log-stream", null, null, true, Property.EMPTY_ARRAY) {
+                @Override
+                public void append(LogEvent event) {
+                    logs.record(event.getTimeMillis(), safe(event.getLevel().name()),
+                            safe(String.valueOf(event.getLoggerName())), safe(String.valueOf(event.getMessage().getFormattedMessage())));
+                }
+            };
+            appender.start();
+            root.addAppender(appender);
+            return logs;
+        }
+    }
 
     static JsonObject read(Path path, JsonObject request) {
         int limit = Observation.positiveInt(request, "limit", 40, 4096);

@@ -46,6 +46,42 @@ class DrawCommandsTest {
     }
 
     @Test
+    void sharedTiledIconOnlyIdentifiesTheImmediatelyAssociatedFluid() {
+        frame.begin(64, 32);
+        var id = Identifier.parse("test:liquid");
+        var sprite = Identifier.parse("test:mek_liquid/liquid");
+        var tile = new TiledBlitRenderState(null, null, new Matrix3x2f(), 16, 16, 0, 0, 16, 16, 0, 1, 0, 1, -1, null);
+        frame.fluid(id, sprite);
+        frame.sprite(sprite);
+        frame.add(tile);
+        var fluid = frame.elements().getFirst();
+        assertEquals("fluid", fluid.get("material"));
+        assertEquals("test:liquid", fluid.get("fluid"));
+        frame.sprite(sprite);
+        frame.add(tile);
+        var chemical = frame.elements().getLast();
+        assertEquals("chemical", chemical.get("material"));
+        assertFalse(chemical.containsKey("fluid"));
+        frame.fluid(id, sprite);
+        frame.sprite(Identifier.parse("test:gas/steam"));
+        frame.add(tile);
+        assertEquals("gas", frame.elements().getLast().get("material"));
+        frame.sprite(Identifier.parse("test:panel"));
+        frame.add(tile);
+        assertFalse(frame.elements().getLast().containsKey("material"));
+    }
+
+    @Test
+    void customPicturesAreClippedAndCountedOnceWithoutInventingAnItemId() {
+        frame.begin(30, 30);
+        frame.picture("test.Hidden", new ScreenRectangle(31, 31, 8, 8));
+        frame.picture("test.Preview", new ScreenRectangle(22, 12, 16, 16));
+        assertEquals(1, frame.elements().size());
+        assertEquals(Map.of("source", "inferred", "kind", "gpu", "path", "draw/0", "type", "test.Preview",
+                "x", 22, "y", 12, "width", 8, "height", 16), frame.elements().getFirst());
+    }
+
+    @Test
     void itemsAndEditFieldsUseScreenCoordinatesAndOnlyIndexVisibleContent() {
         frame.begin(48, 40);
         var pose = new Matrix3x2f().translation(10, 4).scale(2);

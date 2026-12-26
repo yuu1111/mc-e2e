@@ -31,6 +31,9 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledThreadPoolExecutor;
+import java.util.concurrent.Semaphore;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 public final class BridgeHttpServer {
@@ -43,6 +46,10 @@ public final class BridgeHttpServer {
     private final String modVersion;
     private final Map<Route, BridgeHandler> routes = new ConcurrentHashMap<>();
     private final AtomicBoolean stopped = new AtomicBoolean();
+    private final Semaphore streams = new Semaphore(4);
+    private final ExecutorService streaming = Executors.newVirtualThreadPerTaskExecutor();
+    private final ScheduledThreadPoolExecutor deadlines = new ScheduledThreadPoolExecutor(1,
+            Thread.ofPlatform().daemon().name("mce2e-stream-timeout").factory());
     private HttpServer server;
     private ExecutorService executor;
     private Thread shutdownHook;
@@ -52,6 +59,7 @@ public final class BridgeHttpServer {
         this.settings = settings;
         this.modId = modId;
         this.modVersion = modVersion;
+        deadlines.setRemoveOnCancelPolicy(true);
         register("GET", "/health", body -> new Api.Health("ok", Protocol.VERSION, settings.side(), modId, modVersion));
     }
 
@@ -104,10 +112,13 @@ public final class BridgeHttpServer {
         if (executor != null) {
             executor.shutdownNow();
         }
+        streaming.shutdownNow();
+        deadlines.shutdownNow();
         deleteDiscoveryFileIfOwned();
     }
 
     private void handle(HttpExchange exchange) throws IOException {
+        boolean handedOff = false;
         try {
             if (!isAuthorized(exchange)) {
                 sendError(exchange, BridgeException.unauthorized());
@@ -125,7 +136,21 @@ public final class BridgeHttpServer {
             }
             JsonObject request = readJsonBody(exchange, method);
             Object result = handler.handle(request);
-            if (result instanceof BinaryResponse binary) {
+            if (result instanceof GameEvents.Stream stream) {
+                if (!streams.tryAcquire()) throw BridgeException.unavailable("STREAM_LIMIT", "Too many open streams");
+                try {
+                    streaming.execute(() -> {
+                        try {
+                            sendStream(exchange, stream);
+                        } finally {
+                            streams.release();
+                        }
+                    });
+                    handedOff = true;
+                } finally {
+                    if (!handedOff) streams.release();
+                }
+            } else if (result instanceof BinaryResponse binary) {
                 sendBinary(exchange, 200, binary);
             } else {
                 sendJson(exchange, 200, new Api.Success(true, result));
@@ -138,7 +163,23 @@ public final class BridgeHttpServer {
             LOG.log(System.Logger.Level.ERROR, "Unhandled error in " + settings.side() + " bridge", t);
             sendError(exchange, BridgeException.internal("Internal bridge error"));
         } finally {
+            if (!handedOff) exchange.close();
+        }
+    }
+
+    private void sendStream(HttpExchange exchange, GameEvents.Stream stream) {
+        var current = Thread.currentThread();
+        var timer = deadlines.schedule(current::interrupt, stream.durationMs() + 2000, TimeUnit.MILLISECONDS);
+        try {
+            exchange.getResponseHeaders().set("Content-Type", "application/x-ndjson; charset=utf-8");
+            exchange.getResponseHeaders().set("Cache-Control", "no-store");
+            exchange.sendResponseHeaders(200, 0);
+            stream.write(exchange.getResponseBody());
+        } catch (IOException | InterruptedException disconnected) {
+            // A closed client cannot receive a second, JSON error response.
+        } finally {
             exchange.close();
+            timer.cancel(false);
         }
     }
 

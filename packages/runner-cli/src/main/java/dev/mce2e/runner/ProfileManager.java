@@ -54,7 +54,12 @@ public final class ProfileManager {
         int width = positive(environment, "MCE2E_WINDOW_WIDTH", 1280);
         int height = positive(environment, "MCE2E_WINDOW_HEIGHT", 720);
         int scale = positive(environment, "MCE2E_GUI_SCALE", 2);
-        return new Profile(width, height, scale, "en_us", true, false, false, "none", false, 0.0, 2, 5, 0.0, 30);
+        String language = environment.getOrDefault("MCE2E_LANGUAGE", "").strip();
+        if (language.isEmpty()) language = "en_us";
+        if (!language.matches("[a-z0-9_-]+")) {
+            throw new IllegalArgumentException("MCE2E_LANGUAGE must be a language code such as ja_jp");
+        }
+        return new Profile(width, height, scale, language, true, false, false, "none", false, 0.0, 2, 5, 0.0, 30);
     }
 
     private static int positive(Map<String, String> environment, String name, int fallback) {
