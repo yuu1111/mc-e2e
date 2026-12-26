@@ -23,8 +23,9 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.component.ItemLore;
 
 final class InferredUi {
-    private static final Set<String> STRINGS = Set.of("kind", "labelKey", "text", "id", "path");
+    private static final Set<String> STRINGS = Set.of("kind", "labelKey", "text", "id", "path", "sprite");
     private static final Set<String> NUMBERS = Set.of("slot", "x", "y");
+    private static final Set<String> DRAW_ONLY = Set.of("text", "tooltip", "rect", "sprite");
 
     private InferredUi() {}
 
@@ -43,7 +44,7 @@ final class InferredUi {
         if (filters.isEmpty()) {
             if (!op.equals("read")) return rejected("missing_selector");
             return Map.of("success", true, "screen", snapshot.screen(), "title", snapshot.title(),
-                    "menuType", menuType(screen), "elements", elements);
+                    "menuType", menuType(screen), "elements", elements, "drawTruncated", RenderCapture.drawTruncated(screen));
         }
         var matches = candidates(elements, filters, op, screen.width, screen.height);
         if (matches.isEmpty()) return rejected("not_found");
@@ -166,7 +167,7 @@ final class InferredUi {
     private static String rejection(Map<String, Object> element, String op, int screenWidth, int screenHeight) {
         if (Boolean.FALSE.equals(element.get("visible"))) return "not_visible";
         if (op.equals("click") && Boolean.FALSE.equals(element.get("enabled"))) return "not_actionable";
-        if ("text".equals(element.get("kind")) || "tooltip".equals(element.get("kind"))) return "not_actionable";
+        if (element.get("kind") instanceof String kind && DRAW_ONLY.contains(kind)) return "not_actionable";
         int width = (int) element.getOrDefault("width", 1);
         int height = (int) element.getOrDefault("height", 1);
         if (width <= 0 || height <= 0) return "not_actionable";

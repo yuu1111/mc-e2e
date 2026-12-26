@@ -10,6 +10,7 @@ import dev.mce2e.protocol.BridgeException;
 import dev.mce2e.protocol.BridgeHttpServer;
 import dev.mce2e.protocol.MainThreadExecutor;
 import dev.mce2e.protocol.Protocol;
+import dev.mce2e.protocol.ShotOptions;
 import com.mojang.blaze3d.platform.InputConstants;
 import java.lang.reflect.Field;
 import java.util.Collection;
@@ -125,7 +126,13 @@ final class ClientBridge {
     private static BinaryResponse screenshot(ScreenshotService screenshotService, JsonObject request) {
         int settleFrames = optionalInt(request, "settleFrames", 1, 0, Protocol.MAX_SETTLE_FRAMES);
         boolean freezePanorama = optionalBoolean(request, "freezePanorama", false);
-        return screenshotService.capture(settleFrames, freezePanorama);
+        ShotOptions options;
+        try {
+            options = ShotOptions.parse(request);
+        } catch (IllegalArgumentException failure) {
+            throw BridgeException.badRequest(Protocol.INVALID_REQUEST, failure.getMessage());
+        }
+        return screenshotService.capture(settleFrames, freezePanorama, options);
     }
 
     private static Api.ClientState state(MainThreadExecutor mainThread, FootingRender footing) {

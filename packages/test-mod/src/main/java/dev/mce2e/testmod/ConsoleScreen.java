@@ -25,6 +25,8 @@ final class ConsoleScreen extends Screen {
                 .bounds(width / 2 - 60, height / 2, 120, 20).build();
         SemanticUi.describe(button, power::info);
         addRenderableWidget(button);
+        addRenderableWidget(Button.builder(Component.literal("Meter"), ignored -> Minecraft.getInstance().gui.setScreen(new MeterScreen()))
+                .bounds(width / 2 - 60, height / 2 + 23, 120, 20).build());
     }
 
     @Override

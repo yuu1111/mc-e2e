@@ -1,0 +1,23 @@
+plugins { id 'java-library' }
+
+java.toolchain.languageVersion = JavaLanguageVersion.of(25)
+
+repositories { mavenCentral() }
+
+dependencies {
+    testImplementation 'org.junit.jupiter:junit-jupiter:6.1.3'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher:6.1.3'
+}
+
+sourceSets.test.java {
+    srcDir '../test-mod/src/main/java'
+    include 'dev/mce2e/sim/**', 'dev/mce2e/testmod/MachineState.java'
+}
+
+test { useJUnitPlatform() }
+
+tasks.register('machineExample', JavaExec) {
+    classpath = sourceSets.main.output + sourceSets.test.output
+    mainClass = 'dev.mce2e.sim.MachineExample'
+    javaLauncher = javaToolchains.launcherFor(java.toolchain)
+}

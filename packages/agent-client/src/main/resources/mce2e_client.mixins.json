@@ -11,6 +11,9 @@
     "MiningMixin",
     "MouseHandlerMixin",
     "GuiFrameMixin",
+    "ShotGuiMixin",
+    "DrawCommandMixin",
+    "SpriteNameMixin",
     "ScreenRenderMixin",
     "TooltipRenderMixin",
     "TextRenderMixin"

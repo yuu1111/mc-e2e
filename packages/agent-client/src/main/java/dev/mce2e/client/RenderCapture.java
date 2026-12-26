@@ -5,6 +5,8 @@ import java.util.List;
 import java.util.Map;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.renderer.state.gui.GuiElementRenderState;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.FormattedCharSequence;
 import org.joml.Matrix3x2fc;
 import org.joml.Vector2f;
@@ -12,13 +14,29 @@ import org.joml.Vector2f;
 public final class RenderCapture {
     private static Screen owner;
     private static final List<Map<String, Object>> lines = new ArrayList<>();
+    private static final DrawCommands draws = new DrawCommands();
     private static boolean collecting;
     private static int tooltipDepth;
 
     private RenderCapture() {}
 
     public static List<Map<String, Object>> elements(Screen screen) {
-        return screen != null && screen == owner && !collecting ? List.copyOf(lines) : List.of();
+        if (screen == null || screen != owner || collecting) return List.of();
+        var result = new ArrayList<>(lines);
+        result.addAll(draws.elements());
+        return result;
+    }
+
+    static boolean drawTruncated(Screen screen) {
+        return screen != null && screen == owner && !collecting && draws.truncated();
+    }
+
+    public static void sprite(Identifier id) {
+        if (collecting) draws.sprite(id);
+    }
+
+    public static void draw(GuiElementRenderState state) {
+        if (collecting) draws.add(state);
     }
 
     public static void begin(Screen screen) {
@@ -26,6 +44,7 @@ public final class RenderCapture {
         lines.clear();
         tooltipDepth = 0;
         collecting = screen != null;
+        if (collecting) draws.begin(screen.width, screen.height);
     }
 
     public static void end() {

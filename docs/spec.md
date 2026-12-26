@@ -2,7 +2,7 @@
 
 この文書が仕様の正本。`drive skill` はビルド時に同梱した本文を表示し、`drive skill --json` は `data.skill` に同じ本文を返す。相対リンクの起点はリポジトリの `docs/`。
 
-[対話操作](#drive) · [シナリオ実行](#runner) · [シナリオと fixture](#scenario) · [ゲーム操作](#operations) · [ブリッジとイベント](#bridge) · [画像比較](#snapshot) · [失敗の調査](#diagnostics) · [更新方法](#maintenance)
+[ゲームなしのテスト](#sim) · [対話操作](#drive) · [シナリオ実行](#runner) · [シナリオと fixture](#scenario) · [ゲーム操作](#operations) · [ブリッジとイベント](#bridge) · [画像比較](#snapshot) · [失敗の調査](#diagnostics) · [更新方法](#maintenance)
 
 ## 環境と構成
 
@@ -22,8 +22,41 @@ Mod の動作は意味情報、状態、イベントで確かめる。入力が�
 - **scenario**: シナリオ JSON とワールドフィクスチャ JSON の型・パース・検証。`protocol` の `SnapshotDiff` と定数を参照する。
 - **runner-cli**: profile と fixture を準備し、クライアントと必要な専用サーバーを起動する。ブリッジ経由でシナリオを実行し、結果を保存する。
 - **test-mod**: `--test-mod` で読み込む操作・検証用のサンプル Mod。
+- **sim-host**: Minecraft やローダーを使わずに状態遷移をテストする Java ライブラリ。
 
 統合では物理クライアントに両エージェントを読み込み、専用ではゲームサーバーを別 JVM に分ける。ローダーに依存する処理はエージェントとサンプル Mod が担う。共通モジュールはゲームやローダーのクラスに依存しない。
+
+<a id="sim"></a>
+## Minecraft を起動せずにロジックを検証する
+
+[SimHost](../packages/sim-host/src/main/java/dev/mce2e/sim/SimHost.java) は Java 25 で状態を 1 tick ずつ進める。サーバーもクライアントも起動しない。ゲームが用意するクラスをモックに置き換えるのではなく、Mod の判定や計算を通常の Java クラスに分ける。ゲーム内とテストで同じコードを使う。
+
+```powershell
+.\gradlew.bat :packages:sim-host:test :packages:sim-host:machineExample
+```
+
+[機械の例](../packages/sim-host/src/test/java/dev/mce2e/sim/MachineExample.java) は [実機のブロックエンティティ](../packages/test-mod/src/main/java/dev/mce2e/testmod/MachineEntity.java) と同じ [MachineState](../packages/test-mod/src/main/java/dev/mce2e/testmod/MachineState.java) をコンパイルする。レベル 4・ページ 2 で起動し、10 tick 後にエネルギー 40、進行度 10、停止状態になることを確認する。`jvmToMainMs` は JVM 開始から main 到達まで、`setupNs` は初期化と入力、`advanceNs` は最初の 10 tick の所要時間。Gradle の準備や JVM の終了は含まない。
+
+<!-- generated:sim -->
+
+```java
+var initial = MachineState.IDLE.control("slider", 4).orElseThrow()
+        .control("scroll", 2).orElseThrow().control("power", 1).orElseThrow();
+var host = new SimHost<>(initial, MachineState::tick);
+var result = host.advance(10);
+```
+
+<!-- end:sim -->
+
+自分の Mod では `:packages:sim-host:jar` で作成したライブラリをテスト側だけのクラスパスに置く。初期状態と、状態を受け取って次の状態を返す関数を渡す。時刻・乱数・外部サービスを使う場合は、入力値やテスト用の実装を自分で渡す。`advance(n)` は n 回、`advanceUntil(condition, maxTicks)` は初期状態から条件を調べ、成立するまで上限内で進める。上限で未成立なら最後の状態を保って `IllegalStateException` を送出する。`state()` と `ticks()` で現在の状態と実行回数を取得できる。
+
+| 検証対象 | 使う方法 |
+|---|---|
+| 設定値の境界、停止条件、途中状態からの再開 | ゲームに依存しない関数を SimHost と JUnit で実行 |
+| レジストリ、実ブロックやワールドに依存する判定 | 実サーバー上の GameTest または実機シナリオ |
+| スロット、保存 NBT、パケット、描画・入力の同期 | [機械シナリオ](../packages/scenario/examples/machine-integrated.json) などを実機で実行。起動をまとめるには suite や `drive` を使う |
+
+任意の Mod jar は読み込まない。Minecraft のクラスを直接参照する処理には、ワールドやレジストリの初期化が必要なものがあり、共通の差し替え口もない。SimHost はゲームの tick 順序、物理、ネットワーク、イベント、描画を再現しない。GameTest の登録や起動も行わない。
 
 <a id="drive"></a>
 ## drive：ゲームを起動したまま操作する
@@ -59,7 +92,7 @@ try {
 - `skill` この手順を表示 (help, --help も可)
 - `start` [--headless] [--test-mod] [--server integrated|dedicated] [--fixture FILE] [--run-id ID] [--gradle-launch | --production-client FILE]
 - `list` 接続可能なプロファイルを列挙
-- `infer` セレクタなしで画面全体を読む。--kind / --slot / --label-key / --text / --id / --path / --x と --y で絞る。--op read|hover|click（既定 read）。
+- `infer` セレクタなしで画面全体を読む。--kind / --sprite / --slot / --label-key / --text / --id / --path / --x と --y で絞る。--op read|hover|click（既定 read）。
 - `read` サーバーの状態を読む。--target player|world|blockEntity|entity。blockEntity は --x --y --z、entity は --entity minecraft:cow または --entity-id 数値を指定。--player でプレイヤーを指定でき、player 以外の対象では --dimension も指定できる。任意の上限は --max-bytes、--max-depth、--max-nodes。--fields は互換用で結果を絞らない。
 - `inspect` サーバーの公開状態を取得。`drive inspect --x 0 --y 100 --z 2`
 - `operate` `drive operate --id slider --op set --amount 4`。scroll は相対量、drag は --target ID、click は引数なし。
@@ -84,7 +117,7 @@ try {
 - `observe` 手持ち、ブロック、個体の現状を読む。例: `drive observe --target hand` / `drive observe --target entity --entity-id 12`
 - `command` サーバーでコマンドを実行する。例: `drive command --command 'time set day'`
 - `wait` 指定した状態またはフレーム数を待つ。例: `drive wait --client '{"inWorld":true}' --server '{"tickFrozen":true}' --timeout-ms 30000` / `drive wait --frames 3`
-- `shot` 画面を PNG で保存する。例: `drive shot --out artifacts/screen.png --settle-frames 2 --freeze-panorama`
+- `shot` PNG を保存する。--stage final|world|ui、--region x,y,width,height（画素）。例: `drive shot --out artifacts/view.png --settle-frames 2 --freeze-panorama`
 - `logs` クライアントログを絞り込む。上限は 4096 件。--raw は機密情報を含む可能性がある。例: `drive logs --level WARN --limit 20`
 - `bench` 指定フレーム数の描画性能を測る。例: `drive bench --frames 60 --timeout-ms 30000`
 - `fixture` 現在のワールドに runtime を適用する。例: `drive fixture --file packages/scenario/fixtures/drive-runtime.json`
@@ -264,7 +297,7 @@ java -jar $jar run `
 
 ### 推定要素とサーバー照合の引数
 
-推定要素の検索条件: `kind`, `slot`, `labelKey`, `text`, `id`, `path`, `x`, `y`。
+推定要素の検索条件: `kind`, `sprite`, `slot`, `labelKey`, `text`, `id`, `path`, `x`, `y`。
 
 | `assertServer.target` | 指定できる引数（`action`, `expect`, `timeoutMs` を除く） |
 | --- | --- |
@@ -434,9 +467,27 @@ suite にはシナリオのファイルパスを文字列の配列で 1 件以�
 
 `waitForInferred` は条件を満たすまで待つ。`assertInferred` は即時照合、`clickInferred` と `hover` は 1 回だけ操作する。`expect` は応答全体に対する部分一致で、`success:true` が既定。配列は長さと順序も照合する。文字列は言語設定で変わるため、選べるなら `labelKey` や `id` を使う。
 
-要素は `kind`, `slot`, `labelKey`, `text`, `id`, `path`, `x` と `y` で絞り込む。条件はすべて完全一致。候補が複数なら明示登録を優先し、操作可能な候補があればそれに絞る。明示登録が操作を禁じた要素を自動取得した要素で代用しない。それでも複数なら `ambiguous` を返す。`slot` はメニュー全体での通し番号で、プレイヤーのインベントリ内の番号とは限らない。`hover` とクリックに座標だけを指定すると、その GUI 座標に直接入力する。操作結果の `element` は操作前の値なので、効果は別の読み取りで確認する。
+要素は `kind`, `sprite`, `slot`, `labelKey`, `text`, `id`, `path`, `x` と `y` で絞り込む。条件はすべて完全一致。候補が複数なら明示登録を優先し、操作時は操作可能な候補があればそれに絞る。明示登録が操作を禁じた要素を自動取得した要素で代用しない。それでも複数なら `ambiguous` を返す。`slot` はメニュー全体での通し番号で、プレイヤーのインベントリ内の番号とは限らない。`hover` とクリックに座標だけを指定すると、その GUI 座標に直接入力する。操作結果の `element` は操作前の値なので、効果は別の読み取りで確認する。
 
-`Screen.children()` からたどれる Widget と `SlotWidget` を対象にする。`kind:text` と `kind:tooltip` は直近の画面で標準の文字描画処理を通った行で、座標は変換後の描画原点を GUI 単位で丸めた値。ツールチップは遅延描画された行を区別する。完全にクリップされた行は除くが、後の描画で覆われたかは判定しない。画像化した文字や独自 GPU 描画は読めない。文字の描画位置だけではクリック可能とは判断しない。ログイン画面など入力値や機密情報を含む画面での取得・結果の共有は避ける。
+`Screen.children()` からたどれる Widget と `SlotWidget` を対象にする。`kind:text` と `kind:tooltip` は直近の画面で標準の文字描画処理を通った行で、座標は変換後の描画原点を GUI 単位で丸めた値。ツールチップは遅延描画された行を区別する。完全にクリップされた行は除くが、後の描画で覆われたかは判定しない。文字の描画位置だけではクリック可能とは判断しない。ログイン画面など入力値や機密情報を含む画面での取得・結果の共有は避ける。
+
+`kind:rect` と `kind:sprite` は画面が標準 GUI に渡した描画命令で、明示登録は不要。`x`, `y`, `width`, `height` は変換とクリップ後の GUI 座標。`color` は符号付き 32 bit ARGB。矩形には終端色 `color2`、画像には元の UV 範囲、タイルには `tileWidth`, `tileHeight` も含む。`sprite` は取得できたときだけリソース ID を返す。`--sprite` でも絞り込める。`path` の `draw/番号` はそのフレーム内の番号で、固定 ID ではない。
+
+<!-- generated:draw-limit -->
+
+描画命令は `512` 件まで。全件応答の `drawTruncated` が上限超過を示す。
+
+<!-- end:draw-limit -->
+
+- [バニラのチェスト](../packages/scenario/examples/inferred-integrated.json) は上下で同じテクスチャを使うため、`sprite` と左上座標を併用する。
+- [テスト Mod の例](../packages/scenario/examples/console-integrated.json) は `--test-mod` で実行する。未登録の [メーター画面](../packages/test-mod/src/main/java/dev/mce2e/testmod/MeterScreen.java) でハートのアイコンを確認し、`Charge` ボタンを押して塗りの幅が 25 から 50 に変わることを調べる。標準プロファイルの GUI は 640 × 360。
+
+```powershell
+java -jar $jar drive infer --kind sprite --sprite minecraft:hud/heart/full
+java -jar $jar drive infer --kind rect --x 270 --y 168
+```
+
+描画命令は読み取り専用。矩形の幅だけから単位や最大値、クリック可否は決められない。画像化された文字はリソース ID と描画範囲までで、文字列には復元しない。標準 GUI を通らない独自の GPU 描画、シェーダー内で生成される図形、後から覆われる部分は判定できない。安定した意味や操作が必要なら `SemanticUi` を使う。
 
 スクリーンショットや録画では撮影時にカーソルを左上に移す。`hovered` やツールチップは撮影前に確認する。
 
@@ -811,14 +862,15 @@ overrideHeight:720
 
 <!-- generated:screenshot -->
 
-`settleFrames` は撮影前に待つフレーム数（0～120、既定 1）。`freezePanorama` が true ならタイトルの回転を止める（既定 false）。
+`settleFrames` は撮影前に待つフレーム数（0～120、既定 1）。`freezePanorama` が true ならタイトルの回転を止める（既定 false）。`stage` は `final`、`world`、`ui`（既定 `final`）。
 
 <!-- end:screenshot -->
 
 成功時は HTTP 200、`Content-Type: image/png` の PNG バイナリを直接返す。レスポンスヘッダーに撮影メタデータを付ける:
 
 - `X-Mce2e-Protocol-Version`
-- `X-Mce2e-Width`, `X-Mce2e-Height`
+- `X-Mce2e-Width`, `X-Mce2e-Height`（返却する PNG の大きさ）
+- `X-Mce2e-Stage`, `X-Mce2e-Source-Width`, `X-Mce2e-Source-Height`, `X-Mce2e-Region-X`, `X-Mce2e-Region-Y`
 - `X-Mce2e-Window-Width`, `X-Mce2e-Window-Height`
 - `X-Mce2e-Gui-Scale`, `X-Mce2e-Gui-Scaled-Width`, `X-Mce2e-Gui-Scaled-Height`
 - `X-Mce2e-Language`
@@ -827,7 +879,20 @@ overrideHeight:720
 - `X-Mce2e-Captured-At`（UTC ISO-8601）
 - `X-Mce2e-Settle-Frames`, `X-Mce2e-Freeze-Panorama`
 
-ワールドと HUD、開いている画面を含む描画結果が対象。タイトルの回転停止とマウス移動は撮影後に元に戻さない。`shot` の保存先は新規 PNG に限る。
+`shot` は新規 PNG だけを保存する。タイトルの回転停止とマウス移動は撮影後に元に戻さない。各呼び出しは別のフレームを撮影する。3 種類を同時に取得する機能ではない。
+
+| `--stage` | 撮影対象 |
+|---|---|
+| `final` | 既定。ワールド、手持ち、HUD、開いている画面を合成した最終結果 |
+| `world` | ワールド描画直後。手持ち、画面効果、GUI、後処理の前。ワールドを描画しない場合は `SCREENSHOT_FAILED` |
+| `ui` | GUI の描画命令を黒背景に再描画した結果。透過レイヤーではなく、背景に依存する合成色やぼかしは最終画面と異なる。3D パノラマは含まない |
+
+```powershell
+java -jar $jar drive shot --stage world --out artifacts/world.png
+java -jar $jar drive shot --stage ui --region 540,336,100,16 --out artifacts/meter.png
+```
+
+`--region x,y,width,height` は左上原点、元の描画対象の画素単位。`POST /screenshot` では `{"stage":"ui","region":{"x":540,"y":336,"width":100,"height":16}}`。標準の GUI スケール 2 ではメーターの GUI 座標 (270,168) が PNG の (540,336) に当たる。座標は非負整数、幅・高さは正の整数で、領域全体が画像内に収まる必要がある。`region` を省略すると全体を返す。`expectScreenshot` の `region` は比較範囲であり、PNG の切り出しではない。録画とシナリオの画像比較は従来どおり `final` を使う。
 
 ### 基準画像と差分
 

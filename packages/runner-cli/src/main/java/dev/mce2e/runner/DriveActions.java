@@ -3,6 +3,7 @@ package dev.mce2e.runner;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import dev.mce2e.protocol.Protocol;
+import dev.mce2e.protocol.ShotOptions;
 import dev.mce2e.scenario.ElementSelector;
 import dev.mce2e.scenario.FixtureFormatException;
 import dev.mce2e.scenario.ScenarioFormatException;
@@ -23,7 +24,7 @@ final class DriveActions {
 
     static Map<String, String> usage() {
         Map<String, String> usage = new LinkedHashMap<>();
-        usage.put("infer", "セレクタなしで画面全体を読む。--kind / --slot / --label-key / --text / --id / --path / --x と --y で絞る。--op read|hover|click（既定 read）。");
+        usage.put("infer", "セレクタなしで画面全体を読む。--kind / --sprite / --slot / --label-key / --text / --id / --path / --x と --y で絞る。--op read|hover|click（既定 read）。");
         usage.put("read", "サーバーの状態を読む。--target player|world|blockEntity|entity。blockEntity は --x --y --z、entity は --entity minecraft:cow または --entity-id 数値を指定。--player でプレイヤーを指定でき、player 以外の対象では --dimension も指定できる。任意の上限は --max-bytes、--max-depth、--max-nodes。--fields は互換用で結果を絞らない。");
         usage.put("inspect", "サーバーの公開状態を取得。`drive inspect --x 0 --y 100 --z 2`");
         usage.put("operate", "`drive operate --id slider --op set --amount 4`。scroll は相対量、drag は --target ID、click は引数なし。");
@@ -48,7 +49,8 @@ final class DriveActions {
         usage.put("observe", "手持ち、ブロック、個体の現状を読む。例: `drive observe --target hand` / `drive observe --target entity --entity-id 12`");
         usage.put("command", "サーバーでコマンドを実行する。例: `drive command --command 'time set day'`");
         usage.put("wait", "指定した状態またはフレーム数を待つ。例: `drive wait --client '{\"inWorld\":true}' --server '{\"tickFrozen\":true}' --timeout-ms 30000` / `drive wait --frames 3`");
-        usage.put("shot", "画面を PNG で保存する。例: `drive shot --out artifacts/screen.png --settle-frames 2 --freeze-panorama`");
+        usage.put("shot", "PNG を保存する。--stage " + String.join("|", ShotOptions.STAGES)
+                + "、--region x,y,width,height（画素）。例: `drive shot --out artifacts/view.png --settle-frames 2 --freeze-panorama`");
         usage.put("logs", "クライアントログを絞り込む。上限は 4096 件。--raw は機密情報を含む可能性がある。例: `drive logs --level WARN --limit 20`");
         usage.put("bench", "指定フレーム数の描画性能を測る。例: `drive bench --frames 60 --timeout-ms 30000`");
         usage.put("fixture", "現在のワールドに runtime を適用する。例: `drive fixture --file packages/scenario/fixtures/drive-runtime.json`");
@@ -167,7 +169,8 @@ final class DriveActions {
                 return require(client, "client").getData("/screen", timeout);
             }
             case "shot" -> {
-                only(body, "out", "settleFrames", "freezePanorama");
+                only(body, "out", "settleFrames", "freezePanorama", "stage", "region");
+                var options = ShotOptions.parse(body);
                 Path output = root.resolve(string(body, "out")).toAbsolutePath().normalize();
                 if (output.getFileName() == null || !output.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".png")) {
                     throw new IllegalArgumentException("--out requires a .png file");
@@ -175,11 +178,30 @@ final class DriveActions {
                 body.remove("out");
                 if (body.has("settleFrames")) integer(body, "settleFrames", 0, Protocol.MAX_SETTLE_FRAMES);
                 var screenshot = require(client, "client").postScreenshot(body, timeout);
-                Files.createDirectories(output.getParent());
-                Files.write(output, screenshot.png(), java.nio.file.StandardOpenOption.CREATE_NEW);
+                String stage = screenshot.header("x-mce2e-stage");
+                boolean needsStage = body.has("stage") || body.has("region");
+                if (stage == null ? needsStage : !stage.equals(options.stage())) {
+                    throw new IOException("Client did not confirm the requested capture stage");
+                }
                 JsonObject result = new JsonObject();
                 result.addProperty("path", output.toString());
                 result.addProperty("bytes", screenshot.png().length);
+                if (stage != null) {
+                    result.addProperty("stage", stage);
+                    int width = Integer.parseInt(screenshot.header("x-mce2e-width"));
+                    int height = Integer.parseInt(screenshot.header("x-mce2e-height"));
+                    var box = options.region();
+                    if (box != null && (box.width() != width || box.height() != height
+                            || box.x() != Integer.parseInt(screenshot.header("x-mce2e-region-x"))
+                            || box.y() != Integer.parseInt(screenshot.header("x-mce2e-region-y")))) {
+                        throw new IOException("Client did not confirm the requested capture region");
+                    }
+                    result.addProperty("width", width);
+                    result.addProperty("height", height);
+                    if (box != null) result.add("region", body.get("region"));
+                }
+                Files.createDirectories(output.getParent());
+                Files.write(output, screenshot.png(), java.nio.file.StandardOpenOption.CREATE_NEW);
                 return result;
             }
             case "fixture" -> {

@@ -92,6 +92,33 @@ class DriveActionsTest {
     }
 
     @Test
+    void shotForwardsPixelCoordinatesAndReturnsTheConfirmedCrop() throws Exception {
+        client = bridge("client");
+        var region = json("{x:12,y:9,width:42,height:20}");
+        client.register("POST", "/screenshot", request -> {
+            assertEquals(region, request.get("region"));
+            assertEquals("world", request.get("stage").getAsString());
+            return new BinaryResponse(new byte[]{1}, "image/png", Map.of("X-Mce2e-Stage", "world",
+                    "X-Mce2e-Width", "42", "X-Mce2e-Height", "20", "X-Mce2e-Region-X", "12", "X-Mce2e-Region-Y", "9"));
+        });
+        var args = Drive.parse("shot", new String[]{"shot", "--region", "12,9,42,20", "--stage", "world", "--out", "crop.png"});
+        var bridge = start(client, "client");
+        var result = DriveActions.execute("shot", args, bridge, null, root);
+        assertEquals(region, result.get("region"));
+        assertEquals("world", result.get("stage").getAsString());
+    }
+
+    @Test
+    void rejectsInvalidStageAndRegionBeforeCapture() {
+        for (String invalid : new String[]{"stage:other", "region:{x:-1,y:0,width:1,height:1}",
+                "region:{x:0,y:0,width:1.2,height:1}", "region:{x:1,y:2,width:0,height:3}",
+                "region:{x:2147483647,y:0,width:1,height:1}", "region:{x:1,y:1,width:1}"}) {
+            assertThrows(IllegalArgumentException.class, () -> DriveActions.execute("shot",
+                    json("{out:'crop.png'," + invalid + "}"), null, null, root), invalid);
+        }
+    }
+
+    @Test
     void rejectsConflictingTargetsAndUnexpectedArgumentsBeforeSendingInput() {
         Map.of("wait", "{frames:1,server:{}}",
                 "click", "{label:'Done',path:'screen/0'}",

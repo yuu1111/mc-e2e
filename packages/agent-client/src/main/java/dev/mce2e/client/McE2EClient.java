@@ -47,6 +47,7 @@ public final class McE2EClient {
             BridgeSettings settings = BridgeSettings.fromEnvironment("client", Protocol.ENV_CLIENT_PREFIX, discoveryFile);
             server = new BridgeHttpServer(settings, MOD_ID, modVersion());
             ScreenshotService screenshotService = new ScreenshotService(event.getClient());
+            NeoForge.EVENT_BUS.addListener(screenshotService::afterLevel);
             NeoForge.EVENT_BUS.addListener(screenshotService::onRenderFramePost);
             NeoForge.EVENT_BUS.addListener((RenderFrameEvent.Post frame) -> Observation.frame());
             var footing = new FootingRender();

@@ -233,7 +233,7 @@ public final class ScenarioParser {
     }
 
     public static void validateInfer(JsonObject body, String context) {
-        only(body, context, "op", "kind", "slot", "labelKey", "text", "id", "path", "x", "y");
+        only(body, context, "op", "kind", "sprite", "slot", "labelKey", "text", "id", "path", "x", "y");
         String op = body.has("op") ? requiredString(body, "op", context) : "read";
         if (!List.of("read", "click", "hover").contains(op)) {
             throw new ScenarioFormatException(context + ": unknown infer operation");
@@ -241,7 +241,7 @@ public final class ScenarioParser {
         if (!op.equals("read") && body.size() == 1) {
             throw new ScenarioFormatException(context + ": " + op + " requires a selector");
         }
-        for (String key : List.of("kind", "labelKey", "text", "id", "path")) {
+        for (String key : List.of("kind", "sprite", "labelKey", "text", "id", "path")) {
             if (body.has(key)) requiredString(body, key, context);
         }
         if (body.has("slot") && requiredInt(body, "slot", context) < 0) {

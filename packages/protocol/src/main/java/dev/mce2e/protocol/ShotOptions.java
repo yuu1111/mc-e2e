@@ -1,0 +1,43 @@
+package dev.mce2e.protocol;
+
+import com.google.gson.JsonObject;
+import dev.mce2e.protocol.snapshot.SnapshotDiff.Rect;
+import java.util.List;
+import java.util.Set;
+
+public record ShotOptions(String stage, Rect region) {
+    public static final List<String> STAGES = List.of("final", "world", "ui");
+    public static final String DEFAULT_STAGE = "final";
+
+    public ShotOptions {
+        if (!STAGES.contains(stage)) throw new IllegalArgumentException("Expected stage: " + STAGES);
+    }
+
+    public static ShotOptions parse(JsonObject request) {
+        var value = request.get("stage");
+        if (value != null && (!value.isJsonPrimitive() || !value.getAsJsonPrimitive().isString())) {
+            throw new IllegalArgumentException("stage must be a string");
+        }
+        String stage = value == null ? DEFAULT_STAGE : value.getAsString();
+        if (!request.has("region")) return new ShotOptions(stage, null);
+        if (!request.get("region").isJsonObject()
+                || !request.getAsJsonObject("region").keySet().equals(Set.of("x", "y", "width", "height"))) {
+            throw new IllegalArgumentException("region requires x, y, width, height");
+        }
+        var box = request.getAsJsonObject("region");
+        return new ShotOptions(stage, new Rect(integer(box, "x"), integer(box, "y"),
+                integer(box, "width"), integer(box, "height")));
+    }
+
+    private static int integer(JsonObject box, String key) {
+        var value = box.get(key);
+        if (value.isJsonPrimitive() && value.getAsJsonPrimitive().isNumber()) {
+            try {
+                return value.getAsBigDecimal().intValueExact();
+            } catch (ArithmeticException | NumberFormatException e) {
+                throw new IllegalArgumentException("Invalid region." + key, e);
+            }
+        }
+        throw new IllegalArgumentException("Expected integer: region." + key);
+    }
+}

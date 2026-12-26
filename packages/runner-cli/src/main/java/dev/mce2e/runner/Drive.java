@@ -11,6 +11,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -202,6 +203,15 @@ final class Drive {
                     BigDecimal number = new BigDecimal(value);
                     if (!Double.isFinite(number.doubleValue())) throw new NumberFormatException();
                     args.addProperty(key, number);
+                } else if (verb.equals("shot") && key.equals("region")) {
+                    String[] parts = value.split(",", -1);
+                    if (parts.length != 4) throw new IllegalArgumentException();
+                    var region = new JsonObject();
+                    int index = 0;
+                    for (String name : List.of("x", "y", "width", "height")) {
+                        region.addProperty(name, Integer.parseInt(parts[index++]));
+                    }
+                    args.add(key, region);
                 } else if (verb.equals("read") && key.equals("fields")) {
                     args.add(key, JSON.toJsonTree(value.split(",", -1)));
                 } else if (key.equals("modifiers") || key.equals("points")

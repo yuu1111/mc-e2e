@@ -3,6 +3,7 @@ package dev.mce2e.runner;
 import static org.junit.jupiter.api.Assertions.*;
 
 import dev.mce2e.protocol.Protocol;
+import dev.mce2e.protocol.ShotOptions;
 import dev.mce2e.protocol.snapshot.SnapshotDiff;
 import dev.mce2e.scenario.ScenarioParser;
 import dev.mce2e.scenario.ScenarioStep;
@@ -31,6 +32,17 @@ public class SpecificationTest {
 
     private static String generate(Path root, String text) throws IOException {
         text = replace(text, "environment", environment(root));
+        String example = read(root.resolve("packages/sim-host/src/test/java/dev/mce2e/sim/MachineExample.java"));
+        String usage = example.lines().dropWhile(line -> !line.stripLeading().startsWith("var initial ="))
+                .takeWhile(line -> !line.stripLeading().startsWith("long done ="))
+                .filter(line -> !line.contains("System.nanoTime()"))
+                .collect(Collectors.joining("\n")).stripIndent();
+        if (!usage.contains("host.advance(")) throw new IOException("Missing machine example");
+        text = replace(text, "sim", "```java\n" + usage + "\n```");
+        String limit = extract(root, "packages/agent-client/src/main/java/dev/mce2e/client/DrawCommands.java",
+                "int LIMIT = ([0-9]+);");
+        text = replace(text, "draw-limit", "描画命令は `" + limit
+                + "` 件まで。全件応答の `drawTruncated` が上限超過を示す。");
         text = replace(text, "drive", Drive.usage().entrySet().stream()
                 .map(e -> "- `" + e.getKey() + "` " + e.getValue()).collect(Collectors.joining("\n")));
         text = replace(text, "runner", "```text\n" + RunnerOptions.usage().replace("\r\n", "\n") + "\n```");
@@ -93,7 +105,9 @@ public class SpecificationTest {
         return "`settleFrames` は撮影前に待つフレーム数（0～" + Protocol.MAX_SETTLE_FRAMES
                 + "、既定 " + extract(root, client, "\"settleFrames\", ([0-9]+), 0, Protocol.MAX_SETTLE_FRAMES")
                 + "）。`freezePanorama` が true ならタイトルの回転を止める（既定 "
-                + extract(root, client, "\"freezePanorama\", (true|false)") + "）。";
+                + extract(root, client, "\"freezePanorama\", (true|false)") + "）。"
+                + "`stage` は `" + String.join("`、`", ShotOptions.STAGES) + "`（既定 `"
+                + ShotOptions.DEFAULT_STAGE + "`）。";
     }
 
     private static String replace(String text, String key, String value) {

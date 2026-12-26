@@ -15,6 +15,7 @@
     {"action":"interact","target":"block","x":0,"y":100,"z":2},
     {"action":"waitForInferred","kind":"slot","slot":0,"expect":{"element":{"source":"inferred","item":"minecraft:diamond","count":2,"name":"Diamond","lore":["Gemstone"]}}},
     {"action":"assertInferred","expect":{"menuType":"minecraft:generic_9x3","title":"Chest"}},
+    {"action":"waitForInferred","kind":"sprite","sprite":"minecraft:textures/gui/container/generic_54.png","x":232,"y":96,"expect":{"element":{"source":"inferred","width":176,"height":71}}},
     {"action":"waitForInferred","kind":"text","text":"Chest","expect":{"element":{"source":"inferred","text":"Chest"}}},
     {"action":"hover","kind":"slot","slot":0},
     {"action":"waitForInferred","kind":"slot","slot":0,"expect":{"element":{"hovered":true}}},

@@ -103,7 +103,7 @@ final class ScenarioSpec {
         });
         out.append("\n### 推定要素とサーバー照合の引数\n\n");
         String infer = match(method(parser, "validateInfer"), "only\\(body, context, (.*)\\);");
-        out.append("推定要素の検索条件: ").append(keys(infer.replace("\"op\", ", ""), "\"(\\w+)\"", 8)).append("。\n\n");
+        out.append("推定要素の検索条件: ").append(keys(infer.replace("\"op\", ", ""), "\"(\\w+)\"", 9)).append("。\n\n");
         out.append("| `assertServer.target` | 指定できる引数（`action`, `expect`, `timeoutMs` を除く） |\n| --- | --- |\n");
         String read = method(parser, "validateRead");
         var targets = cases(read);
