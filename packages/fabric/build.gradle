@@ -104,7 +104,11 @@ tasks.withType(JavaCompile).configureEach {
     dependsOn 'unpackApi', 'prepareVanilla'
     options.encoding = 'UTF-8'
 }
-test { useJUnitPlatform(); workingDir = layout.buildDirectory.get().asFile }
+test {
+    useJUnitPlatform()
+    workingDir = layout.buildDirectory.get().asFile
+    environment 'MCE2E_LAUNCH_EPOCH_MS', '0'
+}
 
 def metadata = [version: version, loader: fabric_loader, minecraft: minecraft_version, api: fabric_api]
 tasks.withType(ProcessResources).configureEach {

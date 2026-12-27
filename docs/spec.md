@@ -1228,7 +1228,7 @@ java -jar $jar drive shot --stage all --out artifacts/view.png
 - `phase` は起動、タイトル待ち、フィクスチャ、ステップ、停止のどこで検出したかを示す。ローダー、起動方式、headless、テスト Mod の指定、外部 Mod ディレクトリ指定の有無、OS、ランナーの Java、論理 CPU 数、取得できた総メモリと空きメモリも記録する。空きメモリは終了検出後の値で、障害時のピークや VRAM ではない。
 - `jvmCrashFile` はゲームディレクトリ直下の `hs_err_pid*.log` の有無。`launcherTail` と `latestTail` は各ログ末尾 64 KiB の最大 20 行を既知の分類名か `[masked]` で示す。`startupMarkers` は同じ範囲に残る既知の起動時刻（起動要求からのミリ秒）。対応する書式があれば Vulkan、GPU ベンダー、ドライバー、SDL の情報も抽出する。引数、トークン、ログ本文はこの JSON に転記しない。元ログやダンプの共有前には秘密情報を確認する。
 
-`timings.json` の `firstFrameAfterLaunchMs` は最初の描画処理への進入、`firstPresentAfterLaunchMs` は最初の `GpuSurface.present()` からの復帰、`firstTickAfterLaunchMs` はエージェントの初回 tick、`resourcesReadyAfterLaunchMs` は初期ロード完了処理への進入を示す。画面表示の成功や操作可能な状態は時刻だけでは判定しない。
+`timings.json` の `firstFrameAfterLaunchMs` は最初の描画処理への進入、`firstPresentAfterLaunchMs` は最初の `GpuSurface.present()` からの復帰、`firstTickAfterLaunchMs` はエージェントの初回 tick、`resourcesReadyAfterLaunchMs` は初期ロード完了処理への最初の進入を示す。`onGameLoadFinished` が複数回呼ばれても、`resources-ready` はクライアントの起動ごとに初回だけ記録する。画面表示の成功や操作可能な状態は時刻だけでは判定しない。
 
 #### Windows での切り分け
 
@@ -1239,7 +1239,18 @@ java -jar $jar drive shot --stage all --out artifacts/view.png
 
 Windows 11、RTX 3060、NVIDIA 617.42 では、外部 Mod なしの Fabric direct・headless の 3 並列で 9 回中 1 回が `0xC0000005` で終了した。デバッガ付きでは 15 回、OBS と Overwolf の Vulkan レイヤーの既定条件と無効条件では各 12 回とも再発しなかった。Epic のレイヤー定義読み込みエラーは成功時にも出た。該当する Windows 障害記録や JVM クラッシュログは確認できず、WER サービスも無効だった。ドライバー、レイヤー、Mixin、ブリッジのいずれが原因かは特定できていない。
 
-Fabric の開発用クライアントは配布版と NeoForge に合わせて `-XX:StackShadowPages=32` を指定する。これで異常終了を防げると確認したわけではない。ランナーにまでこの指定を継承させると Windows の Java 25 で `Process.onExit()` の補助スレッドが `StackOverflowError` になる例があるため、`JDK_JAVA_OPTIONS` で一律に指定しない。
+#### StackShadowPages の効果判定
+
+Fabric の開発用クライアントは配布版と NeoForge に合わせて `-XX:StackShadowPages=32` を指定する。ランナーにまでこの指定を継承させると Windows の Java 25 で `Process.onExit()` の補助スレッドが `StackOverflowError` になる例があるため、`JDK_JAVA_OPTIONS` で一律に指定しない。
+
+**再発しなかった場合は「今回の条件で再発なし」と記録する。** 設定によって直ったとは断定しない。再発時は最初の失敗を残し、`client-exit.json` と `server-exit.json` のうち出力されたものを調べる。`pidKind`、PID、検出時刻、終了コード、`phase`、`startupMarkers` をログと照合し、以前と同じ側・同じ段階での障害か判断する。専用サーバーの終了やランナーの停止をクライアント側の設定の効果に含めない。記録がなく原因を区別できない試行は判定保留とする。
+
+必要に応じて、次の手順でゲーム JVM の設定だけを変えて比較できる。
+
+1. 同じビルド、Java、GPU ドライバー、外部 Mod、表示方式、並列数で Fabric の direct 起動を使う。例えば外部 Mod なしの `title-screen` を headless で 3 並列にする。
+2. ビルド後に `packages/fabric/build/direct/client.args` の原本を退避する。A は原本のまま、B は `"-XX:StackShadowPages=32"` の行だけを除いた内容にする。各組の起動前に同じファイルを切り替え、実行中は書き換えない。比較中は再ビルドせず、中断時も含めて終了後に原本を戻す。
+3. 例として A と B を 3 起動ずつ交互に 10 組、各条件 30 起動ずつ試す。全起動に別の `--run-id` を付け、条件、実行 ID、結果、終了コード、検出段階を記録する。失敗を再試行の結果で上書きしない。
+4. 条件ごとに「対象の異常終了件数 ÷ クライアント起動数」を件数と割合で示す（例：1/30、3.3%）。別の失敗、判定保留、クライアント起動前の中断は別に数える。試行回数は一例で、修正済みと判断する基準ではない。
 
 #### 実行結果とログ
 

@@ -63,6 +63,7 @@ sourceSets.test {
 test {
     workingDir = layout.buildDirectory.get().asFile
     useJUnitPlatform()
+    environment 'MCE2E_LAUNCH_EPOCH_MS', '0'
 }
 
 tasks.named('runClient') {

@@ -17,6 +17,7 @@ public final class FrameControl {
     private static boolean paused;
     private static boolean firstFrame = true;
     private static boolean firstPresent = true;
+    private static boolean firstResourcesReady = true;
     private static long deadline;
     private static CompletableFuture<Map<String, Object>> pending;
 
@@ -76,7 +77,10 @@ public final class FrameControl {
     }
 
     public static void resourcesReady() {
-        ClientRuntime.logStartup("resources-ready");
+        if (firstResourcesReady) {
+            firstResourcesReady = false;
+            ClientRuntime.logStartup("resources-ready");
+        }
     }
 
     public static boolean skipRender(boolean normalTick) {
