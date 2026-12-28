@@ -464,7 +464,7 @@ headless は SDL ウィンドウを隠す方式で、GPU を使わないオフ�
 
 ### 配布用 jar での起動
 
-Windows / Linux x64、Python 3.11 以上、Java 25 で、リポジトリルートから次を実行する。[配布環境の準備スクリプト](../scripts/prepare-production.py) は既定で公式 NeoForge インストーラと依存ライブラリを取得・検証し、配布環境用の Java 引数を生成する。既定の Java が異なる場合は `--java` で Java 25 の実行ファイルを指定する。
+Windows / Linux x64、Python 3.11 以上、Java 25 で、リポジトリルートから次を実行する。[配布環境の準備スクリプト](../scripts/prepare-production.py) は既定で公式 NeoForge インストーラと依存ライブラリを取得・検証し、配布環境用の Java 引数を生成する。起動用の Minecraft メタデータはインストーラの取得時期で変わるため、両ローダーとも SHA-1 で固定した公式 URL から取得し、ハッシュを照合する。既定の Java が異なる場合は `--java` で Java 25 の実行ファイルを指定する。
 
 ```powershell
 .\gradlew.bat build :packages:runner-cli:runnerJar

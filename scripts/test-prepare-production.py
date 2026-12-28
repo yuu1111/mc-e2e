@@ -114,13 +114,15 @@ class ProductionClientTest(unittest.TestCase):
             (versions / neo).mkdir(parents=True)
             (versions / neo / (neo + ".json")).write_bytes(loader)
             (versions / "1.21.1").mkdir()
-            (versions / "1.21.1/1.21.1.json").write_bytes(vanilla)
+            (versions / "1.21.1/1.21.1.json").write_bytes(b"updated installer metadata")
             (versions / "1.21.1/1.21.1.jar").write_bytes(jar)
             libraries = root / "client/libraries"
             mods = libraries / "net/neoforged/neoforge" / release.neo
             mods.mkdir(parents=True)
             (mods / (neo + "-universal.jar")).touch()
-            with self.assertRaisesRegex(ValueError, "Missing installed"):
+            with patch("urllib.request.urlopen", return_value=io.BytesIO(b"invalid")), self.assertRaisesRegex(ValueError, "Hash mismatch"):
+                production.main()
+            with patch("urllib.request.urlopen", return_value=io.BytesIO(vanilla)), self.assertRaisesRegex(ValueError, "Missing installed"):
                 production.main()
             (mods / (neo + "-client.jar")).touch()
             production.main()

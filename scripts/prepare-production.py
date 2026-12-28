@@ -157,14 +157,21 @@ def fabric_profile(path: Path, release: Release, server: bool) -> dict:
     return json.loads(path.read_bytes())
 
 
+def game_manifest(root: Path, release: Release) -> dict:
+    # The installer follows mutable metadata even when the game version stays the same.
+    path = root / "manifests" / f"{release.base_sha1}.json"
+    url = f"https://piston-meta.mojang.com/v1/packages/{release.base_sha1}/{release.minecraft}.json"
+    fetch(path, url, release.base_sha1)
+    return json.loads(path.read_bytes())
+
+
 def prepare_fabric(system: str, release: Release, server: bool) -> None:
     root = release.root("fabric")
     side = "server" if server else "client"
     target = root / side
     libraries = target / "libraries"
     vanilla = target / "versions" / release.minecraft / f"{release.minecraft}.json"
-    fetch(vanilla, f"https://piston-meta.mojang.com/v1/packages/{release.base_sha1}/{release.minecraft}.json", release.base_sha1)
-    base = json.loads(vanilla.read_bytes())
+    base = game_manifest(root, release)
     loader = fabric_profile(target / "versions" / f"fabric-loader-{FABRIC_LOADER}-{release.minecraft}.json", release, server)
     jar = vanilla.with_suffix(".jar")
     game = base["downloads"][side]
@@ -251,9 +258,8 @@ def prepare(java: Path, system: str, release: Release) -> None:
     profile = client / "versions" / neo / f"{neo}.json"
     if not profile.exists():
         install(java, release, root)
-    verify(vanilla, release.base_sha1)
     verify(profile, release.profile_sha1)
-    base = json.loads(vanilla.read_bytes())
+    base = game_manifest(root, release)
     loader = json.loads(profile.read_bytes())
     verify(jar, base["downloads"]["client"]["sha1"])
     patched = ("neoforge", "-client") if release.minecraft == "1.21.1" else ("minecraft-client-patched", "")
