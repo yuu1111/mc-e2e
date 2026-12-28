@@ -33,9 +33,20 @@ nodes {
             api.bind('1.21.1', loader, 'dev.mce2e.shared.CompiledSection')
         }
     }
+    compat('dev.mce2e.shared.ClientHud') { api ->
+        [dev.mcmultiver.Loader.NEOFORGE, dev.mcmultiver.Loader.FABRIC].each { loader ->
+            api.bind(mc, loader, 'dev.mce2e.shared.HudLayer')
+            api.bind('1.21.1', loader, 'dev.mce2e.shared.LegacyGui')
+        }
+    }
 }
 
 renames {
+    since('26.4.1') { table ->
+        table.type('net.minecraft.client.renderer.LightTexture', 'net.minecraft.client.renderer.Lightmap')
+        table.method('net.minecraft.client.renderer.LevelRenderer#getSectionRenderDispatcher', 'sectionRenderDispatcher',
+                '()Lnet/minecraft/client/renderer/chunk/SectionRenderDispatcher;')
+    }
     since('1.21.11') { table ->
         table.method('net.minecraft.resources.ResourceKey#location', 'identifier', '()Lnet/minecraft/resources/Identifier;')
     }

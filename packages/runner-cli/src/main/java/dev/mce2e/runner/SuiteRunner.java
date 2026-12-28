@@ -32,6 +32,7 @@ public final class SuiteRunner {
 
     public int run(SuiteDefinition suite) {
         try {
+            options.requireServerMode(suite.groups().stream().anyMatch(group -> group.serverMode() == Scenario.ServerMode.DEDICATED));
             options.validateOutputs();
             for (var group : suite.groups()) {
                 for (var entry : group.entries()) {
@@ -58,6 +59,7 @@ public final class SuiteRunner {
             Map<String, Object> metadata = new LinkedHashMap<>();
             metadata.put("index", index);
             metadata.put("serverMode", mode(group));
+            metadata.put("launchMode", options.launchMode(group.serverMode() == Scenario.ServerMode.DEDICATED));
             metadata.put("fixture", relative(group.fixturePath()));
             groups.add(metadata);
             if (abort) {

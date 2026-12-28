@@ -9,6 +9,7 @@ from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
+from zipfile import ZipFile
 
 script = Path(__file__).with_name("prepare-production.py")
 spec = importlib.util.spec_from_file_location("production", script)
@@ -127,6 +128,73 @@ class ProductionClientTest(unittest.TestCase):
             self.assertIn("-DignoreList=client-extra,1.21.1.jar", args)
             self.assertEqual(args[args.index("-p") + 1].split(os.pathsep),
                              [(libraries / name).as_posix() for name in ("a.jar", "b.jar")])
+
+
+class ProductionServerTest(unittest.TestCase):
+    def test_neo_args_are_relocated_from_verified_installer_even_when_profile_moves(self):
+        with TemporaryDirectory() as folder, patch.object(production, "REPO", Path(folder)), redirect_stdout(io.StringIO()):
+            root = production.LEGACY.root("neoforge")
+            libraries = root / "server/libraries"
+            neo = libraries / "net/neoforged/neoforge" / production.LEGACY.neo
+            neo.mkdir(parents=True)
+            for kind in ("universal", "server"):
+                (neo / f"neoforge-{production.LEGACY.neo}-{kind}.jar").touch()
+            args = "win_args.txt" if os.name == "nt" else "unix_args.txt"
+            (neo / args).write_text("untrusted.Main", encoding="utf-8")
+            (libraries / "first.jar").touch()
+            second = libraries / "second.jar"
+            second.touch()
+            jar = root / "installer.jar"
+            with ZipFile(jar, "w") as archive:
+                archive.writestr("data/" + args, "-DlibraryDirectory=libraries\n-p libraries/first.jar"
+                                 + os.pathsep + "libraries/second.jar\nserver.Main")
+            release = production.LEGACY._replace(installer_sha256=hashlib.sha256(jar.read_bytes()).hexdigest())
+            system = "windows" if os.name == "nt" else "linux"
+            with patch.object(production, "LEGACY", release):
+                production.prepare_neo_server(Path("java"), system, release)
+                launch = [json.loads(line) for line in (root / "server.args").read_text(encoding="utf-8").splitlines()]
+                self.assertEqual(launch[-1], "server.Main")
+                self.assertIn("-DlibraryDirectory=" + libraries.as_posix(), launch)
+                self.assertEqual(launch[launch.index("-p") + 1].split(os.pathsep),
+                                 [(libraries / "first.jar").as_posix(), second.as_posix()])
+                second.unlink()
+                with self.assertRaisesRegex(ValueError, "Missing installed"):
+                    production.prepare_neo_server(Path("java"), system, release)
+
+    def test_fabric_server_uses_bundle_without_client_assets_or_client_libraries(self):
+        profile = {"mainClass": "KnotServer", "libraries": [], "arguments": {"game": [], "jvm": []}}
+        canonical = json.dumps(profile, sort_keys=True, separators=(",", ":")).encode()
+        server = {"url": "https://example.org/bundle", "sha1": hashlib.sha1(b"server").hexdigest()}
+        manifest = json.dumps({"downloads": {"server": server}}).encode()
+        release = production.CURRENT._replace(server_profile_sha256=hashlib.sha256(canonical).hexdigest(),
+                                              base_sha1=hashlib.sha1(manifest).hexdigest(),
+                                              api_sha256=hashlib.sha256(b"api").hexdigest())
+
+        def download(url, **kwargs):
+            if url.endswith("/server/json"):
+                return io.BytesIO(canonical)
+            if url.startswith("https://piston-meta.mojang.com/"):
+                return io.BytesIO(manifest)
+            if url == server["url"]:
+                return io.BytesIO(b"server")
+            if url.startswith(production.FABRIC_MAVEN):
+                return io.BytesIO(b"api")
+            self.fail(url)
+
+        with (
+            TemporaryDirectory() as folder,
+            patch.object(production, "REPO", Path(folder) / "server path"),
+            patch("urllib.request.urlopen", side_effect=download),
+            patch("shutil.copyfile"), redirect_stdout(io.StringIO()),
+        ):
+            production.prepare_fabric("linux", release, server=True)
+            root = release.root("fabric")
+            self.assertFalse((root / "client.args").exists())
+            args = [json.loads(line) for line in (root / "server.args").read_text(encoding="utf-8").splitlines()]
+            self.assertEqual(args[-1], "KnotServer")
+            self.assertEqual(Path(args[args.index("-cp") + 1]).read_bytes(), b"server")
+            api, = [Path(arg.split("=", 1)[1]) for arg in args if arg.startswith("-Dfabric.addMods=")]
+            self.assertEqual(api.read_bytes(), b"api")
 
 
 if __name__ == "__main__":

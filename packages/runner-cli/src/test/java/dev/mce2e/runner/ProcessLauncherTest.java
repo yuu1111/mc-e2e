@@ -21,10 +21,10 @@ class ProcessLauncherTest {
     @Test
     void productionRequiresAnArgumentFileAndExcludesGradleForBothVersions() throws Exception {
         Path production = Files.createFile(tempDir.resolve("production.args"));
-        GameRuntime.validateLaunch(false, production);
-        GameRuntime.validateLaunch(true, null);
-        assertThrows(IllegalArgumentException.class, () -> GameRuntime.validateLaunch(true, production));
-        assertThrows(IllegalArgumentException.class, () -> GameRuntime.validateLaunch(false, tempDir));
+        GameRuntime.validateLaunch(false, production, "--production-client");
+        GameRuntime.validateLaunch(true, null, "--production-client");
+        assertThrows(IllegalArgumentException.class, () -> GameRuntime.validateLaunch(true, production, "--production-client"));
+        assertThrows(IllegalArgumentException.class, () -> GameRuntime.validateLaunch(false, tempDir, "--production-client"));
         assertThrows(IllegalArgumentException.class,
                 () -> GameRuntime.fromEnvironment(Map.of("MCE2E_MINECRAFT", "1.21")));
     }
@@ -176,7 +176,35 @@ class ProcessLauncherTest {
         assertEquals(":packages:fabric:runServer", ProcessLauncher.serverCommand(gradle, profile, false, false).getLast());
         var production = RunnerOptions.parse(new String[]{"run", "--loader", "fabric", "--production-client",
                 file.toString(), "--repo-root", tempDir.toString(), "--scenario", file.toString()});
-        assertEquals(List.of(libs.resolve("mce2e-fabric-4.5.6.jar")), production.productionMods());
+        assertEquals(List.of(libs.resolve("mce2e-fabric-4.5.6.jar")), production.productionMods(true));
+        assertEquals(List.of(), production.productionMods(false));
+    }
+
+    @Test
+    void productionServerUsesItsOwnArgumentFileAndOnlyServerJars() throws Exception {
+        Files.createFile(tempDir.resolve("settings.gradle"));
+        Files.createFile(tempDir.resolve("gradlew"));
+        Files.createDirectories(tempDir.resolve("packages/agent-client"));
+        Files.writeString(tempDir.resolve("gradle.properties"), "mod_version=1.2.3");
+        Path suite = Files.writeString(tempDir.resolve("suite.json"), "{}");
+        Path classes = Path.of(ArgumentPrinter.class.getProtectionDomain().getCodeSource().getLocation().toURI());
+        Path args = Files.writeString(tempDir.resolve("server args.txt"), "-cp \"" + classes.toString().replace('\\', '/')
+                    + "\" " + ArgumentPrinter.class.getName() + " distribution");
+        Path jar = Files.createDirectories(tempDir.resolve("packages/agent-server/build/libs")).resolve("mce2e-server-1.2.3.jar");
+        Files.writeString(jar, "server");
+        Files.writeString(Files.createDirectories(tempDir.resolve("packages/test-mod/build/libs")).resolve("mce2e-test.jar"), "fixture");
+        var options = RunnerOptions.parse(new String[]{"run-suite", "--suite", suite.toString(), "--repo-root", tempDir.toString(),
+                "--production-server", args.toString(), "--test-mod"});
+        assertEquals("direct", options.launchMode(false));
+        assertEquals("production-server", options.launchMode(true));
+        assertEquals(List.of(), options.productionMods(true));
+        var profile = ProfileManager.prepare(options.profileDir(), ProfileManager.defaultProfile());
+        var server = ProcessLauncher.startServer(options, profile, 2, "server", true);
+        assertEquals(0, server.waitFor(), Files.readString(profile.serverGradleLog()));
+        Path game = profile.serverGameDir();
+        assertEquals("distribution --nogui --bonusChest", Files.readString(game.resolve("arguments")));
+        assertEquals("server", Files.readString(game.resolve("mods").resolve(jar.getFileName())));
+        assertEquals("fixture", Files.readString(game.resolve("mods/mce2e-test.jar")));
     }
 
     public static class ArgumentPrinter {

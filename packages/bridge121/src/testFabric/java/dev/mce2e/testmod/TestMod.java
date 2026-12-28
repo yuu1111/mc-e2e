@@ -22,6 +22,7 @@ public final class TestMod implements ModInitializer {
 
     @Override
     public void onInitialize() {
+        dev.mce2e.bridge121.fabric.FabricTests.register("mce2e_test.machine", new Mce2e_test()::machine);
         registerBlock("machine", MACHINE);
         registerBlock("console", new ConsoleBlock(BlockBehaviour.Properties.of()));
         Registry.register(BuiltInRegistries.ITEM, ResourceLocation.fromNamespaceAndPath(ID, "probe"),

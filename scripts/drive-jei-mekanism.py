@@ -246,6 +246,42 @@ def check_fence_recipe(drive, total):
     raise AssertionError("Missing stick use: 3 acacia fences")
 
 
+def open_recipes(drive, key):
+    screen = drive.key(key)["screenAfter"]
+    if screen != "RecipesGui":
+        raise RuntimeError(f"JEI key={key} run={drive.run_id}: screenAfter={screen!r}")
+    # The key callback sees the new screen before its first completed draw.
+    wait = drive("wait", "--frames", "2", "--timeout-ms", "5000")
+    if wait["frames"] != 2:
+        raise RuntimeError(f"JEI key={key} run={drive.run_id}: incomplete frame wait {wait}")
+    snapshot = drive("infer")
+    print(f"JEI run={drive.run_id} key={key} frames={wait['frames']} "
+          f"screen={snapshot['screen']} drawTruncated={snapshot['drawTruncated']}", flush=True)
+    if snapshot["screen"] != "RecipesGui" or snapshot["drawTruncated"]:
+        raise RuntimeError("Unexpected or truncated JEI recipe screen")
+    return snapshot["elements"]
+
+
+def check_pickaxe(drive):
+    elements = open_recipes(drive, "r")
+    items = [e for e in elements if e.get("kind") == "item"]
+    cells = [(e.get("cell"), e.get("item"), e.get("count")) for e in items
+             if e.get("background") == "jei:slot"]
+    outputs = [(e.get("item"), e.get("count")) for e in items
+               if e.get("background") == "jei:output_slot"]
+    print(f"JEI pickaxe cells={cells} outputs={outputs}", flush=True)
+    check(
+        cells == [
+            (0, "minecraft:diamond", 1),
+            (1, "minecraft:diamond", 1),
+            (2, "minecraft:diamond", 1),
+            (4, STICK, 1),
+            (7, STICK, 1),
+        ] and outputs == [(PICK, 1)],
+        "pickaxe recipe",
+    )
+
+
 def check_recipe_ui(drive):
     drive("resize", "--width", "1600", "--height", "900", "--gui-scale", "3")
     drive.search("diamond pick|ダイヤ ツル")
@@ -256,31 +292,16 @@ def check_recipe_ui(drive):
     check(
         not pick["truncated"] and pick["state"]["recipes"][0]["id"] == PICK, "recipe id"
     )
-    check(drive.key("r")["screenAfter"] == "RecipesGui", "JEI RecipesGui")
-    recipe = drive("infer", "--kind", "item", "--background", "jei:slot", "--all")
-    cells = [(e["cell"], e["item"], e["count"]) for e in recipe["elements"]]
-    check(
-        not recipe["drawTruncated"]
-        and cells
-        == [
-            (0, "minecraft:diamond", 1),
-            (1, "minecraft:diamond", 1),
-            (2, "minecraft:diamond", 1),
-            (4, STICK, 1),
-            (7, STICK, 1),
-        ],
-        "pickaxe recipe",
-    )
-    output = ("--kind", "item", "--background", "jei:output_slot", "--item")
-    drive("infer", *output, PICK, "--count", "1")
+    check_pickaxe(drive)
     drive.key("escape")
 
     drive.search("@mine stick|@mine 棒", clear=True)
     drive.check_items(1, STICK)
     drive.hover(STICK)
-    check(drive.key("u")["screenAfter"] == "RecipesGui", "stick uses")
-    labels = drive("infer", "--kind", "text", "--page", "1", "--all")["elements"]
-    total = max(label["pages"] for label in labels)
+    elements = open_recipes(drive, "u")
+    totals = [e["pages"] for e in elements if e.get("kind") == "text" and e.get("page") == 1]
+    check(bool(totals), "stick uses page 1")
+    total = max(totals)
     check_fence_recipe(drive, total)
     for page in (2, 3):
         drive.key("page_down")

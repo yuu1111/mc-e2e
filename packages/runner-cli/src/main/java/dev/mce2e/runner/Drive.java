@@ -27,7 +27,7 @@ final class Drive {
     static Map<String, String> usage() {
         Map<String, String> verbs = new LinkedHashMap<>();
         verbs.put("skill", "この手順を表示 (help, --help も可)");
-        verbs.put("start", "[--loader neoforge|fabric] [--headless] [--test-mod] [--server integrated|dedicated] [--fixture FILE] [--config-from ID] [--run-id ID] [--gradle-launch | --production-client FILE]");
+        verbs.put("start", "[--loader neoforge|fabric] [--headless] [--test-mod] [--server integrated|dedicated] [--fixture FILE] [--config-from ID] [--run-id ID] [--gradle-launch | [--production-client FILE] [--production-server FILE]]");
         verbs.put("list", "接続可能なプロファイルを列挙");
         verbs.putAll(DriveActions.usage());
         verbs.put("stop", "正常終了を要求する。停止できないときだけ `drive stop --force --run-id ID --side client` または `--side server`。対象 1 JVM のみ。Gradle は対象外。未保存の変更は失われる。");
@@ -147,12 +147,14 @@ final class Drive {
             boolean gradle = args.remove("gradleLaunch") != null;
             boolean testMod = args.remove("testMod") != null;
             String production = take(args, "productionClient", null);
+            String serverArgs = take(args, "productionServer", null);
             String previous = take(args, "configFrom", null);
             if (previous != null) RunnerOptions.requireSafeName(previous, "--config-from");
             requireEmpty(args);
             data = DriveLifecycle.start(root, id, mode.equals("dedicated"), headless,
                     file == null ? null : root.resolve(file), loader, gradle,
-                    production == null ? null : root.resolve(production), testMod, previous);
+                    production == null ? null : root.resolve(production),
+                    serverArgs == null ? null : root.resolve(serverArgs), testMod, previous);
             data.addProperty("runId", id);
             return data;
         }

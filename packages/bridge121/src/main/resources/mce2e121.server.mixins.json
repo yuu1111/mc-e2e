@@ -13,6 +13,7 @@
     "ItemEntityMixin",
     "PlayerAdvancementsMixin",
     "PlayerListMixin",
+    "ServerTickMixin",
     "WorldSettingsAccess"
   ],
   "injectors": {

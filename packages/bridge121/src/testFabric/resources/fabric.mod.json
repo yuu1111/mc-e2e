@@ -6,6 +6,7 @@
   "license": "MIT",
   "entrypoints": {
     "main": ["dev.mce2e.testmod.TestMod"],
+    "client": ["dev.mce2e.testmod.LayerEvents"],
     "fabric-gametest": ["dev.mce2e.testmod.Mce2e_test"]
   },
   "depends": {

@@ -68,6 +68,12 @@ class DriveTest {
         var invalid = run(2, "start", "--loader", "fabric", "--gradle-launch",
                 "--production-client", root.resolve("settings.gradle").toString(), "--run-id", "session");
         assertTrue(invalid.get("message").getAsString().contains("--gradle-launch"));
+        var integrated = run(2, "start", "--loader", "fabric", "--production-server",
+                root.resolve("settings.gradle").toString(), "--run-id", "session");
+        assertTrue(integrated.get("message").getAsString().contains("dedicated"));
+        var conflict = run(2, "start", "--loader", "fabric", "--server", "dedicated", "--gradle-launch",
+                "--production-server", root.resolve("settings.gradle").toString(), "--run-id", "session");
+        assertTrue(conflict.get("message").getAsString().contains("--production-server"));
         assertFalse(Files.exists(root.resolve("profile/drive/session")));
         var missing = run(1, "start", "--loader", "fabric", "--run-id", "session");
         assertTrue(missing.get("message").getAsString().contains("client.args"));

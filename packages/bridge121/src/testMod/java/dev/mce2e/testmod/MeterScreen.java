@@ -21,6 +21,7 @@ final class MeterScreen extends Screen {
 
     @Override
     public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        if (LayerProbe.ENABLED) LayerProbe.direct(graphics);
         int x = width / 2 - 50;
         int y = height / 2 - 12;
         graphics.fill(x - 20, y - 10, x + 120, y + 50, 0xff142131);

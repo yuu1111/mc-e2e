@@ -27,11 +27,13 @@ public record RunnerOptions(
         boolean continueOnFailure,
         boolean gradleLaunch,
         Path productionClient,
+        Path productionServer,
         boolean testMod,
         Loader loader
 ) {
     public RunnerOptions {
-        GameRuntime.validateLaunch(gradleLaunch, productionClient);
+        GameRuntime.validateLaunch(gradleLaunch, productionClient, "--production-client");
+        GameRuntime.validateLaunch(gradleLaunch, productionServer, "--production-server");
     }
 
     public enum Loader {
@@ -59,7 +61,7 @@ public record RunnerOptions(
                          String templateOutput, boolean updateSnapshots, long startupTimeoutMs, boolean headless,
                          Path suitePath, boolean continueOnFailure, boolean gradleLaunch, Path productionClient, boolean testMod) {
         this(repoRoot, scenarioPath, profileDir, artifactsDir, runId, templateOutput, updateSnapshots, startupTimeoutMs,
-                headless, suitePath, continueOnFailure, gradleLaunch, productionClient, testMod, Loader.NEOFORGE);
+                headless, suitePath, continueOnFailure, gradleLaunch, productionClient, null, testMod, Loader.NEOFORGE);
     }
 
     public RunnerOptions(
@@ -115,6 +117,7 @@ public record RunnerOptions(
         Loader loader = Loader.NEOFORGE;
         boolean testMod = false;
         Path productionClient = null;
+        Path productionServer = null;
         long startupTimeoutMs = DEFAULT_STARTUP_TIMEOUT_MS;
         for (int i = 0; i < args.size(); i++) {
             String arg = args.get(i);
@@ -133,6 +136,7 @@ public record RunnerOptions(
                 case "--gradle-launch" -> gradleLaunch = true;
                 case "--test-mod" -> testMod = true;
                 case "--production-client" -> productionClient = Path.of(requireValue(args, ++i, arg)).toAbsolutePath().normalize();
+                case "--production-server" -> productionServer = Path.of(requireValue(args, ++i, arg)).toAbsolutePath().normalize();
                 case "--startup-timeout-ms" -> {
                     String value = requireValue(args, ++i, arg);
                     try {
@@ -198,7 +202,7 @@ public record RunnerOptions(
             throw new IllegalArgumentException("--artifacts-dir must not be the repository root or one of its ancestors");
         }
         return new RunnerOptions(repoRoot, scenarioPath, profileDir, artifactsDir, runId, templateOutput,
-                updateSnapshots, startupTimeoutMs, headless, suitePath, continueOnFailure, gradleLaunch, productionClient, testMod, loader);
+                updateSnapshots, startupTimeoutMs, headless, suitePath, continueOnFailure, gradleLaunch, productionClient, productionServer, testMod, loader);
     }
 
     String modVersion() throws IOException {
@@ -211,8 +215,8 @@ public record RunnerOptions(
         return version;
     }
 
-    List<Path> productionMods() throws IOException {
-        if (productionClient == null) return List.of();
+    List<Path> productionMods(boolean client) throws IOException {
+        if ((client ? productionClient : productionServer) == null) return List.of();
         String version = modVersion();
         if (GameRuntime.selected() == GameRuntime.MC121) {
             return List.of(GameRuntime.bridgeJar(repoRoot, loader, version));
@@ -220,18 +224,24 @@ public record RunnerOptions(
         if (loader == Loader.FABRIC) {
             return List.of(repoRoot.resolve("packages/fabric/build/libs/mce2e-fabric-" + version + ".jar"));
         }
-        return List.of("client", "server").stream().map(side -> repoRoot.resolve(
+        return (client ? List.of("client", "server") : List.of("server")).stream().map(side -> repoRoot.resolve(
                 "packages/agent-" + side + "/build/libs/mce2e-" + side + "-" + version + ".jar")).toList();
     }
 
     Path testModJar(boolean client) throws IOException {
         if (!testMod) return null;
         if (GameRuntime.selected() == GameRuntime.MC121) {
-            return GameRuntime.bridgeTestJar(repoRoot, loader, client && productionClient != null);
+            return GameRuntime.bridgeTestJar(repoRoot, loader, (client ? productionClient : productionServer) != null);
         }
         return repoRoot.resolve(loader == Loader.FABRIC
                 ? "packages/fabric/build/libs/mce2e-test-fabric-" + modVersion() + ".jar"
                 : "packages/test-mod/build/libs/mce2e-test.jar");
+    }
+
+    void requireServerMode(boolean dedicated) {
+        if (!dedicated && productionServer != null) {
+            throw new IllegalArgumentException("--production-server requires a dedicated server");
+        }
     }
 
     void validateOutputs() throws IOException {
@@ -244,7 +254,9 @@ public record RunnerOptions(
         }
         if (suitePath != null) protectInput(suitePath);
         if (productionClient != null) protectInput(productionClient);
-        for (Path jar : productionMods()) protectInput(jar);
+        if (productionServer != null) protectInput(productionServer);
+        for (Path jar : productionMods(true)) protectInput(jar);
+        for (Path jar : productionMods(false)) protectInput(jar);
         if (testMod) {
             protectInput(testModJar(true));
             protectInput(testModJar(false));
@@ -289,6 +301,11 @@ public record RunnerOptions(
     }
 
     String launchMode() {
+        return launchMode(true);
+    }
+
+    String launchMode(boolean dedicated) {
+        if (dedicated && productionServer != null) return productionClient == null ? "production-server" : "production";
         if (productionClient != null) return "production-client";
         return gradleLaunch ? "gradle" : "direct";
     }
@@ -302,6 +319,7 @@ public record RunnerOptions(
                 "  --loader neoforge|fabric  Select mod loader (default: neoforge)",
                 "  --suite <file>            Restart when the fixture or server mode changes",
                 "  --production-client <file> Load agents from jars using a trusted production Java argument file",
+                "  --production-server <file> Launch the dedicated server from jars using a trusted Java argument file",
                 "  --gradle-launch           Use Gradle run tasks instead of direct Java launch",
                 "  --continue-on-failure       Continue remaining suite scenarios after a failure",
                 "  --update-snapshots        Create or overwrite missing/mismatched snapshots",

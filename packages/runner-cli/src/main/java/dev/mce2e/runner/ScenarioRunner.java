@@ -30,6 +30,7 @@ public final class ScenarioRunner {
 
     private int runScenario(Scenario scenario, Path scenarioPath, WorldFixture fixture) {
         try {
+            options.requireServerMode(scenario.serverMode() == Scenario.ServerMode.DEDICATED);
             options.validateOutputs();
             options.validateInputs(scenarioPath, scenario.fixture(), fixture);
         } catch (IOException | IllegalArgumentException e) {
@@ -261,7 +262,7 @@ public final class ScenarioRunner {
     static void writeTimings(Path artifactsDir, Map<String, Long> timings, boolean dedicated, RunnerOptions options) {
         Map<String, Object> report = new LinkedHashMap<>();
         report.put("serverMode", dedicated ? "dedicated" : "integrated");
-        report.put("launchMode", options.launchMode());
+        report.put("launchMode", options.launchMode(dedicated));
         report.put("loader", options.loader().name().toLowerCase(java.util.Locale.ROOT));
         report.putAll(timings);
         Gson gson = new GsonBuilder().setPrettyPrinting().create();

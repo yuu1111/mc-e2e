@@ -24,6 +24,7 @@ public final class TestMod {
     }
 
     public TestMod(IEventBus bus) {
+        dev.mce2e.bridge121.server.BridgeTests.register(Mce2e_test.class);
         var items = DeferredRegister.createItems(ID);
         var console = BLOCKS.registerBlock("console", ConsoleBlock::new);
         items.registerSimpleBlockItem(MACHINE);

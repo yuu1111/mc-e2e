@@ -32,7 +32,7 @@ class ProcessDiagnosticsTest {
                 """);
         var error = assertThrows(BridgeClient.BridgeStartupException.class, () ->
                 DriveLifecycle.start(root, "probe", side.equals("server"), true, fixture, RunnerOptions.Loader.FABRIC,
-                        false, null, false, null));
+                        false, null, null, false, null));
         String text = Files.readString(root.resolve("profile/drive/probe/" + side + "-exit.json"));
         assertFalse((error.getMessage() + text).contains("private-value"));
         assertFalse(text.contains("--secret"));

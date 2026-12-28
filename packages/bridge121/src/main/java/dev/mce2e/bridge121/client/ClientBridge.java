@@ -5,6 +5,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonPrimitive;
 import dev.mce2e.protocol.Api;
+import dev.mce2e.shared.ClientHud;
 import dev.mce2e.shared.ClientWorld;
 import dev.mce2e.protocol.BinaryResponse;
 import dev.mce2e.protocol.BridgeException;
@@ -26,11 +27,9 @@ import dev.mce2e.bridge121.client.mixin.GuiAccess;
 import dev.mce2e.bridge121.client.mixin.TitleAccess;
 import dev.mce2e.bridge121.client.mixin.ToastAccess;
 import dev.mce2e.bridge121.client.mixin.HandsAccess;
-import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.server.level.ChunkTrackingView;
 import net.minecraft.world.level.ChunkPos;
 import org.lwjgl.glfw.GLFW;
-import net.minecraft.core.BlockPos;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.TitleScreen;
@@ -104,10 +103,10 @@ public final class ClientBridge {
         dev.mce2e.client.LegacyObservation.register(server, mainThread, screenshotService);
         server.register("POST", "/goto", request -> ServerActions.navigate(request, mainThread));
         server.register("GET", "/screen", request -> screen(mainThread));
-        server.register("POST", "/infer", request -> mainThread.call(() -> MenuInference.read(minecraft.screen, request)));
+        server.register("POST", "/infer", request -> mainThread.call(() -> MenuInference.read(ClientHud.INSTANCE.screen(minecraft), request)));
         server.register("POST", "/semantic", request -> mainThread.call(() -> {
             String id = requiredString(request, "id");
-            Screen screen = minecraft.screen;
+            Screen screen = ClientHud.INSTANCE.screen(minecraft);
             var node = screen == null ? null : ClientUiTree.semantic(screen, id);
             if (request.has("op")) return operate(screen, node, request);
             return node == null ? Map.of("success", false, "reason", "not_found")
@@ -146,7 +145,7 @@ public final class ClientBridge {
 
     private static JsonObject clearToasts(MainThreadExecutor mainThread) {
         return mainThread.call(() -> {
-            Minecraft.getInstance().getToasts().clear();
+            ClientHud.INSTANCE.clearToasts(Minecraft.getInstance());
             JsonObject result = new JsonObject();
             result.addProperty("cleared", true);
             return result;
@@ -161,10 +160,7 @@ public final class ClientBridge {
                 result.addProperty("settled", false);
                 return result;
             }
-            BlockPos pos = BlockPos.containing(minecraft.player.getX(), minecraft.player.getEyeY(), minecraft.player.getZ());
-            float levelBrightness = LightTexture.getBrightness(minecraft.level.dimensionType(), minecraft.level.getMaxLocalRawBrightness(pos));
-            float target = Math.clamp(1.0F - levelBrightness, 0.0F, 1.0F);
-            minecraft.gui.vignetteBrightness = target;
+            float target = ClientWorld.settleVignette(minecraft);
             result.addProperty("settled", true);
             result.addProperty("vignetteBrightness", target);
             return result;
@@ -196,15 +192,14 @@ public final class ClientBridge {
     private static Api.ClientState state(MainThreadExecutor mainThread) {
         return mainThread.call(() -> {
             Minecraft minecraft = Minecraft.getInstance();
-            Screen screen = minecraft.screen;
+            Screen screen = ClientHud.INSTANCE.screen(minecraft);
             int renderDistance = minecraft.options.getEffectiveRenderDistance();
             int[] expected = {0};
             ChunkTrackingView.of(new ChunkPos(0, 0), renderDistance).forEach(pos -> expected[0]++);
             int expectedChunks = expected[0];
             int loadedChunks = minecraft.level == null ? 0 : minecraft.level.getChunkSource().getLoadedChunksCount();
             boolean chunksLoaded = loadedChunks >= expectedChunks;
-            var dispatcher = minecraft.levelRenderer.getSectionRenderDispatcher();
-            boolean sectionQueueEmpty = dispatcher == null || dispatcher.isQueueEmpty();
+            boolean sectionQueueEmpty = ClientWorld.sectionQueueEmpty(minecraft);
             boolean playerSectionCompiled = ClientWorld.playerSectionReady(minecraft);
             long window = minecraft.getWindow().getWindow();
             String headless = System.getenv().getOrDefault("MCE2E_HEADLESS", System.getProperty("mce2e.headless", ""));
@@ -348,7 +343,7 @@ public final class ClientBridge {
         if (!handled) {
             throw BridgeException.unprocessable(Protocol.NOT_CLICKABLE, "Target element did not handle the click");
         }
-        if (minecraft.screen == screen) {
+        if (ClientHud.INSTANCE.screen(minecraft) == screen) {
             focusWithAncestors(screen, target.path(), element);
             element.mouseReleased(x, y, 0);
         }
@@ -397,7 +392,7 @@ public final class ClientBridge {
     }
 
     private static Screen currentScreen() {
-        Screen screen = Minecraft.getInstance().screen;
+        Screen screen = ClientHud.INSTANCE.screen(Minecraft.getInstance());
         if (screen == null) {
             throw BridgeException.conflict(Protocol.NO_SCREEN, "No screen is currently open");
         }
@@ -405,7 +400,7 @@ public final class ClientBridge {
     }
 
     private static String currentScreenName() {
-        Screen screen = Minecraft.getInstance().screen;
+        Screen screen = ClientHud.INSTANCE.screen(Minecraft.getInstance());
         return screen == null ? null : ClientUiTree.screenName(screen);
     }
 

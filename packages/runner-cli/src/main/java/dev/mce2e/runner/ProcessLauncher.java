@@ -76,7 +76,9 @@ public final class ProcessLauncher {
             builder = new ProcessBuilder(serverCommand(options, profile, isWindows(), bonusChest))
                     .directory(options.repoRoot().toFile());
         } else {
-            builder = direct(options, "server", profile.serverGameDir());
+            builder = options.productionServer() == null
+                    ? direct(options, "server", profile.serverGameDir())
+                    : javaProcess(options.productionServer(), profile.serverGameDir());
             builder.command().add("--nogui");
             if (bonusChest) builder.command().add("--bonusChest");
         }
@@ -96,7 +98,7 @@ public final class ProcessLauncher {
         String source = System.getenv("MCE2E_MODS_DIR");
         Path external = source == null || source.isBlank() ? null : options.repoRoot().resolve(source);
         installMods(external, gameDir, side, options.testModJar(side == ModSide.CLIENT),
-                side == ModSide.CLIENT ? options.productionMods() : List.of());
+                options.productionMods(side == ModSide.CLIENT));
     }
 
     static void installMods(Path source, Path gameDir, ModSide side, Path testMod) throws IOException {

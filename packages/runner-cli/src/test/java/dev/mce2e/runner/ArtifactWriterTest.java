@@ -46,7 +46,7 @@ class ArtifactWriterTest {
     @Test
     void timingsIdentifyLoaderSeparatelyFromLaunchMode() throws Exception {
         var options = new RunnerOptions(tempDir, null, tempDir.resolve("profile"), tempDir, "test", null,
-                false, 1000, true, null, false, true, null, false, RunnerOptions.Loader.FABRIC);
+                false, 1000, true, null, false, true, null, null, false, RunnerOptions.Loader.FABRIC);
         ScenarioRunner.writeTimings(tempDir, Map.of("totalMs", 20L), true, options);
         var report = JsonParser.parseString(Files.readString(tempDir.resolve("timings.json"))).getAsJsonObject();
         assertEquals("fabric", report.get("loader").getAsString());

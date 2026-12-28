@@ -22,9 +22,9 @@ enum GameRuntime {
         };
     }
 
-    static void validateLaunch(boolean gradle, Path production) {
+    static void validateLaunch(boolean gradle, Path production, String flag) {
         if (production != null && (gradle || !Files.isRegularFile(production))) {
-            throw new IllegalArgumentException("--production-client requires a Java argument file and excludes --gradle-launch");
+            throw new IllegalArgumentException(flag + " requires a Java argument file and excludes --gradle-launch");
         }
     }
 

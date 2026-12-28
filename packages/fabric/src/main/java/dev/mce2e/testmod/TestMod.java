@@ -1,7 +1,9 @@
 package dev.mce2e.testmod;
 
 import java.util.function.Function;
+import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.api.ModInitializer;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.object.builder.v1.block.entity.FabricBlockEntityTypeBuilder;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -16,6 +18,14 @@ import net.minecraft.world.level.block.state.BlockBehaviour;
 
 public final class TestMod implements ModInitializer {
     static final String ID = "mce2e_test";
+
+    public static final class Client implements ClientModInitializer {
+        @Override
+        public void onInitializeClient() {
+            if (LayerProbe.enabled()) HudElementRegistry.addLast(LayerProbe.ID, LayerProbe::draw);
+        }
+    }
+
     private static BlockEntityType<MachineEntity> machineType;
 
     static BlockEntityType<MachineEntity> machineType() {

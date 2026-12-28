@@ -112,7 +112,9 @@ final class ProcessDiagnostics {
             report.put("exitHex", hex);
             report.put("phase", phase);
             report.put("loader", options.loader().name().toLowerCase(Locale.ROOT));
-            report.put("launchMode", options.gradleLaunch() || side.equals("client") ? options.launchMode() : "direct");
+            boolean client = side.equals("client");
+            boolean production = (client ? options.productionClient() : options.productionServer()) != null;
+            report.put("launchMode", production ? "production-" + side : options.gradleLaunch() ? "gradle" : "direct");
             report.put("headless", options.headless());
             var os = ManagementFactory.getOperatingSystemMXBean();
             report.put("os", os.getName());

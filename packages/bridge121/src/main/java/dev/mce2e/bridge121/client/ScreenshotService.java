@@ -1,5 +1,6 @@
 package dev.mce2e.bridge121.client;
 
+import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.pipeline.TextureTarget;
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.systems.RenderSystem;
@@ -40,7 +41,7 @@ public final class ScreenshotService {
     private record Pending(CompletableFuture<BinaryResponse> future, int settleFrames,
                            boolean freezePanorama, ShotOptions options, Map<String, byte[]> layers) {}
     private static int remaining;
-    private static boolean replaying;
+    private static TextureTarget uiTarget;
 
     public static boolean freeze() {
         return pending != null && pending.freezePanorama && Minecraft.getInstance().screen instanceof TitleScreen;
@@ -84,7 +85,11 @@ public final class ScreenshotService {
 
 
     public static boolean replaying() {
-        return replaying;
+        return uiTarget != null && RenderSystem.isOnRenderThread();
+    }
+
+    public static RenderTarget uiTarget() {
+        return uiTarget;
     }
 
     private static boolean wants(Pending request, String layer) {
@@ -113,7 +118,7 @@ public final class ScreenshotService {
             target.setClearColor(0, 0, 0, 0);
             target.clear(Minecraft.ON_OSX);
             target.bindWrite(true);
-            replaying = true;
+            uiTarget = target;
             var gui = new GuiGraphics(mc, mc.renderBuffers().bufferSource());
             var window = mc.getWindow();
             int x = (int) (mc.mouseHandler.xpos() * window.getGuiScaledWidth() / window.getScreenWidth());
@@ -122,7 +127,7 @@ public final class ScreenshotService {
             RenderSystem.clear(org.lwjgl.opengl.GL11.GL_DEPTH_BUFFER_BIT, Minecraft.ON_OSX);
             float delta = timer.getGameTimeDeltaTicks();
             if (mc.getOverlay() != null) mc.getOverlay().render(gui, x, y, delta);
-            else if (mc.screen != null) mc.screen.renderWithTooltip(gui, x, y, delta);
+            else if (mc.screen != null) LayerScreen.render(mc.screen, gui, x, y, delta);
             gui.flush();
             try (var image = new NativeImage(main.width, main.height, false)) {
                 RenderSystem.bindTexture(target.getColorTextureId());
@@ -133,7 +138,7 @@ public final class ScreenshotService {
         } catch (Exception e) {
             fail(request, e);
         } finally {
-            replaying = false;
+            uiTarget = null;
             if (target != null) target.destroyBuffers();
             main.bindWrite(true);
         }

@@ -1,14 +1,22 @@
 package dev.mce2e.bridge121.client.mixin;
 
+import com.mojang.blaze3d.pipeline.RenderTarget;
 import dev.mce2e.bridge121.client.ClientBridge;
+import dev.mce2e.bridge121.client.ScreenshotService;
 import net.minecraft.client.Minecraft;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(Minecraft.class)
 abstract class MinecraftMixin {
+    @Inject(method = "getMainRenderTarget", at = @At("HEAD"), cancellable = true)
+    private void mce2e$redirectUi(CallbackInfoReturnable<RenderTarget> result) {
+        if (ScreenshotService.replaying()) result.setReturnValue(ScreenshotService.uiTarget());
+    }
+
     @Inject(method = "tick", at = @At("RETURN"))
     private void mce2e$tick(CallbackInfo ci) {
         ClientBridge.tick();

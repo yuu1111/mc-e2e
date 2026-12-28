@@ -37,6 +37,7 @@ jobs:
           python3 -m compileall -q scripts
           python3 scripts/test-trace.py
           python3 scripts/test-prepare-production.py
+          python3 scripts/test-drive-jei-mekanism.py
           python3 scripts/generate-preset-suites.py --server dedicated
       - name: Run NeoForge and Fabric with software Vulkan
         env:

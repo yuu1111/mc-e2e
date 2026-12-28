@@ -18,17 +18,18 @@ final class DriveLifecycle {
     private DriveLifecycle() {}
 
     static JsonObject start(Path root, String id, boolean dedicated, boolean headless, Path fixtureFile,
-                            RunnerOptions.Loader loader, boolean gradle, Path production, boolean testMod, String previous) throws IOException {
+                            RunnerOptions.Loader loader, boolean gradle, Path production, Path serverArgs, boolean testMod, String previous) throws IOException {
         return ProcessDiagnostics.monitor(() -> launch(root, id, dedicated, headless, fixtureFile, loader,
-                gradle, production, testMod, previous));
+                gradle, production, serverArgs, testMod, previous));
     }
 
     private static JsonObject launch(Path root, String id, boolean dedicated, boolean headless, Path fixtureFile,
-                                     RunnerOptions.Loader loader, boolean gradle, Path production, boolean testMod, String previous) throws IOException {
+                                     RunnerOptions.Loader loader, boolean gradle, Path production, Path serverArgs, boolean testMod, String previous) throws IOException {
         Path profileDir = root.resolve("profile/drive").resolve(id);
         Path artifacts = root.resolve("artifacts/drive").resolve(id);
         var options = new RunnerOptions(root, null, profileDir, artifacts, id, null, false,
-                RunnerOptions.DEFAULT_STARTUP_TIMEOUT_MS, headless, null, false, gradle, production, testMod, loader);
+                RunnerOptions.DEFAULT_STARTUP_TIMEOUT_MS, headless, null, false, gradle, production, serverArgs, testMod, loader);
+        options.requireServerMode(dedicated);
         if (Files.exists(profileDir, LinkOption.NOFOLLOW_LINKS) || Files.exists(artifacts, LinkOption.NOFOLLOW_LINKS)) {
             throw new FileAlreadyExistsException("drive session " + id);
         }

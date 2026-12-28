@@ -1,6 +1,8 @@
 package dev.mce2e.shared;
 
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.Lightmap;
+import net.minecraft.core.BlockPos;
 
 public final class ClientWorld {
     private ClientWorld() {}
@@ -11,5 +13,19 @@ public final class ClientWorld {
 
     public static boolean playerSectionReady(Minecraft game) {
         return game.player != null && SectionVisibility.INSTANCE.ready(game);
+    }
+
+    public static boolean sectionQueueEmpty(Minecraft game) {
+        var dispatcher = game.levelRenderer.sectionRenderDispatcher();
+        return dispatcher == null || dispatcher.isQueueEmpty();
+    }
+
+    public static float settleVignette(Minecraft game) {
+        var player = game.player;
+        BlockPos eye = BlockPos.containing(player.getX(), player.getEyeY(), player.getZ());
+        float light = Lightmap.getBrightness(game.level.dimensionType(), game.level.getMaxLocalRawBrightness(eye));
+        float brightness = Math.clamp(1.0F - light, 0.0F, 1.0F);
+        ClientHud.INSTANCE.setVignette(game, brightness);
+        return brightness;
     }
 }

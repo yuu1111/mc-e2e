@@ -5,7 +5,12 @@ dependencies {
     modImplementation "net.fabricmc:fabric-loader:${fabric_loader}"
     modImplementation "net.fabricmc.fabric-api:fabric-api:${nodeDependency}"
 }
-tasks.named('verifyArtifacts') { archive = tasks.named('remapJar').flatMap { it.archiveFile } }
+processResources {
+    from('../src/neo/resources/data/mce2e121/structure/mce2e121.empty.nbt') {
+        into 'data/mce2e121/structure'
+        rename { 'empty.nbt' }
+    }
+}
 
 def logConfig = rootProject.file('packages/fabric/log4j2.xml')
 def runtime = sourceSets.main.runtimeClasspath

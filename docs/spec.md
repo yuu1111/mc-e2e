@@ -14,7 +14,7 @@ Minecraft 26.4.1 / NeoForge 26.4.1.5-beta / Fabric Loader 0.20.1 / Fabric API 0.
 
 [mc-multiver](https://github.com/yuu1111/mc-multiver/tree/6d40874ac2acc4aa35f0dda4bf757cca1ce1736e) を兄弟ディレクトリ `../mc-multiver` に置く。場所を変更する場合は `ORG_GRADLE_PROJECT_multiverRoot` に絶対パスを指定する。`./gradlew verifyAll build :packages:runner-cli:runnerJar` でノードの検査とランナーの組み立てを行う。`26.4.1-neoforge` は client・server・test-mod、`26.4.1-fabric` は Fabric の統合プロジェクトを `node` で束ねる。プロトコルとランナーはゲームに依存しない共有プロジェクト。
 
-新しい版を追加するときは、先に mc-multiver のプロファイルと実 JAR のリネーム表を更新する。次に `settings.gradle` でローダー別にノードと専用プロジェクトを宣言し、共通処理からゲーム固有の引数や登録手順を互換 API に切り出す。名前の置換だけでは扱えない型・Mixin・メタデータは版別に置く。`node` の先頭プロジェクトには生成ノードと同じ共有ソース処理が入る。`src/main` の `ClientWorld` は `ResourceKey.identifier()` を使い、1.21.1 では記号解決後に `location()` に変換する。`SectionVisibility` は `src/versions` の実装を `compat` で選ぶ。現行版は可視性も判定し、旧版はコンパイル済みかだけを返す。ローカルのソースと追加モジュールは書き換えない。IDE 用スタブは配布物に含めず、各モジュールの JAR と別途宣言したテスト Mod も検査する。新規環境で `verifyAll`、配布物比較、両ローダーのタイトル・統合・専用シナリオ、suite、drive を順に検証してから対応版を明記する。
+新しい版を追加するときは、先に mc-multiver のプロファイルと実 JAR のリネーム表を更新する。次に `settings.gradle` でローダー別にノードと専用プロジェクトを宣言し、共通処理からゲーム固有の引数や登録手順を互換 API に切り出す。名前の置換だけでは扱えない型・Mixin・メタデータは版別に置く。`node` の先頭プロジェクトには生成ノードと同じ共有ソース処理が入る。`src/main` の `ClientWorld` は `ResourceKey.identifier()` を使い、1.21.1 では記号解決後に `location()` に変換する。`SectionVisibility` は `src/versions` の実装を `compat` で選ぶ。現行版は可視性も判定し、旧版はコンパイル済みかだけを返す。`ClientWorld` の描画キュー取得と目の位置の明るさ計算も共有する。旧版では `sectionRenderDispatcher()` を `getSectionRenderDispatcher()` に、`Lightmap` を `LightTexture` に変換する。画面参照・通知消去・ビネット設定はフィールドとメソッドの違いに加えて所有オブジェクトが違うため、`ClientHud` の実装を `src/versions` で切り替える。ローカルのソースと追加モジュールは書き換えない。IDE 用スタブは配布物に含めず、各モジュールの JAR と別途宣言したテスト Mod も検査する。新規環境で `verifyAll`、配布物比較、両ローダーのタイトル・統合・専用シナリオ、suite、drive を順に検証してから対応版を明記する。
 
 <a id="bridge121"></a>
 ### Minecraft 1.21.1
@@ -38,9 +38,13 @@ unset MCE2E_MINECRAFT
 [統合](../packages/scenario/1.21.1/integrated.json) と [専用](../packages/scenario/1.21.1/dedicated.json) は同じ fixture でレバーと設置後のブロックを照合し、砂が落ちる GameTest の成功イベントを待つ。既存の `gameplay-integrated`・`gameplay-dedicated`、採掘、録画 3 例、タイトルの drive 操作も対象。
 [パック試験](../packages/scenario/1.21.1/packs-integrated.json) はデータ形式 48、リソース形式 34 を指定し、ロード関数、部品の値による素材の受理・拒否、完成品を確認する。`--test-mod` は版別の機械・メニューと通信を有効にする。Fabric の開発環境では名前付き JAR、配布クライアントでは intermediary JAR を使う。
 
-[描画推論](../packages/scenario/1.21.1/render-menu.json) は文字・スプライト・矩形・アイテム・ツールチップとスロット操作を検証する。[固定画像](../packages/scenario/1.21.1/visual.json) は両ローダーで同じ旧版専用の 1280×720 基準を読む。`drive shot --stage world` は地形描画後、`ui` は透過ターゲットへの GUI 再描画、`final` は合成後を取得する。`all` は同じフレームから 3 枚を保存する。UI はビネット・パノラマ・背景ぼかしを除く。直接 OpenGL を使う Mod や独自の描画イベントは再現できない場合がある。
+[描画推論](../packages/scenario/1.21.1/render-menu.json) は文字・スプライト・矩形・アイテム・ツールチップとスロット操作を検証する。[固定画像](../packages/scenario/1.21.1/visual.json) は両ローダーで同じ旧版専用の 1280×720 基準を読む。`drive shot --stage world` は地形描画後、`ui` は透過ターゲットへの GUI 再描画、`final` は合成後を取得する。`all` は同じフレームから 3 枚を保存する。UI はビネット・パノラマ・背景ぼかしを除く。UI 再描画中は描画スレッドで `getMainRenderTarget()` が透過先を返す。NeoForge の `ScreenEvent.Render.Post` と Fabric の `afterRender` も再生する。
 
-配布クライアントは次の手順で起動する。`--gradle-launch` とは併用しない。専用サーバーは開発版を使う。旧版の外部 Mod は 26.4.1 と別に保存する。JEI は両ローダー、Mekanism は公式の旧版配布がある NeoForge が対象。
+[旧版の分離試験](../scripts/check-layers121.py) はテスト Mod の画面イベントと、描画先を毎回取得して `glScissor` と `glClear` を呼ぶ描画が UI と最終画像にだけ現れることを検査する。一方、以前保存したメインのフレームバッファへ直接書いた色は最終画像には残るが UI に入らない。コールバックごとに色を変える描画も、再描画時にもう一度呼ばれるため `all` 内の UI と最終画像で色が違う。参照の差し替えでは既存のハンドルや外部状態を巻き戻せない。背景との演算に依存するブレンドにも単独の UI としての再現保証はない。
+
+[現行版の分離試験](../scripts/check-layers26.py) は Vulkan の GUI 描画範囲に登録したローダー別 HUD でクリップ・半透明・最終合成を確認する。範囲外の独自コマンドは対象外。両試験とも Pillow を用意し `python3 scripts/check-layers121.py --loader both` または `python3 scripts/check-layers26.py --loader both` を使う。
+
+配布クライアントは次の手順で起動する。`--gradle-launch` とは併用しない。この例は統合ワールドで動かす。旧版の外部 Mod は 26.4.1 と別に保存する。JEI は両ローダー、Mekanism は公式の旧版配布がある NeoForge が対象。
 
 ```bash
 export MCE2E_MINECRAFT=1.21.1
@@ -180,7 +184,7 @@ try {
 <!-- generated:drive -->
 
 - `skill` この手順を表示 (help, --help も可)
-- `start` [--loader neoforge|fabric] [--headless] [--test-mod] [--server integrated|dedicated] [--fixture FILE] [--config-from ID] [--run-id ID] [--gradle-launch | --production-client FILE]
+- `start` [--loader neoforge|fabric] [--headless] [--test-mod] [--server integrated|dedicated] [--fixture FILE] [--config-from ID] [--run-id ID] [--gradle-launch | [--production-client FILE] [--production-server FILE]]
 - `list` 接続可能なプロファイルを列挙
 - `pages` --sprite 次ページの画像ID。先頭から最終ページまで進み、ページ別と合計のアイテム件数、素材別の推定件数とその他の GUI 描画件数を返す。
 - `infer` セレクタなしで画面全体を読む。--kind / --sprite / --material / --fluid / --item / --inventory / --accepts / --narration / --type / --background / --cell / --count / --page / --slot / --label-key / --text / --id / --path / --x と --y で絞る。--op read|hover|click（既定 read）。--all で全一致、--index で 0 始まりの候補、--center で描画領域の中心を操作。
@@ -247,6 +251,8 @@ try {
 ## 外部 Mod を使う例：JEI と Mekanism
 
 Fabric では `python scripts/fetch-mods.py --loader fabric` で JEI、MezzConfig、MezzConfig GUI を `artifacts/mods-fabric` に取得する。`MCE2E_MODS_DIR=artifacts/mods-fabric` と `--loader fabric` を併用する。Loader と Fabric API はランナー側で用意する。ローダーの違う配布物を混ぜない。
+
+画面名が `RecipesGui` でも、その画面の最初の描画前は素材が空になり得る。JEI のレシピ・用途を開くときは R または U の応答で画面名を確認し、2 フレームの完了を最長 5 秒待つ。その後に一度だけ推論し、画面名と打ち切りの有無、ツルハシの場合は素材セル・個数と出力も同じ結果から照合する。不一致時に再取得しない。
 
 [JEI の操作例](../scripts/drive-jei-mekanism.py) は次のコマンドで実行する。棒の用途一覧は順序が固定されないため、アカシアの柵 3 個が見つかるまでページを送る。Mekanism を含む検証は NeoForge 専用。
 
@@ -413,6 +419,7 @@ Options:
   --loader neoforge|fabric  Select mod loader (default: neoforge)
   --suite <file>            Restart when the fixture or server mode changes
   --production-client <file> Load agents from jars using a trusted production Java argument file
+  --production-server <file> Launch the dedicated server from jars using a trusted Java argument file
   --gradle-launch           Use Gradle run tasks instead of direct Java launch
   --continue-on-failure       Continue remaining suite scenarios after a failure
   --update-snapshots        Create or overwrite missing/mismatched snapshots
@@ -472,7 +479,35 @@ java -jar $jar run --loader fabric --headless --test-mod `
   --production-client artifacts/production-fabric/client.args
 ```
 
-ランナーはプロファイルの `client/mods/` に NeoForge なら両 Mod、Fabric なら両エージェントをまとめた jar をコピーする。Fabric は公式プロファイルの可変日時を除いた内容と各配布物のハッシュを照合し、独立した Minecraft、Loader、ライブラリで KnotClient を起動する。Fabric API は引数ファイルから読み込む。DevLaunch や Mod のクラスディレクトリを使わない。アセットのみ開発環境のキャッシュを再利用する。指定ファイルは Java の起動オプションを含むため、自分で生成したものだけを使う。公式ランチャーの GUI、アカウント認証、オンライン接続は検証しない。専用サーバー側は従来の直接起動になる。NeoForge の配布環境では `neoforge.enableGameTest` だけではテストが進まない。NeoForge が GameTest を進めない場合に限り、サーバーエージェントが通常進行中の tick の末尾で `GameTestTicker` を呼ぶ。
+ランナーはプロファイルの `client/mods/` に NeoForge なら両 Mod、Fabric なら両エージェントをまとめた jar をコピーする。Fabric は公式プロファイルの可変日時を除いた内容と各配布物のハッシュを照合し、独立した Minecraft、Loader、ライブラリで KnotClient を起動する。Fabric API は引数ファイルから読み込む。DevLaunch や Mod のクラスディレクトリを使わない。アセットのみ開発環境のキャッシュを再利用する。指定ファイルは Java の起動オプションを含むため、自分で生成したものだけを使う。公式ランチャーの GUI、アカウント認証、オンライン接続は検証しない。`--production-server` を省略した専用サーバーは開発環境の直接起動になる。NeoForge の配布環境では `neoforge.enableGameTest` だけではテストが進まない。NeoForge が GameTest を進めない場合に限り、サーバーエージェントが通常進行中の tick の末尾で `GameTestTicker` を呼ぶ。
+
+`--production-server FILE` は専用サーバーだけを配布版で起動する。`--production-client FILE` を併記すれば両側とも配布版になる。`--gradle-launch` とは排他。専用シナリオを含まない実行ではサーバー指定を拒否し、混合 suite では専用グループだけに適用する。`drive start` では `--server dedicated` と併用する。Java 引数ファイルはコードの実行を許すため、自分で準備したものだけを指定する。専用サーバーの起動には Minecraft EULA への同意が必要。
+
+次の例はビルド後、Java 25 を既定とし、`JDK21` に旧版 JDK を指定した環境で実行する。NeoForge では公式インストーラからサーバーを構築する。Fabric ではサーバー用プロファイル・公式バンドル・API を使い `KnotServer` を起動する。プロファイルの `server/mods` には現行 NeoForge の場合サーバー用 JAR、他は統合 JAR を置く。`--test-mod` を指定するとテスト用 JAR も置く。旧版 Fabric の配布側は intermediary 版を使う。
+
+```bash
+set -e
+jar=(packages/runner-cli/build/libs/runner-cli-*-all.jar)
+for mc in 26.4.1 1.21.1; do
+  jdk=java; suffix=; scenario=examples/gametest-dedicated
+  if [ "$mc" = 1.21.1 ]; then
+    jdk="$JDK21/bin/java"; suffix=-1.21.1; scenario=1.21.1/dedicated
+  fi
+  for loader in neoforge fabric; do
+    dir=artifacts/production
+    if [ "$loader" = fabric ]; then dir=$dir-fabric; fi
+    dir=$dir$suffix
+    prepare=(python3 scripts/prepare-production.py --loader "$loader" --minecraft "$mc" --java "$jdk")
+    "${prepare[@]}"
+    "${prepare[@]}" --server
+    MCE2E_MINECRAFT=$mc java -jar "$jar" run --loader "$loader" --test-mod --headless \
+      --production-server "$dir/server.args" --production-client "$dir/client.args" \
+      --scenario "packages/scenario/$scenario.json"
+  done
+done
+```
+
+1.21.1 では開発環境で有効になるテスト登録と tick が配布環境で働かない場合がある。起動時に不足したテストだけを補い、Fabric の空構造物には名前空間を明示する。本体がテストを進めていない通常 tick に限ってサーバー側でテストを進める。
 
 ### ワールド設定をまとめて試す
 

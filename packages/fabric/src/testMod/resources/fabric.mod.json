@@ -7,6 +7,9 @@
   "entrypoints": {
     "main": [
       "dev.mce2e.testmod.TestMod"
+    ],
+    "client": [
+      "dev.mce2e.testmod.TestMod${'$'}Client"
     ]
   },
   "depends": {
