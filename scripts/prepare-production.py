@@ -11,24 +11,48 @@ import tempfile
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from typing import NamedTuple
 
 REPO = Path(__file__).resolve().parents[1]
-ROOT = REPO / "artifacts/production"
-CLIENT = ROOT / "client"
-LIBRARIES = CLIENT / "libraries"
-MC = "26.4.1"
-VERSION = "26.4.1.5-beta"
-NEO = f"neoforge-{VERSION}"
-INSTALLER_SHA256 = "dc46bd565faaaaba090e622605b532739720dd5fc05ce8a8018dc8efefcbaa1e"
-BASE_SHA1 = "2e78ccd27d8b41f8450ba452a9d47689ee544578"
-PROFILE_SHA1 = "ed4eb5cbcc2d7a7f95b2824636749487bba2bbbe"
-FABRIC_ROOT = REPO / "artifacts/production-fabric"
 FABRIC_LOADER = "0.20.1"
-FABRIC_API = "0.170.1+26.4.1"
 FABRIC_MAVEN = "https://maven.fabricmc.net/"
-FABRIC_PROFILE_SHA256 = "f1584f648c8beba6409d19561a64696b9452a6f085383edaaaaf54d6ab714621"
 FABRIC_LOADER_SHA256 = "d0c5a082e07410aaff9de7ab196aa6b4236002870f9ba3ad5c1260fcce5110ad"
-FABRIC_API_SHA256 = "f12968c58ba86ada3840f3cab59db7e695974498b7aa85f7b8c759201a1f977b"
+
+
+class Release(NamedTuple):
+    minecraft: str
+    java: int
+    base_sha1: str
+    neo: str
+    installer_sha256: str
+    profile_sha1: str
+    fabric_api: str
+    api_sha256: str
+    fabric_profile_sha256: str
+    intermediary_sha256: str = ""
+
+    def root(self, loader: str) -> Path:
+        suffix = "-fabric" if loader == "fabric" else ""
+        if self.minecraft != "26.4.1":
+            suffix += "-" + self.minecraft
+        return REPO / "artifacts" / ("production" + suffix)
+
+
+CURRENT = Release(
+    "26.4.1", 25, "2e78ccd27d8b41f8450ba452a9d47689ee544578", "26.4.1.5-beta",
+    "dc46bd565faaaaba090e622605b532739720dd5fc05ce8a8018dc8efefcbaa1e",
+    "ed4eb5cbcc2d7a7f95b2824636749487bba2bbbe", "0.170.1+26.4.1",
+    "f12968c58ba86ada3840f3cab59db7e695974498b7aa85f7b8c759201a1f977b",
+    "f1584f648c8beba6409d19561a64696b9452a6f085383edaaaaf54d6ab714621",
+)
+LEGACY = Release(
+    "1.21.1", 21, "467f556e32880aa59b8eb2d209e83d96202cf94a", "21.1.269",
+    "055acc0e97ab089923f47359a3d1395e11a5e571fe152ace0af1f27745d3696c",
+    "733647e2fa285d4960626d09bb75fb2749810683", "0.116.19+1.21.1",
+    "45eaea339da225d036151f1781566fd57359679f565e4677e040e448617db86d",
+    "700c0bd619805246f3146c7cccbcae6e822f403e45cea99ece1b4e65812128b4",
+    "6059157dfb4a536ec151697004f74f6004b7d346b289c2f89849e0e585aa36fa",
+)
 
 
 def verify(path: Path, expected: str, algorithm: str = "sha1") -> None:
@@ -50,31 +74,33 @@ def fetch(path: Path, url: str, expected: str, algorithm: str = "sha1") -> None:
         temp.replace(path)
 
 
-def install(java: Path) -> None:
+def install(java: Path, release: Release, root: Path) -> None:
+    client = root / "client"
     fetch(
-        ROOT / "installer.jar",
-        f"https://maven.neoforged.net/releases/net/neoforged/neoforge/{VERSION}/{NEO}-installer.jar",
-        INSTALLER_SHA256,
+        root / "installer.jar",
+        f"https://maven.neoforged.net/releases/net/neoforged/neoforge/{release.neo}/neoforge-{release.neo}-installer.jar",
+        release.installer_sha256,
         "sha256",
     )
-    (CLIENT / "launcher_profiles.json").write_text('{"profiles":{}}\n', encoding="utf-8")
+    (client / "launcher_profiles.json").write_text('{"profiles":{}}\n', encoding="utf-8")
     env = os.environ.copy()
     for key in ("HOME", "APPDATA", "LOCALAPPDATA", "USERPROFILE"):
-        env[key] = str(ROOT)
+        env[key] = str(root)
     for key in ("JAVA_TOOL_OPTIONS", "JDK_JAVA_OPTIONS", "_JAVA_OPTIONS"):
         env.pop(key, None)
-    log, err = ROOT / "install.log", ROOT / "install.err"
+    log, err = root / "install.log", root / "install.err"
     with log.open("wb") as stdout, err.open("wb") as stderr:
         result = subprocess.run(
             [java, "-Duser.home=.", "-jar", "installer.jar", "--installClient", "client"],
-            cwd=ROOT, env=env, stdout=stdout, stderr=stderr,
+            cwd=root, env=env, stdout=stdout, stderr=stderr,
         )
     if result.returncode:
         raise RuntimeError(f"NeoForge installation failed; see {log} and {err}")
 
 
-def assets_root(index: dict) -> Path:
-    props = REPO / "packages/agent-client/build/moddev/minecraft_assets.properties"
+def assets_root(index: dict, release: Release) -> Path:
+    project = "bridge121/neo" if release.minecraft == "1.21.1" else "agent-client"
+    props = REPO / "packages" / project / "build/moddev/minecraft_assets.properties"
     for line in props.read_text(encoding="utf-8").splitlines():
         if line.startswith("assets_root="):
             value = line.split("=", 1)[1]
@@ -104,9 +130,9 @@ def compatible(lib: dict, system: str) -> bool:
     return allowed
 
 
-def fabric_profile(path: Path) -> dict:
+def fabric_profile(path: Path, release: Release) -> dict:
     if not path.exists():
-        url = f"https://meta.fabricmc.net/v2/versions/loader/{MC}/{FABRIC_LOADER}/profile/json"
+        url = f"https://meta.fabricmc.net/v2/versions/loader/{release.minecraft}/{FABRIC_LOADER}/profile/json"
         with urllib.request.urlopen(url, timeout=120) as response:
             profile = json.load(response)
         # Fabric Meta regenerates timestamps even for an unchanged loader release.
@@ -117,29 +143,35 @@ def fabric_profile(path: Path) -> dict:
         with tempfile.TemporaryDirectory(dir=path.parent) as directory:
             temp = Path(directory) / path.name
             temp.write_bytes(canonical)
-            verify(temp, FABRIC_PROFILE_SHA256, "sha256")
+            verify(temp, release.fabric_profile_sha256, "sha256")
             temp.replace(path)
-    verify(path, FABRIC_PROFILE_SHA256, "sha256")
+    verify(path, release.fabric_profile_sha256, "sha256")
     return json.loads(path.read_bytes())
 
 
-def prepare_fabric(system: str) -> None:
-    client = FABRIC_ROOT / "client"
+def prepare_fabric(system: str, release: Release) -> None:
+    root = release.root("fabric")
+    client = root / "client"
     libraries = client / "libraries"
-    vanilla = client / "versions" / MC / f"{MC}.json"
-    fetch(vanilla, f"https://piston-meta.mojang.com/v1/packages/{BASE_SHA1}/{MC}.json", BASE_SHA1)
+    vanilla = client / "versions" / release.minecraft / f"{release.minecraft}.json"
+    fetch(vanilla, f"https://piston-meta.mojang.com/v1/packages/{release.base_sha1}/{release.minecraft}.json", release.base_sha1)
     base = json.loads(vanilla.read_bytes())
-    loader = fabric_profile(client / "versions" / f"fabric-loader-{FABRIC_LOADER}-{MC}.json")
+    loader = fabric_profile(client / "versions" / f"fabric-loader-{FABRIC_LOADER}-{release.minecraft}.json", release)
     jar = vanilla.with_suffix(".jar")
     game = base["downloads"]["client"]
-    api = f"net/fabricmc/fabric-api/fabric-api/{FABRIC_API}/fabric-api-{FABRIC_API}.jar"
+    api = f"net/fabricmc/fabric-api/fabric-api/{release.fabric_api}/fabric-api-{release.fabric_api}.jar"
     downloads = [(jar, game["url"], game["sha1"], "sha1"),
-                 (libraries / api, FABRIC_MAVEN + api, FABRIC_API_SHA256, "sha256")]
+                 (libraries / api, FABRIC_MAVEN + api, release.api_sha256, "sha256")]
     paths = []
     for lib in loader["libraries"]:
         group, name, version = lib["name"].split(":")
         relative = f"{group.replace('.', '/')}/{name}/{version}/{name}-{version}.jar"
-        checksum = FABRIC_LOADER_SHA256 if name == "fabric-loader" else lib["sha256"]
+        if name == "fabric-loader":
+            checksum = FABRIC_LOADER_SHA256
+        elif name == "intermediary":
+            checksum = release.intermediary_sha256
+        else:
+            checksum = lib["sha256"]
         downloads.append((libraries / relative, lib["url"] + relative, checksum, "sha256"))
         paths.append((libraries / relative).as_posix())
     for lib in base["libraries"]:
@@ -151,44 +183,53 @@ def prepare_fabric(system: str) -> None:
     with ThreadPoolExecutor(max_workers=6) as pool:
         for job in [pool.submit(fetch, *entry) for entry in downloads]:
             job.result()
-    log_config = FABRIC_ROOT / "log4j2.xml"
+    log_config = root / "log4j2.xml"
     shutil.copyfile(REPO / "packages/fabric/log4j2.xml", log_config)
     jvm = [*loader["arguments"]["jvm"], f"-Dlog4j.configurationFile={log_config.as_uri()}",
            f"-Dfabric.addMods={(libraries / api).as_posix()}"]
-    write_launch(FABRIC_ROOT, base["assetIndex"], loader, paths, jar, jvm, loader["id"])
+    if release == LEGACY:
+        jvm.append("-Dfabric-api.gametest.command=true")
+    write_launch(root, base["assetIndex"], loader, paths, jar, jvm, loader["id"], release)
 
 
-def prepare(java: Path, system: str) -> None:
-    CLIENT.mkdir(parents=True, exist_ok=True)
-    vanilla = CLIENT / "versions" / MC / f"{MC}.json"
+def prepare(java: Path, system: str, release: Release) -> None:
+    root = release.root("neoforge")
+    client = root / "client"
+    libraries = client / "libraries"
+    neo = f"neoforge-{release.neo}"
+    client.mkdir(parents=True, exist_ok=True)
+    vanilla = client / "versions" / release.minecraft / f"{release.minecraft}.json"
     jar = vanilla.with_suffix(".jar")
-    profile = CLIENT / "versions" / NEO / f"{NEO}.json"
+    profile = client / "versions" / neo / f"{neo}.json"
     if not profile.exists():
-        install(java)
-    verify(vanilla, BASE_SHA1)
-    verify(profile, PROFILE_SHA1)
+        install(java, release, root)
+    verify(vanilla, release.base_sha1)
+    verify(profile, release.profile_sha1)
     base = json.loads(vanilla.read_bytes())
     loader = json.loads(profile.read_bytes())
     verify(jar, base["downloads"]["client"]["sha1"])
-    for artifact, suffix in (("minecraft-client-patched", ""), ("neoforge", "-universal")):
-        folder = LIBRARIES / "net/neoforged" / artifact / VERSION
-        if not (folder / f"{artifact}-{VERSION}{suffix}.jar").is_file():
+    patched = ("neoforge", "-client") if release.minecraft == "1.21.1" else ("minecraft-client-patched", "")
+    for artifact, suffix in (patched, ("neoforge", "-universal")):
+        folder = libraries / "net/neoforged" / artifact / release.neo
+        if not (folder / f"{artifact}-{release.neo}{suffix}.jar").is_file():
             raise ValueError(f"Missing installed {artifact}")
 
     paths = []
     for lib in loader["libraries"] + base["libraries"]:
         if compatible(lib, system):
             download = lib["downloads"]["artifact"]
-            path = LIBRARIES / download["path"]
+            path = libraries / download["path"]
             fetch(path, download.get("url", ""), download["sha1"])
             paths.append(path.as_posix())
-    jvm = [arg.replace("${library_directory}", LIBRARIES.as_posix()) for arg in loader["arguments"]["jvm"]]
-    write_launch(ROOT, base["assetIndex"], loader, paths, jar, jvm, NEO)
+    jvm = [arg.replace("${library_directory}", libraries.as_posix())
+              .replace("${classpath_separator}", os.pathsep)
+              .replace("${version_name}", release.minecraft) for arg in loader["arguments"]["jvm"]]
+    write_launch(root, base["assetIndex"], loader, paths, jar, jvm, neo, release)
 
 
 def write_launch(root: Path, index: dict, loader: dict, paths: list[str], jar: Path,
-                 jvm: list[str], version: str) -> None:
-    assets = assets_root(index)
+                 jvm: list[str], version: str, release: Release) -> None:
+    assets = assets_root(index, release)
     paths.append(jar.as_posix())
     classpath = os.pathsep.join(dict.fromkeys(paths))
     launch = [
@@ -210,8 +251,10 @@ def write_launch(root: Path, index: dict, loader: dict, paths: list[str], jar: P
 def main() -> None:
     parser = argparse.ArgumentParser(description="Prepare a verified NeoForge or Fabric production client without launching Minecraft.")
     parser.add_argument("--loader", choices=("neoforge", "fabric"), default="neoforge")
-    parser.add_argument("--java", default="java", help="Java 25 executable (default: java on PATH)")
+    parser.add_argument("--minecraft", choices=(CURRENT.minecraft, LEGACY.minecraft), default=CURRENT.minecraft)
+    parser.add_argument("--java", default="java", help="Java executable for the selected Minecraft release")
     args = parser.parse_args()
+    release = CURRENT if args.minecraft == CURRENT.minecraft else LEGACY
     system = platform.system().lower()
     if system not in ("windows", "linux") or platform.machine().lower() not in ("amd64", "x86_64"):
         parser.error("Windows or Linux x64 is required")
@@ -220,12 +263,12 @@ def main() -> None:
         parser.error(f"Java executable not found: {args.java}")
     java = Path(executable).absolute()
     version = subprocess.run([java, "-version"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-    if version.returncode or not re.search(rb'version "25[."]', version.stdout):
-        parser.error("Java 25 is required")
+    if version.returncode or not re.search(rf'version "{release.java}[."]'.encode(), version.stdout):
+        parser.error(f"Java {release.java} is required for Minecraft {release.minecraft}")
     if args.loader == "fabric":
-        prepare_fabric(system)
+        prepare_fabric(system, release)
     else:
-        prepare(java, system)
+        prepare(java, system, release)
 
 
 if __name__ == "__main__":

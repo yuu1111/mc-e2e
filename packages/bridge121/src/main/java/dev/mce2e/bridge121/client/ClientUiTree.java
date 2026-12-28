@@ -30,7 +30,7 @@ final class ClientUiTree {
 
     static Api.ScreenSnapshot snapshot(Screen screen) {
         Api.UiNode root = node(screen, "screen", true, Collections.newSetFromMap(new IdentityHashMap<>()));
-        return new Api.ScreenSnapshot(screen.getClass().getSimpleName(), screen.getTitle().getString(), screen.width, screen.height, root);
+        return new Api.ScreenSnapshot(ClientUiTree.screenName(screen), screen.getTitle().getString(), screen.width, screen.height, root);
     }
 
     private static Api.UiNode node(GuiEventListener element, String path, boolean root, Set<GuiEventListener> visiting) {
@@ -171,6 +171,23 @@ final class ClientUiTree {
             return "literal";
         }
         return "other";
+    }
+
+    static String screenName(Object screen) {
+        Class<?> type = screen.getClass();
+        if (type == net.minecraft.client.gui.screens.TitleScreen.class) return "TitleScreen";
+        if (type == net.minecraft.client.gui.screens.PauseScreen.class) return "PauseScreen";
+        if (type == net.minecraft.client.gui.screens.options.OptionsScreen.class) return "OptionsScreen";
+        if (type == net.minecraft.client.gui.screens.inventory.InventoryScreen.class) return "InventoryScreen";
+        if (type == net.minecraft.client.gui.screens.inventory.ContainerScreen.class) return "ContainerScreen";
+        if (type == net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen.class) return "CreativeModeInventoryScreen";
+        if (type == net.minecraft.client.gui.screens.inventory.CraftingScreen.class) return "CraftingScreen";
+        if (type == net.minecraft.client.gui.screens.inventory.FurnaceScreen.class) return "FurnaceScreen";
+        if (type == net.minecraft.client.gui.screens.worldselection.SelectWorldScreen.class) return "SelectWorldScreen";
+        if (type == net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen.class) return "JoinMultiplayerScreen";
+        if (type == net.minecraft.client.gui.screens.ChatScreen.class) return "ChatScreen";
+        if (type == net.minecraft.client.gui.screens.LoadingOverlay.class) return "LoadingOverlay";
+        return type.getSimpleName();
     }
 
     static String typeName(Class<?> type) {

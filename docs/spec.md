@@ -12,9 +12,9 @@ Minecraft 26.4.1 / NeoForge 26.4.1.5-beta / Fabric Loader 0.20.1 / Fabric API 0.
 
 <!-- end:environment -->
 
-[mc-multiver](https://github.com/yuu1111/mc-multiver/tree/45e6538ddca3ced84a388008ddd8a00a85461a08) を兄弟ディレクトリ `../mc-multiver` に置く。場所を変更する場合は `ORG_GRADLE_PROJECT_multiverRoot` に絶対パスを指定する。`./gradlew verifyAll build :packages:runner-cli:runnerJar` でノードの検査とランナーの組み立てを行う。`26.4.1-neoforge` は client・server・test-mod、`26.4.1-fabric` は Fabric の統合プロジェクトを `projectNode` で束ねる。プロトコルとランナーはゲームに依存しない共有プロジェクト。
+[mc-multiver](https://github.com/yuu1111/mc-multiver/tree/6d40874ac2acc4aa35f0dda4bf757cca1ce1736e) を兄弟ディレクトリ `../mc-multiver` に置く。場所を変更する場合は `ORG_GRADLE_PROJECT_multiverRoot` に絶対パスを指定する。`./gradlew verifyAll build :packages:runner-cli:runnerJar` でノードの検査とランナーの組み立てを行う。`26.4.1-neoforge` は client・server・test-mod、`26.4.1-fabric` は Fabric の統合プロジェクトを `node` で束ねる。プロトコルとランナーはゲームに依存しない共有プロジェクト。
 
-新しい版を追加するときは、先に mc-multiver のプロファイルと実 JAR のリネーム表を更新する。次に `settings.gradle` でローダー別にノードと専用プロジェクトを宣言し、共通処理からゲーム固有の引数や登録手順を互換 API に切り出す。名前の置換だけでは扱えない型・Mixin・メタデータは版別に置く。`projectNode` はソース変換をしないため、既存プロジェクトへ改名表が自動適用されるとは限らない。新規環境で `verifyAll`、配布物比較、両ローダーのタイトル・統合・専用シナリオ、suite、drive を順に検証してから対応版を明記する。
+新しい版を追加するときは、先に mc-multiver のプロファイルと実 JAR のリネーム表を更新する。次に `settings.gradle` でローダー別にノードと専用プロジェクトを宣言し、共通処理からゲーム固有の引数や登録手順を互換 API に切り出す。名前の置換だけでは扱えない型・Mixin・メタデータは版別に置く。`node` の先頭プロジェクトには生成ノードと同じ共有ソース処理が入る。`src/main` の `ClientWorld` は `ResourceKey.identifier()` を使い、1.21.1 では記号解決後に `location()` に変換する。`SectionVisibility` は `src/versions` の実装を `compat` で選ぶ。現行版は可視性も判定し、旧版はコンパイル済みかだけを返す。ローカルのソースと追加モジュールは書き換えない。IDE 用スタブは配布物に含めず、各モジュールの JAR と別途宣言したテスト Mod も検査する。新規環境で `verifyAll`、配布物比較、両ローダーのタイトル・統合・専用シナリオ、suite、drive を順に検証してから対応版を明記する。
 
 <a id="bridge121"></a>
 ### Minecraft 1.21.1
@@ -33,9 +33,29 @@ done
 unset MCE2E_MINECRAFT
 ```
 
-`packages/bridge121` の `neo`（NeoForge 21.1.269）と `fabric`（Fabric API 0.116.19+1.21.1）はそれぞれ両サイド用の JAR を生成する。プロトコル、フレーム計測、ログ、動画のソースを共有し、旧版の GUI・ワールド・サーバー操作を `src/main` に、起動点・登録・非表示化を `src/neo` と `src/fabric` に分ける。Fabric の配布物は remap 後の JAR。起動試験は ModDev と Loom の開発用引数を使い、配布先へのインストールは検証しない。
+`packages/bridge121` の `neo`（NeoForge 21.1.269）と `fabric`（Fabric API 0.116.19+1.21.1）はそれぞれ両サイド用の JAR を生成する。プロトコル、フレーム計測、ログ、動画のソースを共有し、旧版の GUI・ワールド・サーバー操作を `src/main` に、起動点・登録・非表示化を `src/neo` と `src/fabric` に分ける。Fabric の配布物は remap 後の JAR。既定の direct と `--gradle-launch` は開発用引数を使う。後者では各モジュールの `runBridgeClient`・`runBridgeServer` タスクから Java 21 を起動する。
 
-1.21.1 は direct 起動のみ。`--production-client`・`--gradle-launch`・`--test-mod` は拒否する。[統合](../packages/scenario/1.21.1/integrated.json) と [専用](../packages/scenario/1.21.1/dedicated.json) は同じ fixture でレバーと設置後のブロックを照合し、砂が落ちる GameTest の成功イベントを待つ。既存の `gameplay-integrated`・`gameplay-dedicated`、採掘、録画 3 例、タイトルの drive 操作も対象。画像は final の全画面と領域のみ。UI 推論はウィジェットとスロットの読み取りに限り、描画命令の解析は行わない。26.4.1 用の保存ワールド・外部 Mod・テスト Mod・専用の pack 形式や画像基準は流用しない。以下の個別機能の説明は指定がない限り 26.4.1 を対象とする。
+[統合](../packages/scenario/1.21.1/integrated.json) と [専用](../packages/scenario/1.21.1/dedicated.json) は同じ fixture でレバーと設置後のブロックを照合し、砂が落ちる GameTest の成功イベントを待つ。既存の `gameplay-integrated`・`gameplay-dedicated`、採掘、録画 3 例、タイトルの drive 操作も対象。
+[パック試験](../packages/scenario/1.21.1/packs-integrated.json) はデータ形式 48、リソース形式 34 を指定し、ロード関数、部品の値による素材の受理・拒否、完成品を確認する。`--test-mod` は版別の機械・メニューと通信を有効にする。Fabric の開発環境では名前付き JAR、配布クライアントでは intermediary JAR を使う。
+
+[描画推論](../packages/scenario/1.21.1/render-menu.json) は文字・スプライト・矩形・アイテム・ツールチップとスロット操作を検証する。[固定画像](../packages/scenario/1.21.1/visual.json) は両ローダーで同じ旧版専用の 1280×720 基準を読む。`drive shot --stage world` は地形描画後、`ui` は透過ターゲットへの GUI 再描画、`final` は合成後を取得する。`all` は同じフレームから 3 枚を保存する。UI はビネット・パノラマ・背景ぼかしを除く。直接 OpenGL を使う Mod や独自の描画イベントは再現できない場合がある。
+
+配布クライアントは次の手順で起動する。`--gradle-launch` とは併用しない。専用サーバーは開発版を使う。旧版の外部 Mod は 26.4.1 と別に保存する。JEI は両ローダー、Mekanism は公式の旧版配布がある NeoForge が対象。
+
+```bash
+export MCE2E_MINECRAFT=1.21.1
+python scripts/prepare-external121.py
+for loader in neoforge fabric; do
+  python scripts/prepare-production.py --minecraft 1.21.1 --loader "$loader" --java "$JDK21/bin/java"
+  dir=artifacts/production-1.21.1
+  if [ "$loader" = fabric ]; then dir=artifacts/production-fabric-1.21.1; fi
+  MCE2E_MODS_DIR="artifacts/mods-1.21.1/$loader" java -jar "$jar" run --headless --loader "$loader" \
+    --production-client "$dir/client.args" --scenario packages/scenario/1.21.1/external-jei.json
+done
+unset MCE2E_MINECRAFT
+```
+
+以下の個別機能の説明は指定がない限り 26.4.1 を対象とする。
 
 26.4.1 の起動には Java 25 と Vulkan 対応の描画環境が必要。`--headless` はウィンドウを隠すが、描画自体は行う。専用サーバーはループバックの開発用オフライン設定で起動し、`eula=true` を書き込む。Minecraft EULA に同意した環境でのみ実行する。
 

@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {
+      "type": "neoforge:components",
+      "items": ["minecraft:iron_pickaxe"],
+      "strict": false,
+      "fabric:type": "fabric:components",
+      "base": {"item": "minecraft:iron_pickaxe"},
+      "components": {"minecraft:damage": 200}
+    }
+  ],
+  "result": {"id": "minecraft:iron_nugget", "count": 2}
+}

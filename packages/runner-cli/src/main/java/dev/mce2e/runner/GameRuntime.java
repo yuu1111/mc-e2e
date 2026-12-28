@@ -22,14 +22,31 @@ enum GameRuntime {
         };
     }
 
-    void validateLaunch(boolean gradle, Path production, boolean testMod) {
-        if (this == MC121 && (gradle || production != null || testMod)) {
-            throw new IllegalArgumentException("Minecraft 1.21.1 supports direct launch only; "
-                    + "--gradle-launch, --production-client and --test-mod are unsupported");
-        }
+    static void validateLaunch(boolean gradle, Path production) {
         if (production != null && (gradle || !Files.isRegularFile(production))) {
             throw new IllegalArgumentException("--production-client requires a Java argument file and excludes --gradle-launch");
         }
+    }
+
+    private static String module(RunnerOptions.Loader loader) {
+        return loader == RunnerOptions.Loader.FABRIC ? "fabric" : "neo";
+    }
+
+    String gradleTask(RunnerOptions.Loader loader, String side) {
+        if (this == MC121) return ":packages:bridge121:" + module(loader) + ":runBridge" + side;
+        String project = loader == RunnerOptions.Loader.FABRIC ? "fabric" : "agent-" + side.toLowerCase(Locale.ROOT);
+        return ":packages:" + project + ":run" + side;
+    }
+
+    static Path bridgeJar(Path root, RunnerOptions.Loader loader, String version) {
+        String module = module(loader);
+        return root.resolve("packages/bridge121/" + module + "/build/libs/mce2e-1.21.1-" + module + "-" + version + ".jar");
+    }
+
+    static Path bridgeTestJar(Path root, RunnerOptions.Loader loader, boolean production) {
+        String module = module(loader);
+        String suffix = production && loader == RunnerOptions.Loader.FABRIC ? "-intermediary" : "";
+        return root.resolve("packages/bridge121/" + module + "/build/libs/mce2e-test-1.21.1-" + module + suffix + ".jar");
     }
 
     Path javaExecutable(Map<String, String> env) throws IOException {

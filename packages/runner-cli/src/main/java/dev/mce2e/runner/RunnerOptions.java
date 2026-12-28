@@ -31,7 +31,7 @@ public record RunnerOptions(
         Loader loader
 ) {
     public RunnerOptions {
-        GameRuntime.selected().validateLaunch(gradleLaunch, productionClient, testMod);
+        GameRuntime.validateLaunch(gradleLaunch, productionClient);
     }
 
     public enum Loader {
@@ -214,6 +214,9 @@ public record RunnerOptions(
     List<Path> productionMods() throws IOException {
         if (productionClient == null) return List.of();
         String version = modVersion();
+        if (GameRuntime.selected() == GameRuntime.MC121) {
+            return List.of(GameRuntime.bridgeJar(repoRoot, loader, version));
+        }
         if (loader == Loader.FABRIC) {
             return List.of(repoRoot.resolve("packages/fabric/build/libs/mce2e-fabric-" + version + ".jar"));
         }
@@ -221,8 +224,11 @@ public record RunnerOptions(
                 "packages/agent-" + side + "/build/libs/mce2e-" + side + "-" + version + ".jar")).toList();
     }
 
-    Path testModJar() throws IOException {
+    Path testModJar(boolean client) throws IOException {
         if (!testMod) return null;
+        if (GameRuntime.selected() == GameRuntime.MC121) {
+            return GameRuntime.bridgeTestJar(repoRoot, loader, client && productionClient != null);
+        }
         return repoRoot.resolve(loader == Loader.FABRIC
                 ? "packages/fabric/build/libs/mce2e-test-fabric-" + modVersion() + ".jar"
                 : "packages/test-mod/build/libs/mce2e-test.jar");
@@ -239,7 +245,10 @@ public record RunnerOptions(
         if (suitePath != null) protectInput(suitePath);
         if (productionClient != null) protectInput(productionClient);
         for (Path jar : productionMods()) protectInput(jar);
-        if (testMod) protectInput(testModJar());
+        if (testMod) {
+            protectInput(testModJar(true));
+            protectInput(testModJar(false));
+        }
         if (GameRuntime.selected() == GameRuntime.MC121) protectInput(GameRuntime.bridgeDirect(repoRoot));
         else if (loader == Loader.FABRIC) protectInput(repoRoot.resolve("packages/fabric/build/direct"));
         if (templateOutput != null) protectInput(FixtureManager.templateRoot(this).resolve(templateOutput));

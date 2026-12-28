@@ -151,13 +151,24 @@ public class SpecificationTest {
         try (var file = Files.newBufferedReader(root.resolve("gradle.properties"))) {
             properties.load(file);
         }
-        var pinned = java.util.Map.of("MC", "minecraft_version", "VERSION", "neo_version",
-                "FABRIC_LOADER", "fabric_loader", "FABRIC_API", "fabric_api");
-        for (var entry : pinned.entrySet()) {
-            String value = extract(root, "scripts/prepare-production.py",
-                    "(?m)^" + entry.getKey() + " = \"([^\"]+)\"$");
-            assertEquals(properties.getProperty(entry.getValue()), value, entry.getKey());
+        String script = "scripts/prepare-production.py";
+        assertEquals(properties.getProperty("fabric_loader"), extract(root, script, "(?m)^FABRIC_LOADER = \"([^\"]+)\"$"));
+        var releases = Pattern.compile("(?s)(CURRENT|LEGACY) = Release[(](.*?)[)]").matcher(read(root.resolve(script)));
+        var versions = new java.util.HashSet<String>();
+        while (releases.find()) {
+            var values = Pattern.compile("\"([^\"]+)\"").matcher(releases.group(2)).results().map(m -> m.group(1)).toList();
+            if (releases.group(1).equals("CURRENT")) {
+                assertEquals(properties.getProperty("minecraft_version"), values.get(0));
+                assertEquals(properties.getProperty("neo_version"), values.get(2));
+                assertEquals(properties.getProperty("fabric_api"), values.get(5));
+            } else {
+                String settings = read(root.resolve("settings.gradle"));
+                assertTrue(settings.contains("node('" + values.get(0) + "', dev.mcmultiver.Loader.NEOFORGE, '" + values.get(2) + "'"));
+                assertTrue(settings.contains("node('" + values.get(0) + "', dev.mcmultiver.Loader.FABRIC, '" + values.get(5) + "'"));
+            }
+            versions.add(releases.group(1));
         }
+        assertEquals(java.util.Set.of("CURRENT", "LEGACY"), versions);
         return "Minecraft " + properties.getProperty("minecraft_version") + " / NeoForge "
                 + properties.getProperty("neo_version") + " / Fabric Loader " + properties.getProperty("fabric_loader")
                 + " / Fabric API " + properties.getProperty("fabric_api") + " / Java "

@@ -20,7 +20,7 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
           repository: yuu1111/mc-multiver
-          ref: 45e6538ddca3ced84a388008ddd8a00a85461a08
+          ref: 6d40874ac2acc4aa35f0dda4bf757cca1ce1736e
           path: build/mc-multiver
           persist-credentials: false
       - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
@@ -66,8 +66,10 @@ jobs:
         run: |
           jar=(packages/runner-cli/build/libs/runner-cli-*-all.jar)
           for loader in neoforge fabric; do
-            for scenario in examples/title-screen 1.21.1/integrated 1.21.1/dedicated; do
-              xvfb-run -a java -jar "$jar" run --loader "$loader" --headless \
+            for scenario in examples/title-screen 1.21.1/integrated 1.21.1/dedicated 1.21.1/packs-integrated 1.21.1/packs-dedicated 1.21.1/render-menu examples/machine-integrated; do
+              flags=()
+              if [[ $scenario == examples/machine-integrated ]]; then flags+=(--test-mod); fi
+              xvfb-run -a java -jar "$jar" run --loader "$loader" --headless "${flags[@]}" \
                 --scenario "packages/scenario/$scenario.json" --run-id "ci-121-$loader-${scenario##*/}"
             done
           done

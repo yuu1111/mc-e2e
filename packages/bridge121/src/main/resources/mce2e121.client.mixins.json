@@ -10,8 +10,15 @@
     "MouseAccess",
     "ToastAccess",
     "GuiAccess",
+    "GuiMixin",
     "TitleAccess",
-    "HandsAccess"
+    "HandsAccess",
+    "ContainerAccess",
+    "GuiDrawMixin",
+    "TooltipMixin",
+    "EditMixin",
+    "RendererMixin",
+    "ScreenMixin"
   ],
   "injectors": {
     "defaultRequire": 1

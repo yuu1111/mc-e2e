@@ -1,0 +1,32 @@
+import java.nio.file.Files
+
+def loader = project.name == 'fabric' ? 'fabric' : 'neoforge'
+def gameJava = javaToolchains.launcherFor(java.toolchain)
+def direct = parent.layout.buildDirectory.dir('direct/' + loader)
+['Client', 'Server'].each { side ->
+    def gameDir = file(providers.gradleProperty('mce2e' + side + 'GameDir').getOrElse('run/' + side.toLowerCase(Locale.ROOT)))
+    def launch = direct.get().file(side.toLowerCase(Locale.ROOT) + '.args').asFile
+    tasks.register('runBridge' + side, Exec) {
+        group = 'application'
+        dependsOn 'recordDirectInputs'
+        executable gameJava.get().executablePath.asFile
+        workingDir gameDir
+        doFirst { Files.createDirectories(gameDir.toPath()) }
+        args '@' + launch.absolutePath
+        if (side == 'Client') {
+            args '--width', providers.gradleProperty('mce2eWindowWidth').getOrElse('1280')
+            args '--height', providers.gradleProperty('mce2eWindowHeight').getOrElse('720')
+            def world = providers.gradleProperty('mce2eQuickPlayWorld').getOrElse('')
+            def address = providers.gradleProperty('mce2eQuickPlayMultiplayer').getOrElse('')
+            if (world) args '--quickPlaySingleplayer', world
+            if (address) args '--quickPlayMultiplayer', address
+            if (providers.gradleProperty('mce2eHeadless').getOrElse('false').toBoolean()) {
+                environment 'MCE2E_HEADLESS', 'true'
+                environment 'ALSOFT_DRIVERS', 'null'
+            }
+        } else {
+            args '--nogui'
+            if (providers.gradleProperty('mce2eBonusChest').getOrElse('false').toBoolean()) args '--bonusChest'
+        }
+    }
+}

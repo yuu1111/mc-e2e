@@ -32,3 +32,7 @@ neoForge {
     }
     assemble.dependsOn prepare
 }
+
+apply from: '../launch.gradle'
+
+apply from: '../test-mod.gradle'

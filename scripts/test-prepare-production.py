@@ -5,7 +5,7 @@ import json
 import os
 import sys
 import unittest
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
@@ -46,10 +46,12 @@ class ProductionClientTest(unittest.TestCase):
         with TemporaryDirectory() as folder:
             root = Path(folder) / "Fabric client"
             with (
-                patch.multiple(production, FABRIC_ROOT=root, BASE_SHA1=hashlib.sha1(manifest).hexdigest(),
-                               FABRIC_PROFILE_SHA256=hashlib.sha256(canonical).hexdigest(),
-                               FABRIC_LOADER_SHA256=hashlib.sha256(b"loader").hexdigest(),
-                               FABRIC_API_SHA256=hashlib.sha256(b"api").hexdigest()),
+                patch.object(production.Release, "root", return_value=root),
+                patch.multiple(production, FABRIC_LOADER_SHA256=hashlib.sha256(b"loader").hexdigest(),
+                               CURRENT=production.CURRENT._replace(
+                                   base_sha1=hashlib.sha1(manifest).hexdigest(),
+                                   fabric_profile_sha256=hashlib.sha256(canonical).hexdigest(),
+                                   api_sha256=hashlib.sha256(b"api").hexdigest())),
                 patch.object(production, "assets_root", return_value=Path(folder)),
                 patch("urllib.request.urlopen", side_effect=download),
                 patch.object(sys, "argv", [str(script), "--loader", "fabric"]),
@@ -74,6 +76,57 @@ class ProductionClientTest(unittest.TestCase):
                 api.write_bytes(b"tampered")
                 with self.assertRaisesRegex(ValueError, "Hash mismatch"):
                     production.main()
+
+
+    def test_legacy_neoforge_prepares_separate_verified_java21_module_path(self):
+        jar = b"1.21.1"
+        game = {"sha1": hashlib.sha1(jar).hexdigest()}
+        vanilla = json.dumps({"assetIndex": {"id": "17"}, "downloads": {"client": game}, "libraries": []}).encode()
+        loader = json.dumps({
+            "mainClass": "BootstrapLauncher", "libraries": [],
+            "arguments": {"game": [], "jvm": [
+                "-DignoreList=client-extra,${version_name}.jar",
+                "-p", "${library_directory}/a.jar${classpath_separator}${library_directory}/b.jar"]},
+        }).encode()
+        release = production.LEGACY._replace(base_sha1=hashlib.sha1(vanilla).hexdigest(),
+                                             profile_sha1=hashlib.sha1(loader).hexdigest())
+        with (
+            TemporaryDirectory() as folder,
+            patch.multiple(production, LEGACY=release, REPO=Path(folder)),
+            patch.object(production, "assets_root", return_value=Path(folder)),
+            patch.object(sys, "argv", [str(script), "--minecraft", "1.21.1"]),
+            patch("platform.system", return_value="Linux"),
+            patch("platform.machine", return_value="x86_64"),
+            patch("shutil.which", return_value="java"),
+            patch("subprocess.run") as java,
+            redirect_stderr(io.StringIO()), redirect_stdout(io.StringIO()),
+        ):
+            root = Path(folder) / "artifacts/production-1.21.1"
+            java.return_value.returncode = 0
+            java.return_value.stdout = b'openjdk version "25"'
+            with self.assertRaises(SystemExit):
+                production.main()
+            self.assertFalse(root.exists())
+            java.return_value.stdout = b'openjdk version "21.0.2"'
+            versions = root / "client/versions"
+            neo = "neoforge-" + release.neo
+            (versions / neo).mkdir(parents=True)
+            (versions / neo / (neo + ".json")).write_bytes(loader)
+            (versions / "1.21.1").mkdir()
+            (versions / "1.21.1/1.21.1.json").write_bytes(vanilla)
+            (versions / "1.21.1/1.21.1.jar").write_bytes(jar)
+            libraries = root / "client/libraries"
+            mods = libraries / "net/neoforged/neoforge" / release.neo
+            mods.mkdir(parents=True)
+            (mods / (neo + "-universal.jar")).touch()
+            with self.assertRaisesRegex(ValueError, "Missing installed"):
+                production.main()
+            (mods / (neo + "-client.jar")).touch()
+            production.main()
+            args = [json.loads(line) for line in (root / "client.args").read_text(encoding="utf-8").splitlines()]
+            self.assertIn("-DignoreList=client-extra,1.21.1.jar", args)
+            self.assertEqual(args[args.index("-p") + 1].split(os.pathsep),
+                             [(libraries / name).as_posix() for name in ("a.jar", "b.jar")])
 
 
 if __name__ == "__main__":

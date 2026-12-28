@@ -322,31 +322,23 @@ final class GameInput {
         int scan = GLFW.glfwGetKeyScancode(code);
         result.addProperty("key", name);
         int action = body.has("repeat") && body.get("repeat").getAsBoolean() ? GLFW.GLFW_REPEAT : GLFW.GLFW_PRESS;
-        if (screen != null) {
-            press = () -> {
-                screen.afterKeyboardAction();
-                return screen.keyPressed(code, scan, modifiers);
-            };
-            release = () -> mc.screen == screen && screen.keyReleased(code, scan, modifiers);
-        } else {
-            var keyboard = (KeyboardAccess) mc.keyboardHandler;
-            long window = mc.getWindow().getWindow();
-            press = () -> {
-                keyboard.mce2e$keyPress(window, code, scan, action, modifiers);
-                return true;
-            };
-            release = () -> {
-                if (mc.screen == null) keyboard.mce2e$keyPress(window, code, scan, GLFW.GLFW_RELEASE, modifiers);
-                else KeyMapping.set(key, false);
-                return true;
-            };
-        }
+        var keyboard = (KeyboardAccess) mc.keyboardHandler;
+        long window = mc.getWindow().getWindow();
+        press = () -> {
+            keyboard.mce2e$keyPress(window, code, scan, action, modifiers);
+            return true;
+        };
+        release = () -> {
+            if (mc.screen == screen) keyboard.mce2e$keyPress(window, code, scan, GLFW.GLFW_RELEASE, modifiers);
+            else KeyMapping.set(key, false);
+            return true;
+        };
         return new Input(press, release);
     }
 
     private static void finish(Minecraft mc, JsonObject result, CompletableFuture<JsonObject> done) {
         Screen after = mc.screen;
-        result.addProperty("screenAfter", after == null ? null : after.getClass().getSimpleName());
+        result.addProperty("screenAfter", after == null ? null : ClientUiTree.screenName(after));
         result.addProperty("success", true);
         result.addProperty("reason", "ok");
         done.complete(result);

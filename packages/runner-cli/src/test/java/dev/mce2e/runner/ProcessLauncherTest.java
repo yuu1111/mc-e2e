@@ -19,15 +19,33 @@ class ProcessLauncherTest {
     Path tempDir;
 
     @Test
-    void legacyLaunchRejectsCurrentOnlyModesAndUnknownVersions() throws Exception {
-        var runtime = GameRuntime.fromEnvironment(Map.of("MCE2E_MINECRAFT", "1.21.1"));
+    void productionRequiresAnArgumentFileAndExcludesGradleForBothVersions() throws Exception {
         Path production = Files.createFile(tempDir.resolve("production.args"));
-        runtime.validateLaunch(false, null, false);
-        assertThrows(IllegalArgumentException.class, () -> runtime.validateLaunch(true, null, false));
-        assertThrows(IllegalArgumentException.class, () -> runtime.validateLaunch(false, production, false));
-        assertThrows(IllegalArgumentException.class, () -> runtime.validateLaunch(false, null, true));
+        GameRuntime.validateLaunch(false, production);
+        GameRuntime.validateLaunch(true, null);
+        assertThrows(IllegalArgumentException.class, () -> GameRuntime.validateLaunch(true, production));
+        assertThrows(IllegalArgumentException.class, () -> GameRuntime.validateLaunch(false, tempDir));
         assertThrows(IllegalArgumentException.class,
                 () -> GameRuntime.fromEnvironment(Map.of("MCE2E_MINECRAFT", "1.21")));
+    }
+
+    @Test
+    void legacyLaunchUsesCombinedAgentAndIntermediaryOnlyForProductionFabric() {
+        var runtime = GameRuntime.fromEnvironment(Map.of("MCE2E_MINECRAFT", "1.21.1"));
+        for (var loader : RunnerOptions.Loader.values()) {
+            boolean fabric = loader == RunnerOptions.Loader.FABRIC;
+            String module = fabric ? "fabric" : "neo";
+            for (String side : List.of("Client", "Server")) {
+                assertEquals(":packages:bridge121:" + module + ":runBridge" + side, runtime.gradleTask(loader, side));
+            }
+            Path libs = tempDir.resolve("packages/bridge121/" + module + "/build/libs");
+            assertEquals(libs.resolve("mce2e-1.21.1-" + module + "-4.5.6.jar"),
+                    GameRuntime.bridgeJar(tempDir, loader, "4.5.6"));
+            Path dev = libs.resolve("mce2e-test-1.21.1-" + module + ".jar");
+            assertEquals(dev, GameRuntime.bridgeTestJar(tempDir, loader, false));
+            assertEquals(fabric ? libs.resolve("mce2e-test-1.21.1-fabric-intermediary.jar") : dev,
+                    GameRuntime.bridgeTestJar(tempDir, loader, true));
+        }
     }
 
     @Test

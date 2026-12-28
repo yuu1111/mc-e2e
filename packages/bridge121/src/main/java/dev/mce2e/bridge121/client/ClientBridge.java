@@ -5,6 +5,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonPrimitive;
 import dev.mce2e.protocol.Api;
+import dev.mce2e.shared.ClientWorld;
 import dev.mce2e.protocol.BinaryResponse;
 import dev.mce2e.protocol.BridgeException;
 import dev.mce2e.protocol.BridgeHttpServer;
@@ -69,13 +70,13 @@ public final class ClientBridge {
         if (playing != connected) {
             connected = playing;
             if (playing) dev.mce2e.protocol.GameEvents.emitClient("world_enter",
-                    Map.of("dimension", mc.level.dimension().location().toString()));
+                    Map.of("dimension", ClientWorld.dimension(mc)));
             else dev.mce2e.protocol.GameEvents.emitClient("world_leave", Map.of());
         }
         if (mc.screen != previousScreen) {
             dev.mce2e.protocol.GameEvents.emitClient("screen", Map.of(
-                    "from", previousScreen == null ? "" : previousScreen.getClass().getSimpleName(),
-                    "to", mc.screen == null ? "" : mc.screen.getClass().getSimpleName()));
+                    "from", previousScreen == null ? "" : ClientUiTree.screenName(previousScreen),
+                    "to", mc.screen == null ? "" : ClientUiTree.screenName(mc.screen)));
             previousScreen = mc.screen;
         }
         GameInput.tick(mc);
@@ -204,19 +205,18 @@ public final class ClientBridge {
             boolean chunksLoaded = loadedChunks >= expectedChunks;
             var dispatcher = minecraft.levelRenderer.getSectionRenderDispatcher();
             boolean sectionQueueEmpty = dispatcher == null || dispatcher.isQueueEmpty();
-            boolean playerSectionCompiled = minecraft.player != null
-                    && minecraft.levelRenderer.isSectionCompiled(minecraft.player.blockPosition());
+            boolean playerSectionCompiled = ClientWorld.playerSectionReady(minecraft);
             long window = minecraft.getWindow().getWindow();
             String headless = System.getenv().getOrDefault("MCE2E_HEADLESS", System.getProperty("mce2e.headless", ""));
             var toasts = (ToastAccess) minecraft.getToasts();
             return new Api.ClientState(
                     minecraft.level != null,
-                    screen == null ? null : screen.getClass().getSimpleName(),
+                    screen == null ? null : ClientUiTree.screenName(screen),
                     screen == null ? null : screen.getTitle().getString(),
                     minecraft.player == null ? null : minecraft.player.getName().getString(),
-                    minecraft.level == null ? null : minecraft.level.dimension().location().toString(),
+                    ClientWorld.dimension(minecraft),
                     minecraft.getSingleplayerServer() != null,
-                    minecraft.getOverlay() == null ? null : minecraft.getOverlay().getClass().getSimpleName(),
+                    minecraft.getOverlay() == null ? null : ClientUiTree.screenName(minecraft.getOverlay()),
                     minecraft.player == null ? null : minecraft.player.getX(),
                     minecraft.player == null ? null : minecraft.player.getY(),
                     minecraft.player == null ? null : minecraft.player.getZ(),
@@ -406,7 +406,7 @@ public final class ClientBridge {
 
     private static String currentScreenName() {
         Screen screen = Minecraft.getInstance().screen;
-        return screen == null ? null : screen.getClass().getSimpleName();
+        return screen == null ? null : ClientUiTree.screenName(screen);
     }
 
     static int parseModifiers(JsonObject request) {

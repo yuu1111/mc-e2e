@@ -1,20 +1,31 @@
 package dev.mce2e.bridge121.client;
 
+import com.mojang.blaze3d.pipeline.TextureTarget;
+import com.mojang.blaze3d.platform.NativeImage;
+import com.mojang.blaze3d.systems.RenderSystem;
 import dev.mce2e.protocol.BinaryResponse;
 import dev.mce2e.protocol.BridgeException;
 import dev.mce2e.protocol.Protocol;
 import dev.mce2e.protocol.ShotOptions;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.zip.Deflater;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
+import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.Screenshot;
 import net.minecraft.client.gui.screens.TitleScreen;
 
@@ -27,8 +38,9 @@ public final class ScreenshotService {
     }
 
     private record Pending(CompletableFuture<BinaryResponse> future, int settleFrames,
-                           boolean freezePanorama, ShotOptions options) {}
-    private int remaining;
+                           boolean freezePanorama, ShotOptions options, Map<String, byte[]> layers) {}
+    private static int remaining;
+    private static boolean replaying;
 
     public static boolean freeze() {
         return pending != null && pending.freezePanorama && Minecraft.getInstance().screen instanceof TitleScreen;
@@ -44,12 +56,8 @@ public final class ScreenshotService {
                             Protocol.SCREENSHOT_IN_PROGRESS, "Another screenshot is already pending"));
                     return;
                 }
-                if (!options.stage().equals("final")) {
-                    future.completeExceptionally(BridgeException.badRequest(Protocol.INVALID_REQUEST, "Only final stage is available"));
-                    return;
-                }
                 remaining = settleFrames;
-                pending = new Pending(future, settleFrames, freezePanorama, options);
+                pending = new Pending(future, settleFrames, freezePanorama, options, new LinkedHashMap<>());
             });
         } catch (RuntimeException e) {
             throw BridgeException.unavailable(Protocol.GAME_THREAD_UNAVAILABLE, "Game thread rejected the screenshot task");
@@ -75,6 +83,86 @@ public final class ScreenshotService {
     }
 
 
+    public static boolean replaying() {
+        return replaying;
+    }
+
+    private static boolean wants(Pending request, String layer) {
+        return request != null && !request.future.isDone() && remaining == 0
+                && (request.options.stage().equals(layer) || request.options.stage().equals("all"));
+    }
+
+    public static void world() {
+        var request = pending;
+        if (!wants(request, "world")) return;
+        try (var image = Screenshot.takeScreenshot(Minecraft.getInstance().getMainRenderTarget())) {
+            save(request, "world", image);
+        } catch (Exception e) {
+            fail(request, e);
+        }
+    }
+
+    public static void ui(DeltaTracker timer, boolean normal) {
+        var request = pending;
+        if (!wants(request, "ui")) return;
+        var mc = Minecraft.getInstance();
+        var main = mc.getMainRenderTarget();
+        TextureTarget target = null;
+        try {
+            target = new TextureTarget(main.width, main.height, true, Minecraft.ON_OSX);
+            target.setClearColor(0, 0, 0, 0);
+            target.clear(Minecraft.ON_OSX);
+            target.bindWrite(true);
+            replaying = true;
+            var gui = new GuiGraphics(mc, mc.renderBuffers().bufferSource());
+            var window = mc.getWindow();
+            int x = (int) (mc.mouseHandler.xpos() * window.getGuiScaledWidth() / window.getScreenWidth());
+            int y = (int) (mc.mouseHandler.ypos() * window.getGuiScaledHeight() / window.getScreenHeight());
+            if (normal && mc.level != null) mc.gui.render(gui, timer);
+            RenderSystem.clear(org.lwjgl.opengl.GL11.GL_DEPTH_BUFFER_BIT, Minecraft.ON_OSX);
+            float delta = timer.getGameTimeDeltaTicks();
+            if (mc.getOverlay() != null) mc.getOverlay().render(gui, x, y, delta);
+            else if (mc.screen != null) mc.screen.renderWithTooltip(gui, x, y, delta);
+            gui.flush();
+            try (var image = new NativeImage(main.width, main.height, false)) {
+                RenderSystem.bindTexture(target.getColorTextureId());
+                image.downloadTexture(0, false);
+                image.flipY();
+                save(request, "ui", image);
+            }
+        } catch (Exception e) {
+            fail(request, e);
+        } finally {
+            replaying = false;
+            if (target != null) target.destroyBuffers();
+            main.bindWrite(true);
+        }
+    }
+
+    private static void fail(Pending request, Exception error) {
+        request.future.completeExceptionally(error instanceof BridgeException ? error
+                : BridgeException.screenshotFailed(error.toString()));
+    }
+
+    private static void save(Pending request, String layer, NativeImage image) throws IOException {
+        var region = ScreenshotRegion.resolve(request.options.region(), image.getWidth(), image.getHeight());
+        request.layers.put(layer, ScreenshotRegion.encode(image, region));
+    }
+
+    private static byte[] payload(Pending request) throws IOException {
+        if (!request.options.stage().equals("all")) return request.layers.get(request.options.stage());
+        var bytes = new ByteArrayOutputStream();
+        try (var zip = new ZipOutputStream(bytes)) {
+            zip.setLevel(Deflater.NO_COMPRESSION);
+            for (String layer : ShotOptions.LAYERS) {
+                zip.putNextEntry(new ZipEntry(layer + ".png"));
+                zip.write(request.layers.get(layer));
+                zip.closeEntry();
+            }
+        }
+        return bytes.toByteArray();
+    }
+
     void frame() {
         Pending current = pending;
         if (current == null) return;
@@ -82,14 +170,28 @@ public final class ScreenshotService {
             pending = null;
             return;
         }
-        if (remaining-- > 0) return;
+        if (remaining > 0) {
+            remaining--;
+            return;
+        }
         boolean freezeApplied = freeze();
         pending = null;
-        try (var image = Screenshot.takeScreenshot(minecraft.getMainRenderTarget())) {
-            int width = image.getWidth();
-            int height = image.getHeight();
+        try {
+            for (String layer : List.of("world", "ui")) {
+                if (wants(current, layer) && !current.layers.containsKey(layer)) {
+                    throw BridgeException.unprocessable(Protocol.SCREENSHOT_FAILED, "No " + layer + " render pass in this frame");
+                }
+            }
+            var target = minecraft.getMainRenderTarget();
+            int width = target.width;
+            int height = target.height;
             var region = ScreenshotRegion.resolve(current.options.region(), width, height);
-            byte[] payload = ScreenshotRegion.encode(image, region);
+            if (wants(current, "final")) {
+                try (var image = Screenshot.takeScreenshot(target)) {
+                    save(current, "final", image);
+                }
+            }
+            byte[] payload = payload(current);
             var window = minecraft.getWindow();
             int windowWidth = window.getWidth();
             int windowHeight = window.getHeight();
@@ -97,7 +199,7 @@ public final class ScreenshotService {
             int guiScaledWidth = window.getGuiScaledWidth();
             int guiScaledHeight = window.getGuiScaledHeight();
             String language = minecraft.options.languageCode;
-            String screenName = minecraft.screen == null ? null : minecraft.screen.getClass().getSimpleName();
+            String screenName = minecraft.screen == null ? null : ClientUiTree.screenName(minecraft.screen);
             Map<String, String> headers = new LinkedHashMap<>();
             headers.put("X-Mce2e-Protocol-Version", Protocol.VERSION);
             headers.put("X-Mce2e-Stage", current.options.stage());
@@ -118,7 +220,7 @@ public final class ScreenshotService {
             headers.put("X-Mce2e-Captured-At", Instant.now().toString());
             headers.put("X-Mce2e-Settle-Frames", Integer.toString(current.settleFrames));
             headers.put("X-Mce2e-Freeze-Panorama", Boolean.toString(freezeApplied));
-            current.future.complete(new BinaryResponse(payload, "image/png", headers));
+            current.future.complete(new BinaryResponse(payload, current.options.stage().equals("all") ? "application/zip" : "image/png", headers));
         } catch (BridgeException e) {
             current.future.completeExceptionally(e);
         } catch (Exception e) {

@@ -71,6 +71,7 @@ final class BuildFreshness {
             }
         }
         if (!target.equals("runner")) {
+            include(digest, root, "src");
             digest.update(root.toRealPath().toString().getBytes(UTF_8));
             if (target.equals("fabric")) {
                 include(digest, root, "packages/fabric/src/testMod");
@@ -78,6 +79,10 @@ final class BuildFreshness {
             }
             if (target.startsWith("bridge121/")) {
                 String loader = target.equals("bridge121/fabric") ? "fabric" : "neo";
+                include(digest, root, "packages/bridge121/launch.gradle");
+                include(digest, root, "packages/bridge121/test-mod.gradle");
+                include(digest, root, "packages/bridge121/src/testMod");
+                include(digest, root, "packages/bridge121/src/" + (loader.equals("fabric") ? "testFabric" : "testNeo"));
                 include(digest, root, "packages/bridge121/src/" + loader);
                 include(digest, root, "packages/bridge121/" + loader + "/build.gradle");
                 if (loader.equals("fabric")) {

@@ -1,0 +1,10 @@
+{
+  "name":"visual-121",
+  "fixture":"packages/scenario/fixtures/new-normal.json",
+  "steps":[
+    {"action":"waitForState","client":{"playerY":100,"pitch":90,"chunksLoaded":true,"sectionQueueEmpty":true,"playerSectionCompiled":true,"firstPersonSettled":true,"notificationsClear":true},"timeoutMs":45000},
+    {"action":"observe","target":"block","x":7,"y":99,"z":-6,"expect":{"block":"minecraft:stone"}},
+    {"action":"waitFrames","frames":15},
+    {"action":"expectScreenshot","name":"world","settleFrames":3,"freezePanorama":false,"channelThreshold":8,"maxDiffPixelRatio":0.001}
+  ]
+}

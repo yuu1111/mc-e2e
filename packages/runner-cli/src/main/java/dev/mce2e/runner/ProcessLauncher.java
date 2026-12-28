@@ -26,6 +26,7 @@ public final class ProcessLauncher {
         installMods(options, profile.clientGameDir(), ModSide.CLIENT);
         ProcessBuilder builder;
         if (options.gradleLaunch()) {
+            if (GameRuntime.selected() == GameRuntime.MC121) configureEarlyWindow(options, profile.clientGameDir());
             builder = new ProcessBuilder(clientCommand(options, profile, isWindows(), quickPlayWorld, quickPlayMultiplayer))
                     .directory(options.repoRoot().toFile());
         } else {
@@ -94,7 +95,7 @@ public final class ProcessLauncher {
     private static void installMods(RunnerOptions options, Path gameDir, ModSide side) throws IOException {
         String source = System.getenv("MCE2E_MODS_DIR");
         Path external = source == null || source.isBlank() ? null : options.repoRoot().resolve(source);
-        installMods(external, gameDir, side, options.testModJar(),
+        installMods(external, gameDir, side, options.testModJar(side == ModSide.CLIENT),
                 side == ModSide.CLIENT ? options.productionMods() : List.of());
     }
 
@@ -217,8 +218,7 @@ public final class ProcessLauncher {
         if (quickPlayMultiplayer != null && !quickPlayMultiplayer.isBlank()) {
             command.add("-Pmce2eQuickPlayMultiplayer=" + quickPlayMultiplayer);
         }
-        command.add(options.loader() == RunnerOptions.Loader.FABRIC
-                ? ":packages:fabric:runClient" : ":packages:agent-client:runClient");
+        addTask(command, options, "Client");
         return command;
     }
 
@@ -241,9 +241,16 @@ public final class ProcessLauncher {
         if (bonusChest) {
             command.add("-Pmce2eBonusChest=true");
         }
-        command.add(options.loader() == RunnerOptions.Loader.FABRIC
-                ? ":packages:fabric:runServer" : ":packages:agent-server:runServer");
+        addTask(command, options, "Server");
         return command;
+    }
+
+    private static void addTask(List<String> command, RunnerOptions options, String side) {
+        var runtime = GameRuntime.selected();
+        if (runtime == GameRuntime.MC121) {
+            command.add("-Dorg.gradle.java.installations.fromEnv=JDK21,JAVA_HOME_21_X64,JAVA_HOME");
+        }
+        command.add(runtime.gradleTask(options.loader(), side));
     }
 
     static boolean isWindows() {

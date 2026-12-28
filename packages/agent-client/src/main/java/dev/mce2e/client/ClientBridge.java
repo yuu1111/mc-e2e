@@ -5,6 +5,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonPrimitive;
 import dev.mce2e.protocol.Api;
+import dev.mce2e.shared.ClientWorld;
 import dev.mce2e.protocol.BinaryResponse;
 import dev.mce2e.protocol.BridgeException;
 import dev.mce2e.protocol.BridgeHttpServer;
@@ -152,14 +153,13 @@ final class ClientBridge {
             boolean chunksLoaded = loadedChunks >= expectedChunks;
             boolean sectionQueueEmpty = minecraft.levelRenderer.sectionRenderDispatcher() == null
                     || minecraft.levelRenderer.sectionRenderDispatcher().isQueueEmpty();
-            boolean playerSectionCompiled = minecraft.player != null
-                    && minecraft.levelRenderer.isSectionCompiledAndVisible(minecraft.player.blockPosition(), 0L);
+            boolean playerSectionCompiled = ClientWorld.playerSectionReady(minecraft);
             return new Api.ClientState(
                     minecraft.level != null,
                     screen == null ? null : screen.getClass().getSimpleName(),
                     screen == null ? null : screen.getTitle().getString(),
                     minecraft.player == null ? null : minecraft.player.getName().getString(),
-                    minecraft.level == null ? null : minecraft.level.dimension().identifier().toString(),
+                    ClientWorld.dimension(minecraft),
                     minecraft.getSingleplayerServer() != null,
                     minecraft.gui.overlay() == null ? null : minecraft.gui.overlay().getClass().getSimpleName(),
                     minecraft.player == null ? null : minecraft.player.getX(),

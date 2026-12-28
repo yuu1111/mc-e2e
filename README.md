@@ -6,7 +6,7 @@ Minecraft Java Edition の Mod 開発向けに、実際のゲームを起動し�
 
 全ノードのビルドには JDK 25 と JDK 21 を用意し、Gradle とランナーは Java 25 で実行します。既定の 26.4.1 は Vulkan、[1.21.1](docs/spec.md#bridge121) は Java 21 と OpenGL を使用します。`--headless` はウィンドウを隠しますが、描画は行います。[Linux CI](docs/spec.md#ci) では Mesa と Xvfb を使います。
 
-[mc-multiver](https://github.com/yuu1111/mc-multiver/tree/45e6538ddca3ced84a388008ddd8a00a85461a08) を `../mc-multiver` にチェックアウトしてください。別の場所を使う場合は環境変数 `ORG_GRADLE_PROJECT_multiverRoot` に絶対パスを指定します。
+[mc-multiver](https://github.com/yuu1111/mc-multiver/tree/6d40874ac2acc4aa35f0dda4bf757cca1ce1736e) を `../mc-multiver` にチェックアウトしてください。別の場所を使う場合は環境変数 `ORG_GRADLE_PROJECT_multiverRoot` に絶対パスを指定します。
 
 リポジトリ直下でランナーをビルドし、タイトル画面の設定ボタンを確認します。既定は NeoForge です。[Fabric](docs/spec.md#loader) を使う場合は `run` に `--loader fabric` を追加してください。Windows（PowerShell 7）では次のように実行します。
 
