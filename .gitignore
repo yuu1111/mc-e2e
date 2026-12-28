@@ -39,6 +39,7 @@ mce2e-client.json
 mce2e-server.json
 
 ### mc-e2e runner outputs ###
+/.multiver/
 /artifacts/
 /profile/
 

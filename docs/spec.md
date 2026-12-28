@@ -8,9 +8,13 @@
 
 <!-- generated:environment -->
 
-Minecraft 26.4.1 / NeoForge 26.4.1.5-beta / Fabric Loader 0.20.1 / Fabric API 0.170.1+26.4.1 / Java 25 / Gradle 9.2.1 / ModDevGradle 2.0.151。ランナーは `packages/runner-cli/build/libs/runner-cli-0.2.0-all.jar`。
+Minecraft 26.4.1 / NeoForge 26.4.1.5-beta / Fabric Loader 0.20.1 / Fabric API 0.170.1+26.4.1 / Java 25 / Gradle 9.9.4 / ModDevGradle 2.0.152。ランナーは `packages/runner-cli/build/libs/runner-cli-0.2.0-all.jar`。
 
 <!-- end:environment -->
+
+[mc-multiver](https://github.com/yuu1111/mc-multiver/tree/66dfde0fdd747ee0f4920244d45512385b90181e) を兄弟ディレクトリ `../mc-multiver` に置く。場所を変更する場合は `ORG_GRADLE_PROJECT_multiverRoot` に絶対パスを指定する。`./gradlew verifyAll build :packages:runner-cli:runnerJar` でノードの検査とランナーの組み立てを行う。`26.4.1-neoforge` は client・server・test-mod、`26.4.1-fabric` は Fabric の統合プロジェクトを `projectNode` で束ねる。プロトコルとランナーはゲームに依存しない共有プロジェクト。
+
+新しい版を追加するときは、先に mc-multiver のプロファイルと実 JAR のリネーム表を更新する。次に `settings.gradle` でローダー別にノードと専用プロジェクトを宣言し、共通処理からゲーム固有の引数や登録手順を互換 API に切り出す。名前の置換だけでは扱えない型・Mixin・メタデータは版別に置く。`projectNode` はソース変換をしないため、既存プロジェクトへ改名表が自動適用されるとは限らない。新規環境で `verifyAll`、配布物比較、両ローダーのタイトル・統合・専用シナリオ、suite、drive を順に検証してから対応版を明記する。
 
 ゲームの起動には Java 25 と Vulkan 対応の描画環境が必要。`--headless` はウィンドウを隠すが、描画自体は行う。専用サーバーはループバックの開発用オフライン設定で起動し、`eula=true` を書き込む。Minecraft EULA に同意した環境でのみ実行する。
 

@@ -20,7 +20,11 @@ application {
     mainClass = 'dev.mce2e.runner.Main'
 }
 
+def multiverBuild = new File(gradle.includedBuild('mc-multiver').projectDir, 'packages/plugin/build.gradle.kts')
+
 test {
+    inputs.file(multiverBuild)
+    systemProperty 'mce2e.multiverBuild', multiverBuild.absolutePath
     useJUnitPlatform()
     systemProperty "mce2e.root", rootProject.projectDir.absolutePath
     inputs.files(rootProject.fileTree("packages") {
@@ -38,6 +42,7 @@ processResources {
 }
 
 tasks.register("updateSpec", JavaExec) {
+    systemProperty 'mce2e.multiverBuild', multiverBuild.absolutePath
     group = "documentation"
     description = "Refresh the generated sections of docs/spec.md"
     javaLauncher = javaToolchains.launcherFor(java.toolchain)

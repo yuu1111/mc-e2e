@@ -163,7 +163,7 @@ public class SpecificationTest {
                 + " / Fabric API " + properties.getProperty("fabric_api") + " / Java "
                 + extract(root, "packages/runner-cli/build.gradle", "JavaLanguageVersion[.]of[(]([0-9]+)[)]")
                 + " / Gradle " + extract(root, "gradle/wrapper/gradle-wrapper.properties", "gradle-([0-9.]+)-")
-                + " / ModDevGradle " + extract(root, "build.gradle", "net[.]neoforged[.]moddev' version '([0-9.]+)")
+                + " / ModDevGradle " + extract(root, System.getProperty("mce2e.multiverBuild"), "net[.]neoforged:moddev-gradle:([0-9.]+)")
                 + "。ランナーは `packages/runner-cli/build/libs/runner-cli-" + properties.getProperty("mod_version") + "-all.jar`。";
     }
 

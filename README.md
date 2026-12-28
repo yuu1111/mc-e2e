@@ -6,6 +6,8 @@ Minecraft Java Edition の Mod 開発向けに、実際のゲームを起動し�
 
 Java 25（JDK）と Vulkan の描画環境が必要です。`--headless` はウィンドウを隠しますが、描画は行います。[Linux CI](docs/spec.md#ci) では Mesa と Xvfb を使います。
 
+[mc-multiver](https://github.com/yuu1111/mc-multiver/tree/66dfde0fdd747ee0f4920244d45512385b90181e) を `../mc-multiver` にチェックアウトしてください。別の場所を使う場合は環境変数 `ORG_GRADLE_PROJECT_multiverRoot` に絶対パスを指定します。
+
 リポジトリ直下でランナーをビルドし、タイトル画面の設定ボタンを確認します。既定は NeoForge です。[Fabric](docs/spec.md#loader) を使う場合は `run` に `--loader fabric` を追加してください。Windows（PowerShell 7）では次のように実行します。
 
 ```powershell

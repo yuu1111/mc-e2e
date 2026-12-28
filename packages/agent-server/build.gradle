@@ -10,10 +10,9 @@ base {
     archivesName = 'mce2e-server'
 }
 
-java.toolchain.languageVersion = JavaLanguageVersion.of(25)
 
 neoForge {
-    version = project.neo_version
+    version = project.nodeDependency
 
     runs {
         server {

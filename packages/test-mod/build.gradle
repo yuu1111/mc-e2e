@@ -3,8 +3,7 @@ plugins {
     id 'net.neoforged.moddev'
 }
 
-java.toolchain.languageVersion = JavaLanguageVersion.of(25)
-neoForge { version = project.neo_version }
+neoForge { version = project.nodeDependency }
 dependencies { compileOnly project(':packages:protocol') }
 tasks.named('jar') { archiveFileName = 'mce2e-test.jar' }
 tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
