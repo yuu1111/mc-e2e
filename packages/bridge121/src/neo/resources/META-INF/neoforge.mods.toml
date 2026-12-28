@@ -1,0 +1,25 @@
+modLoader="javafml"
+loaderVersion="[4,)"
+license="MIT"
+
+[[mods]]
+modId="mce2e121"
+version="${version}"
+displayName="mc-e2e 1.21.1"
+
+[[dependencies.mce2e121]]
+modId="minecraft"
+type="required"
+versionRange="[1.21.1]"
+
+[[dependencies.mce2e121]]
+modId="neoforge"
+type="required"
+versionRange="[21.1,21.2)"
+
+[[mixins]]
+config="mce2e121.server.mixins.json"
+[[mixins]]
+config="mce2e121.client.mixins.json"
+[[mixins]]
+config="mce2e121.window.mixins.json"

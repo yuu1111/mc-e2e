@@ -46,6 +46,7 @@ final class BuildFreshness {
     }
 
     private static Path direct(Path root, String side) {
+        if (side.startsWith("bridge121/")) return root.resolve("packages/bridge121/build/direct").resolve(side.substring(10));
         String module = side.equals("fabric") ? "fabric" : "agent-" + side;
         return root.resolve("packages/" + module + "/build/direct");
     }
@@ -56,6 +57,7 @@ final class BuildFreshness {
             case "fabric" -> List.of("protocol", "agent-server", "agent-client", "fabric", "test-mod");
             case "server" -> List.of("protocol", "agent-server");
             case "runner" -> List.of("protocol", "scenario", "runner-cli");
+            case "bridge121/neoforge", "bridge121/fabric" -> List.of("protocol", "agent-client", "bridge121");
             default -> throw new IllegalArgumentException("Unknown build target");
         };
         MessageDigest digest = sha256();
@@ -74,7 +76,17 @@ final class BuildFreshness {
                 include(digest, root, "packages/fabric/src/testMod");
                 include(digest, root, "packages/fabric/log4j2.xml");
             }
-            for (String file : target.equals("fabric") ? List.of("client.args", "server.args") : List.of("launch.args")) {
+            if (target.startsWith("bridge121/")) {
+                String loader = target.equals("bridge121/fabric") ? "fabric" : "neo";
+                include(digest, root, "packages/bridge121/src/" + loader);
+                include(digest, root, "packages/bridge121/" + loader + "/build.gradle");
+                if (loader.equals("fabric")) {
+                    include(digest, root, "packages/fabric/log4j2.xml");
+                    include(digest, root, "packages/bridge121/build/direct/fabric/launch.cfg");
+                }
+            }
+            boolean pair = target.equals("fabric") || target.startsWith("bridge121/");
+            for (String file : pair ? List.of("client.args", "server.args") : List.of("launch.args")) {
                 Path args = direct(root, target).resolve(file);
                 digest.update(Files.readAllBytes(args));
                 includeClasspath(digest, Files.readAllLines(args));

@@ -155,6 +155,12 @@ public final class ProcessLauncher {
 
     private static ProcessBuilder direct(RunnerOptions options, String side, Path directory) throws IOException {
         Path root = options.repoRoot();
+        if (GameRuntime.selected() == GameRuntime.MC121) {
+            Path args = GameRuntime.bridgeArguments(root, options.loader(), side);
+            if (side.equals("client")) configureEarlyWindow(options, directory);
+            BuildFreshness.check(root, "bridge121/" + args.getParent().getFileName(), System.err);
+            return javaProcess(args, directory);
+        }
         boolean fabric = options.loader() == RunnerOptions.Loader.FABRIC;
         Path args = root.resolve(fabric ? "packages/fabric/build/direct/" + side + ".args"
                 : "packages/agent-" + side + "/build/direct/launch.args");
@@ -167,15 +173,19 @@ public final class ProcessLauncher {
     }
 
     private static ProcessBuilder productionClient(RunnerOptions options, Path directory) throws IOException {
+        configureEarlyWindow(options, directory);
+        return javaProcess(options.productionClient(), directory);
+    }
+
+    private static void configureEarlyWindow(RunnerOptions options, Path directory) throws IOException {
         if (options.headless() && options.loader() == RunnerOptions.Loader.NEOFORGE) {
             Path config = Files.createDirectories(directory.resolve("config"));
             Files.writeString(config.resolve("fml.toml"), "earlyWindowControl = false\n");
         }
-        return javaProcess(options.productionClient(), directory);
     }
 
-    private static ProcessBuilder javaProcess(Path args, Path directory) {
-        Path java = Path.of(System.getProperty("java.home"), "bin", isWindows() ? "java.exe" : "java");
+    private static ProcessBuilder javaProcess(Path args, Path directory) throws IOException {
+        Path java = GameRuntime.selected().javaExecutable(System.getenv());
         return new ProcessBuilder(java.toString(), "@" + args.toAbsolutePath()).directory(directory.toFile());
     }
 

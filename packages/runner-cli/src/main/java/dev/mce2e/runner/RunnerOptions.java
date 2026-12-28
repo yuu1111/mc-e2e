@@ -30,6 +30,10 @@ public record RunnerOptions(
         boolean testMod,
         Loader loader
 ) {
+    public RunnerOptions {
+        GameRuntime.selected().validateLaunch(gradleLaunch, productionClient, testMod);
+    }
+
     public enum Loader {
         NEOFORGE, FABRIC;
 
@@ -42,6 +46,10 @@ public record RunnerOptions(
         }
 
         boolean isRepository(Path root) {
+            if (GameRuntime.selected() == GameRuntime.MC121) {
+                return Files.isRegularFile(root.resolve("settings.gradle"))
+                        && Files.isDirectory(root.resolve("packages/bridge121"));
+            }
             return Files.isRegularFile(root.resolve("settings.gradle"))
                     && Files.isDirectory(root.resolve(this == FABRIC ? "packages/fabric" : "packages/agent-client"));
         }
@@ -165,7 +173,6 @@ public record RunnerOptions(
                 throw new IllegalArgumentException("Suite file not found: " + suitePath);
             }
         }
-        validateLaunch(gradleLaunch, productionClient);
         if (!loader.isRepository(repoRoot)) {
             throw new IllegalArgumentException("--repo-root must point to the mc-e2e repository root: " + repoRoot);
         }
@@ -204,12 +211,6 @@ public record RunnerOptions(
         return version;
     }
 
-    static void validateLaunch(boolean gradle, Path production) {
-        if (production != null && (gradle || !Files.isRegularFile(production))) {
-            throw new IllegalArgumentException("--production-client requires a Java argument file and excludes --gradle-launch");
-        }
-    }
-
     List<Path> productionMods() throws IOException {
         if (productionClient == null) return List.of();
         String version = modVersion();
@@ -239,7 +240,8 @@ public record RunnerOptions(
         if (productionClient != null) protectInput(productionClient);
         for (Path jar : productionMods()) protectInput(jar);
         if (testMod) protectInput(testModJar());
-        if (loader == Loader.FABRIC) protectInput(repoRoot.resolve("packages/fabric/build/direct"));
+        if (GameRuntime.selected() == GameRuntime.MC121) protectInput(GameRuntime.bridgeDirect(repoRoot));
+        else if (loader == Loader.FABRIC) protectInput(repoRoot.resolve("packages/fabric/build/direct"));
         if (templateOutput != null) protectInput(FixtureManager.templateRoot(this).resolve(templateOutput));
         String mods = System.getenv("MCE2E_MODS_DIR");
         if (mods != null && !mods.isBlank()) protectInput(repoRoot.resolve(mods));

@@ -1,0 +1,35 @@
+apply plugin: 'net.fabricmc.fabric-loom-remap'
+dependencies {
+    minecraft "com.mojang:minecraft:${nodeMinecraft}"
+    mappings loom.officialMojangMappings()
+    modImplementation "net.fabricmc:fabric-loader:${fabric_loader}"
+    modImplementation "net.fabricmc.fabric-api:fabric-api:${nodeDependency}"
+}
+tasks.named('verifyArtifacts') { archive = tasks.named('remapJar').flatMap { it.archiveFile } }
+
+def logConfig = rootProject.file('packages/fabric/log4j2.xml')
+def runtime = sourceSets.main.runtimeClasspath
+def launchConfig = tasks.named('generateDLIConfig').map { it.outputs.files.files.find { f -> f.name == 'launch.cfg' } }
+def output = parent.layout.buildDirectory.dir('direct/fabric')
+def prepare = tasks.register('prepareBridgeLaunch') {
+    dependsOn 'classes', 'configureLaunch', 'downloadAssets'
+    inputs.files(runtime, launchConfig, logConfig)
+    outputs.files(['launch.cfg', 'client.args', 'server.args'].collect { output.get().file(it) })
+    outputs.upToDateWhen { false }
+    doLast {
+        def quote = { String s -> groovy.json.JsonOutput.toJson(s.replace('\\', '/')) }
+        def config = output.get().file('launch.cfg').asFile
+        def linesDli = launchConfig.get().readLines('UTF-8').collect { line ->
+            line.trim().startsWith('log4j.configurationFile=') ? '\tlog4j.configurationFile=' + logConfig.toURI() : line
+        }
+        config.setText(linesDli.join('\n') + '\n', 'UTF-8')
+        ['client', 'server'].each { side ->
+            def lines = ['-Dfabric-api.gametest.command=true', "-Dfabric.dli.env=${side}",
+                quote('-Dfabric.dli.config=' + config.absolutePath),
+                '-Dfabric.dli.main=net.fabricmc.loader.impl.launch.knot.Knot' + side.capitalize(),
+                '-classpath', quote(runtime.asPath), 'net.fabricmc.devlaunchinjector.Main']
+            output.get().file(side + '.args').asFile.setText(lines.join('\n') + '\n', 'UTF-8')
+        }
+    }
+}
+assemble.dependsOn prepare

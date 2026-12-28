@@ -10,12 +10,55 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 class ProcessLauncherTest {
     @TempDir
     Path tempDir;
+
+    @Test
+    void legacyLaunchRejectsCurrentOnlyModesAndUnknownVersions() throws Exception {
+        var runtime = GameRuntime.fromEnvironment(Map.of("MCE2E_MINECRAFT", "1.21.1"));
+        Path production = Files.createFile(tempDir.resolve("production.args"));
+        runtime.validateLaunch(false, null, false);
+        assertThrows(IllegalArgumentException.class, () -> runtime.validateLaunch(true, null, false));
+        assertThrows(IllegalArgumentException.class, () -> runtime.validateLaunch(false, production, false));
+        assertThrows(IllegalArgumentException.class, () -> runtime.validateLaunch(false, null, true));
+        assertThrows(IllegalArgumentException.class,
+                () -> GameRuntime.fromEnvironment(Map.of("MCE2E_MINECRAFT", "1.21")));
+    }
+
+    @Test
+    void legacyGameRequiresJava21EvenWhenTheRunnerJdkIsAvailable() throws Exception {
+        var runtime = GameRuntime.MC121;
+        assertThrows(IOException.class, () -> runtime.javaExecutable(Map.of()));
+        assertThrows(IOException.class, () -> runtime.javaExecutable(Map.of("JDK21", System.getProperty("java.home"))));
+        Path java = Files.createDirectories(tempDir.resolve("bin")).resolve(ProcessLauncher.isWindows() ? "java.exe" : "java");
+        Files.createFile(java);
+        if (!ProcessLauncher.isWindows()) assertTrue(java.toFile().setExecutable(true));
+        Files.writeString(tempDir.resolve("release"), "JAVA_VERSION=\"21.0.5\"");
+        for (String key : List.of("JDK21", "JAVA_HOME_21_X64")) {
+            assertEquals(java, runtime.javaExecutable(Map.of(key, tempDir.toString())));
+        }
+    }
+
+    @Test
+    void missingLegacyArgumentsNeverFallBackToCurrentOrAnotherLoader() throws Exception {
+        Path current = Files.createDirectories(tempDir.resolve("packages/fabric/build/direct"));
+        for (var loader : RunnerOptions.Loader.values()) {
+            String folder = loader == RunnerOptions.Loader.FABRIC ? "fabric" : "neoforge";
+            Path dir = Files.createDirectories(tempDir.resolve("packages/bridge121/build/direct").resolve(folder));
+            for (String side : List.of("client", "server")) {
+                Files.writeString(current.resolve(side + ".args"), "current");
+                Path args = Files.createFile(dir.resolve(side + ".args"));
+                assertThrows(IOException.class, () -> GameRuntime.bridgeArguments(tempDir, loader, side));
+                Files.writeString(args, "legacy");
+                assertEquals(args, GameRuntime.bridgeArguments(tempDir, loader, side));
+            }
+        }
+    }
 
     @Test
     void externalModsAreCopiedWithoutOverwritingAnotherVersion() throws Exception {

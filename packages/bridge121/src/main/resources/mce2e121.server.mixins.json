@@ -1,0 +1,21 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "dev.mce2e.bridge121.server.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "BlockItemMixin",
+    "BreakMixin",
+    "CombatTrackerMixin",
+    "ConnectionAccess",
+    "DeathMixin",
+    "GameTestInfoMixin",
+    "ItemEntityMixin",
+    "PlayerAdvancementsMixin",
+    "PlayerListMixin",
+    "WorldSettingsAccess"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

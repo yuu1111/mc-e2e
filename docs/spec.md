@@ -12,11 +12,32 @@ Minecraft 26.4.1 / NeoForge 26.4.1.5-beta / Fabric Loader 0.20.1 / Fabric API 0.
 
 <!-- end:environment -->
 
-[mc-multiver](https://github.com/yuu1111/mc-multiver/tree/66dfde0fdd747ee0f4920244d45512385b90181e) を兄弟ディレクトリ `../mc-multiver` に置く。場所を変更する場合は `ORG_GRADLE_PROJECT_multiverRoot` に絶対パスを指定する。`./gradlew verifyAll build :packages:runner-cli:runnerJar` でノードの検査とランナーの組み立てを行う。`26.4.1-neoforge` は client・server・test-mod、`26.4.1-fabric` は Fabric の統合プロジェクトを `projectNode` で束ねる。プロトコルとランナーはゲームに依存しない共有プロジェクト。
+[mc-multiver](https://github.com/yuu1111/mc-multiver/tree/45e6538ddca3ced84a388008ddd8a00a85461a08) を兄弟ディレクトリ `../mc-multiver` に置く。場所を変更する場合は `ORG_GRADLE_PROJECT_multiverRoot` に絶対パスを指定する。`./gradlew verifyAll build :packages:runner-cli:runnerJar` でノードの検査とランナーの組み立てを行う。`26.4.1-neoforge` は client・server・test-mod、`26.4.1-fabric` は Fabric の統合プロジェクトを `projectNode` で束ねる。プロトコルとランナーはゲームに依存しない共有プロジェクト。
 
 新しい版を追加するときは、先に mc-multiver のプロファイルと実 JAR のリネーム表を更新する。次に `settings.gradle` でローダー別にノードと専用プロジェクトを宣言し、共通処理からゲーム固有の引数や登録手順を互換 API に切り出す。名前の置換だけでは扱えない型・Mixin・メタデータは版別に置く。`projectNode` はソース変換をしないため、既存プロジェクトへ改名表が自動適用されるとは限らない。新規環境で `verifyAll`、配布物比較、両ローダーのタイトル・統合・専用シナリオ、suite、drive を順に検証してから対応版を明記する。
 
-ゲームの起動には Java 25 と Vulkan 対応の描画環境が必要。`--headless` はウィンドウを隠すが、描画自体は行う。専用サーバーはループバックの開発用オフライン設定で起動し、`eula=true` を書き込む。Minecraft EULA に同意した環境でのみ実行する。
+<a id="bridge121"></a>
+### Minecraft 1.21.1
+
+全版のビルドには JDK 25 と JDK 21 が必要。Gradle とランナーには Java 25 を使う。`JDK21`（または `JAVA_HOME_21_X64`）に Java 21 の JDK ルートを指定し、Gradle が自動検出しない場合は `-Dorg.gradle.java.installations.fromEnv=JDK21,JAVA_HOME` を付ける。1.21.1 は OpenGL を使う。`MCE2E_MINECRAFT=1.21.1` を `run`・`run-suite`・`drive` の各呼び出しで指定する。未設定または `26.4.1` が既定版。
+
+```bash
+./gradlew verifyAll build test :packages:runner-cli:runnerJar
+jar=(packages/runner-cli/build/libs/runner-cli-*-all.jar)
+export MCE2E_MINECRAFT=1.21.1
+for loader in neoforge fabric; do
+  for scenario in examples/title-screen 1.21.1/integrated 1.21.1/dedicated; do
+    java -jar "$jar" run --loader "$loader" --headless --scenario "packages/scenario/$scenario.json"
+  done
+done
+unset MCE2E_MINECRAFT
+```
+
+`packages/bridge121` の `neo`（NeoForge 21.1.269）と `fabric`（Fabric API 0.116.19+1.21.1）はそれぞれ両サイド用の JAR を生成する。プロトコル、フレーム計測、ログ、動画のソースを共有し、旧版の GUI・ワールド・サーバー操作を `src/main` に、起動点・登録・非表示化を `src/neo` と `src/fabric` に分ける。Fabric の配布物は remap 後の JAR。起動試験は ModDev と Loom の開発用引数を使い、配布先へのインストールは検証しない。
+
+1.21.1 は direct 起動のみ。`--production-client`・`--gradle-launch`・`--test-mod` は拒否する。[統合](../packages/scenario/1.21.1/integrated.json) と [専用](../packages/scenario/1.21.1/dedicated.json) は同じ fixture でレバーと設置後のブロックを照合し、砂が落ちる GameTest の成功イベントを待つ。既存の `gameplay-integrated`・`gameplay-dedicated`、採掘、録画 3 例、タイトルの drive 操作も対象。画像は final の全画面と領域のみ。UI 推論はウィジェットとスロットの読み取りに限り、描画命令の解析は行わない。26.4.1 用の保存ワールド・外部 Mod・テスト Mod・専用の pack 形式や画像基準は流用しない。以下の個別機能の説明は指定がない限り 26.4.1 を対象とする。
+
+26.4.1 の起動には Java 25 と Vulkan 対応の描画環境が必要。`--headless` はウィンドウを隠すが、描画自体は行う。専用サーバーはループバックの開発用オフライン設定で起動し、`eula=true` を書き込む。Minecraft EULA に同意した環境でのみ実行する。
 
 コマンドはリポジトリ直下から実行する。PowerShell 7 の例は Windows 向け。Bash では `./gradlew` を使い、次のように `drive` を定義できる。補助スクリプトには Python 3.11 以上を使う。環境によっては `python` を `python3` に読み替える。Perfetto による検査だけは `uv` も必要。
 

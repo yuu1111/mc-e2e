@@ -25,9 +25,10 @@ final class DriveLifecycle {
 
     private static JsonObject launch(Path root, String id, boolean dedicated, boolean headless, Path fixtureFile,
                                      RunnerOptions.Loader loader, boolean gradle, Path production, boolean testMod, String previous) throws IOException {
-        RunnerOptions.validateLaunch(gradle, production);
         Path profileDir = root.resolve("profile/drive").resolve(id);
         Path artifacts = root.resolve("artifacts/drive").resolve(id);
+        var options = new RunnerOptions(root, null, profileDir, artifacts, id, null, false,
+                RunnerOptions.DEFAULT_STARTUP_TIMEOUT_MS, headless, null, false, gradle, production, testMod, loader);
         if (Files.exists(profileDir, LinkOption.NOFOLLOW_LINKS) || Files.exists(artifacts, LinkOption.NOFOLLOW_LINKS)) {
             throw new FileAlreadyExistsException("drive session " + id);
         }
@@ -43,8 +44,6 @@ final class DriveLifecycle {
         Files.createDirectories(profileDir.getParent());
         Files.createDirectory(artifacts);
         Files.createDirectory(profileDir);
-        var options = new RunnerOptions(root, null, profileDir, artifacts, id, null, false,
-                RunnerOptions.DEFAULT_STARTUP_TIMEOUT_MS, headless, null, false, gradle, production, testMod, loader);
         var profile = ProfileManager.prepare(profileDir);
         if (previous != null) {
             Path source = root.resolve("profile/drive").resolve(previous).resolve("client/config");

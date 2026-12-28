@@ -32,7 +32,7 @@ final class DriveOwnership {
         if (handle.parent().filter(ProcessHandle.current()::equals).isEmpty()) throw refused();
         var identity = identity(gameDir, side, handle, port, token);
         Path executable = Path.of(identity.get("command").getAsString());
-        Path launcher = Path.of(System.getProperty("java.home"), "bin").resolve(executable.getFileName());
+        Path launcher = GameRuntime.selected().javaExecutable(System.getenv());
         if (!Files.isSameFile(executable, launcher)) throw refused();
         Files.writeString(owner, JSON.toJson(identity), StandardOpenOption.CREATE_NEW);
     }

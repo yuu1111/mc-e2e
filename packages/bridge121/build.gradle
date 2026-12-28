@@ -1,0 +1,34 @@
+subprojects {
+    apply plugin: 'java'
+    base.archivesName = 'mce2e-' + nodeMinecraft + '-' + name
+    repositories { mavenCentral() }
+    def loader = name == 'neo' ? 'neoforge' : 'fabric'
+    def stamp = parent.layout.buildDirectory.file("direct/${loader}/inputs.sha256")
+    def freshnessSource = rootProject.file('packages/runner-cli/src/main/java/dev/mce2e/runner/BuildFreshness.java')
+    def toolchainLauncher = javaToolchains.launcherFor(java.toolchain)
+    def record = tasks.register('recordDirectInputs', JavaExec) {
+        dependsOn loader == 'fabric' ? ['prepareBridgeLaunch'] : ['directClient', 'directServer']
+        javaLauncher = toolchainLauncher
+        mainClass = freshnessSource.absolutePath
+        args rootProject.projectDir.absolutePath, 'bridge121/' + loader, stamp.get().asFile.absolutePath
+        outputs.file(stamp)
+        outputs.upToDateWhen { false }
+    }
+    assemble.dependsOn record
+    def metadata = [version: project.version]
+    processResources {
+        inputs.properties metadata
+        filesMatching(['fabric.mod.json', 'META-INF/neoforge.mods.toml']) { expand metadata }
+    }
+    sourceSets.main {
+        java.setSrcDirs(['../src/main/java', '../src/' + project.name + '/java', '../../protocol/src/main/java'])
+        resources.setSrcDirs(['../src/main/resources', '../src/' + project.name + '/resources'])
+    }
+    compileJava {
+        options.encoding = 'UTF-8'
+        source rootProject.fileTree('packages/agent-client/src/main/java') {
+            include 'dev/mce2e/client/Observation.java', 'dev/mce2e/client/ClientLogs.java',
+                'dev/mce2e/client/FrameControl.java', 'dev/mce2e/client/VideoRecorder.java', 'dev/mce2e/client/MjpegAvi.java'
+        }
+    }
+}
