@@ -163,8 +163,8 @@ public class SpecificationTest {
                 assertEquals(properties.getProperty("fabric_api"), values.get(5));
             } else {
                 String settings = read(root.resolve("settings.gradle"));
-                assertTrue(settings.contains("node('" + values.get(0) + "', dev.mcmultiver.Loader.NEOFORGE, '" + values.get(2) + "'"));
-                assertTrue(settings.contains("node('" + values.get(0) + "', dev.mcmultiver.Loader.FABRIC, '" + values.get(5) + "'"));
+                assertTrue(settings.contains("node('" + values.get(0) + "', Loader.NEOFORGE, '" + values.get(2) + "'"));
+                assertTrue(settings.contains("node('" + values.get(0) + "', Loader.FABRIC, '" + values.get(5) + "'"));
             }
             versions.add(releases.group(1));
         }

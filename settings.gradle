@@ -1,3 +1,5 @@
+import io.github.yuu1111.mcmultiver.Loader
+
 pluginManagement {
     includeBuild(providers.gradleProperty('multiverRoot').getOrElse('../mc-multiver')) { name = 'mc-multiver' }
     repositories {
@@ -9,7 +11,7 @@ pluginManagement {
 }
 
 plugins {
-    id 'dev.mcmultiver'
+    id 'io.github.yuu1111.mcmultiver'
     id 'org.gradle.toolchains.foojay-resolver-convention' version '1.0.0'
 }
 
@@ -22,19 +24,19 @@ include 'packages:bridge121:neo', 'packages:bridge121:fabric'
 
 nodes {
     def mc = providers.gradleProperty('minecraft_version').get()
-    node(mc, dev.mcmultiver.Loader.NEOFORGE, providers.gradleProperty('neo_version').get(),
+    node(mc, Loader.NEOFORGE, providers.gradleProperty('neo_version').get(),
         ':packages:agent-client', ':packages:agent-server', ':packages:test-mod')
-    node(mc, dev.mcmultiver.Loader.FABRIC, providers.gradleProperty('fabric_api').get(), ':packages:fabric')
-    node('1.21.1', dev.mcmultiver.Loader.NEOFORGE, '21.1.269', ':packages:bridge121:neo')
-    node('1.21.1', dev.mcmultiver.Loader.FABRIC, '0.116.19+1.21.1', ':packages:bridge121:fabric')
+    node(mc, Loader.FABRIC, providers.gradleProperty('fabric_api').get(), ':packages:fabric')
+    node('1.21.1', Loader.NEOFORGE, '21.1.269', ':packages:bridge121:neo')
+    node('1.21.1', Loader.FABRIC, '0.116.19+1.21.1', ':packages:bridge121:fabric')
     compat('dev.mce2e.shared.SectionVisibility') { api ->
-        [dev.mcmultiver.Loader.NEOFORGE, dev.mcmultiver.Loader.FABRIC].each { loader ->
+        [Loader.NEOFORGE, Loader.FABRIC].each { loader ->
             api.bind(mc, loader, 'dev.mce2e.shared.VisibleSection')
             api.bind('1.21.1', loader, 'dev.mce2e.shared.CompiledSection')
         }
     }
     compat('dev.mce2e.shared.ClientHud') { api ->
-        [dev.mcmultiver.Loader.NEOFORGE, dev.mcmultiver.Loader.FABRIC].each { loader ->
+        [Loader.NEOFORGE, Loader.FABRIC].each { loader ->
             api.bind(mc, loader, 'dev.mce2e.shared.HudLayer')
             api.bind('1.21.1', loader, 'dev.mce2e.shared.LegacyGui')
         }
