@@ -1359,11 +1359,13 @@ Fabric の開発用クライアントは配布版と NeoForge に合わせて `-
 <a id="ci"></a>
 ## GitHub Actions
 
-[CI](../.github/workflows/ci.yml) は push、pull request、手動実行で Ubuntu 24.04 x64 と Temurin 25 を使う。`./gradlew --no-daemon build test :packages:runner-cli:runnerJar` で単体テスト・仕様の再生成との差分・同梱本文・リンクを検査する。CI で正本は書き換えない。Python の構文、トレース差分、プリセット生成も確認する。
+[CI](../.github/workflows/ci.yml) は push、pull request、手動実行で Ubuntu 24.04 x64 と Temurin 21・25 を使う。`./gradlew --no-daemon verifyAll build test :packages:runner-cli:runnerJar` で単体テスト・仕様の再生成との差分・同梱本文・リンクを検査する。CI で正本は書き換えない。Python の構文、トレース差分、プリセット生成も確認する。
 
 GPU がない標準ランナーでは Mesa のソフトウェア Vulkan と Xvfb を使う。この版の Minecraft は既定で CPU デバイスを除外するため、ゲーム起動ステップだけ `JAVA_TOOL_OPTIONS=-Drenderpearl.vulkan.allowcpudevice=true` を指定する。`VK_DRIVER_FILES` は Mesa の Lavapipe ICD、`SDL_VIDEODRIVER` は `x11` に設定する。Xvfb だけでは Vulkan デバイスは用意できない。
 
 [タイトル画面](../packages/scenario/examples/title-screen.json) を実際に開き、フェード完了、設定ボタンの翻訳キー、ワールド外の状態を照合する。両ローダーでタイトル画面、統合ワールド、専用サーバーへの接続と停止を検査する。統合・専用ともバニラとテスト Mod の GameTest 完了イベントを確認する。外部 Mod と画像比較はこのチェックに含めない。CI には秘密情報を渡さず、ワールドや診断データもアップロードしない。
+
+[配布版の検査](../scripts/check-production.py) は同じビルドで生成した JAR を使い、26.4.1 と 1.21.1 のそれぞれで NeoForge と Fabric を試す。両側に配布版を指定し、専用サーバーへの参加と GameTest 成功に加え、実行記録の `serverMode=dedicated`、`launchMode=production`、ローダー名を照合する。26.4.1 は Lavapipe、1.21.1 は `LIBGL_ALWAYS_SOFTWARE=true` を指定した Mesa OpenGL で描画する。各構成は 1 回だけ実行し、準備や起動に失敗しても後続の構成を試す。1 件でも失敗したら CI を失敗にする。
 
 <a id="maintenance"></a>
 ## 仕様の更新
