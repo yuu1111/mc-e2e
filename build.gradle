@@ -16,6 +16,7 @@ repositories {
 def checkstyleMain = tasks.register('checkstyleMain', Checkstyle) {
     source fileTree('src') {
         include 'role/**/java/**/*.java'
+        include 'role/**/methods/**/*.java'
     }
     source fileTree('packages') {
         include '*/src/main/java/**/*.java'

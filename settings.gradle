@@ -34,6 +34,7 @@ legacy.each { version ->
 nodes {
     def mc = providers.gradleProperty('minecraft_version').get()
     versionGroup('legacy', legacy)
+    referenceGroup('legacy')
     node(mc, Loader.NEOFORGE, [':packages:agent-client': ['client'],
                                ':packages:agent-server': ['server'],
                                ':packages:test-mod': ['test-mod']])
@@ -59,6 +60,19 @@ nodes {
 }
 
 renames {
+    since('1.21.1') { table ->
+        table.type('net.minecraft.client.gui.screens.OptionsScreen', 'net.minecraft.client.gui.screens.options.OptionsScreen')
+        table.type('net.minecraft.network.chat.contents.LiteralContents', 'net.minecraft.network.chat.contents.PlainTextContents')
+        table.type('net.minecraftforge.client.ForgeHooksClient', 'net.neoforged.neoforge.client.ClientHooks')
+        table.type('net.minecraft.advancements.Advancement', 'net.minecraft.advancements.AdvancementHolder')
+        table.method('net.minecraft.advancements.AdvancementHolder#getId', 'id', '()Lnet/minecraft/resources/ResourceLocation;')
+        table.method('net.minecraft.gametest.framework.TestFunction#getTestName', 'testName', '()Ljava/lang/String;')
+        table.method('net.minecraft.client.renderer.LevelRenderer#isChunkCompiled', 'isSectionCompiled',
+                '(Lnet/minecraft/core/BlockPos;)Z')
+        table.method('net.minecraft.world.level.storage.WorldData#getAllowCommands', 'isAllowCommands', '()Z')
+        table.method('net.minecraft.world.item.ItemStack#isSameItemSameTags', 'isSameItemSameComponents',
+                '(Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/item/ItemStack;)Z')
+    }
     since('26.4.1') { table ->
         table.type('net.minecraft.client.renderer.LightTexture', 'net.minecraft.client.renderer.Lightmap')
         table.method('net.minecraft.client.renderer.LevelRenderer#getSectionRenderDispatcher', 'sectionRenderDispatcher',

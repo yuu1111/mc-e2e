@@ -3,12 +3,26 @@ package dev.mce2e.legacy.server;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.exceptions.SimpleCommandExceptionType;
+import io.netty.buffer.Unpooled;
+import java.net.InetSocketAddress;
+import java.net.SocketAddress;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ClientboundCustomPayloadPacket;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
 
 public final class TickFreeze {
+    public static final ResourceLocation CHANNEL = new ResourceLocation("mce2e120", "tick_freeze");
+    public static final int RESUME = 0, FREEZE = 1, STEP = 2;
+
+    public interface Remote {
+        boolean mce2e$pauseClientTick();
+    }
+
     public interface Access {
         TickFreeze mce2e$freeze();
     }
@@ -36,11 +50,29 @@ public final class TickFreeze {
         return clientTick;
     }
 
+    public static boolean isLocal(SocketAddress address) {
+        return address instanceof InetSocketAddress socket && !socket.isUnresolved()
+                && socket.getAddress().isLoopbackAddress();
+    }
+
+    public void sync(ServerPlayer player, boolean step) {
+        if (!player.serverLevel().getServer().isDedicatedServer() || !isLocal(player.connection.getRemoteAddress())) {
+            return;
+        }
+        int state = !clientTick.frozen() ? RESUME : step ? STEP : FREEZE;
+        FriendlyByteBuf data = new FriendlyByteBuf(Unpooled.buffer(1));
+        data.writeByte(state);
+        player.connection.send(new ClientboundCustomPayloadPacket(CHANNEL, data));
+    }
+
     // Applying changes mid-tick would let dimensions advance by different amounts.
-    public void beginTick() {
+    public void beginTick(MinecraftServer server) {
         paused = frozen && steps == 0;
         if (clientTick.frozen() != frozen || steps > 0) {
             clientTick = new ClientTick(frozen, clientTick.steps() + (steps > 0 ? 1 : 0));
+            for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+                sync(player, steps > 0);
+            }
         }
         if (steps > 0) {
             steps--;

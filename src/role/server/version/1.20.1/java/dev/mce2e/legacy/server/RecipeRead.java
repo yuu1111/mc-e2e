@@ -23,6 +23,8 @@ import net.minecraft.nbt.TagParser;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.packs.resources.Resource;
+import net.minecraft.world.Container;
+import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.inventory.CraftingContainer;
 import net.minecraft.world.inventory.TransientCraftingContainer;
 import net.minecraft.world.item.ItemStack;
@@ -65,34 +67,19 @@ final class RecipeRead {
                 return Map.of("success", false, "reason", "recipe_not_found");
             }
             JsonObject entry = describe(recipe);
-            CraftingContainer input = null;
+            Container input = null;
             if (request.has("input")) {
-                Recipe<? super CraftingContainer> operation = operation(recipe);
-                if (operation == null) {
+                Class<?> type = inputType(recipe);
+                if (type == null) {
                     return Map.of("success", false, "reason", "unsupported_recipe");
                 }
-                input = grid(request.get("input"));
-                if (!(recipe instanceof CraftingRecipe)) {
-                    int slots = recipe instanceof SmithingRecipe ? 3 : 1;
-                    if (input.getContainerSize() != slots) {
-                        throw invalid("Expected " + slots + " recipe slots");
-                    }
+                input = grid(request.get("input"), type);
+                if (recipe instanceof SmithingRecipe) {
+                    requireSlots(input, 3);
+                } else if (recipe instanceof AbstractCookingRecipe || recipe instanceof SingleItemRecipe) {
+                    requireSlots(input, 1);
                 }
-                boolean matched = operation.matches(input, level);
-                entry.addProperty("matched", matched);
-                if (recipe instanceof SmithingRecipe smithing) {
-                    JsonObject accepts = new JsonObject();
-                    accepts.addProperty("template", smithing.isTemplateIngredient(input.getItem(0)));
-                    accepts.addProperty("base", smithing.isBaseIngredient(input.getItem(1)));
-                    accepts.addProperty("addition", smithing.isAdditionIngredient(input.getItem(2)));
-                    entry.add("accepts", accepts);
-                }
-                if (matched) {
-                    ItemStack result = operation.assemble(input, level.registryAccess());
-                    if (!result.isEmpty()) {
-                        entry.add("assembled", assembled(result));
-                    }
-                }
+                evaluate(level, entry, recipe, input);
             }
             definition(level, recipe, entry);
             if (standard(recipe)) {
@@ -126,20 +113,53 @@ final class RecipeRead {
         return projection.success(projection.projectJson(state));
     }
 
-    private static Recipe<? super CraftingContainer> operation(Recipe<?> recipe) {
-        if (recipe instanceof CraftingRecipe crafting) {
-            return crafting;
+    private static Class<?> inputType(Recipe<?> recipe) {
+        if (recipe instanceof CraftingRecipe) {
+            return CraftingContainer.class;
         }
+        if (recipe instanceof SmithingRecipe || recipe instanceof AbstractCookingRecipe || recipe instanceof SingleItemRecipe) {
+            return Container.class;
+        }
+        return RecipeInputType.resolve(recipe.getClass(), Recipe.class,
+                Container.class, SimpleContainer.class, CraftingContainer.class, TransientCraftingContainer.class);
+    }
+
+    private static void requireSlots(Container input, int slots) {
+        if (input.getContainerSize() != slots) {
+            throw invalid("Expected " + slots + " recipe slots");
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private static <C extends Container> void evaluate(ServerLevel level, JsonObject entry, Recipe<C> recipe, Container input) {
+        C container = (C) input;
+        boolean matched = recipe.matches(container, level);
+        entry.addProperty("matched", matched);
         if (recipe instanceof SmithingRecipe smithing) {
-            return smithing;
+            JsonObject accepts = new JsonObject();
+            accepts.addProperty("template", smithing.isTemplateIngredient(input.getItem(0)));
+            accepts.addProperty("base", smithing.isBaseIngredient(input.getItem(1)));
+            accepts.addProperty("addition", smithing.isAdditionIngredient(input.getItem(2)));
+            entry.add("accepts", accepts);
         }
-        if (recipe instanceof AbstractCookingRecipe cooking) {
-            return cooking;
+        if (!matched) {
+            return;
         }
-        if (recipe instanceof SingleItemRecipe single) {
-            return single;
+        ItemStack result = recipe.assemble(container, level.registryAccess());
+        if (result.isEmpty()) {
+            return;
         }
-        return null;
+        entry.add("assembled", assembled(result));
+        JsonArray remaining = new JsonArray();
+        NonNullList<ItemStack> items = recipe.getRemainingItems(container);
+        for (int cell = 0; cell < items.size(); cell++) {
+            if (!items.get(cell).isEmpty()) {
+                JsonObject stack = assembled(items.get(cell));
+                stack.addProperty("cell", cell);
+                remaining.add(stack);
+            }
+        }
+        entry.add("remaining", remaining);
     }
 
     private static boolean standard(Recipe<?> recipe) {
@@ -202,7 +222,7 @@ final class RecipeRead {
         return data;
     }
 
-    private static void ingredients(JsonObject entry, Recipe<?> recipe, CraftingContainer input) {
+    private static void ingredients(JsonObject entry, Recipe<?> recipe, Container input) {
         NonNullList<Ingredient> cells = recipe.getIngredients();
         JsonArray ingredients = new JsonArray();
         for (int cell = 0; cell < cells.size(); cell++) {
@@ -229,7 +249,7 @@ final class RecipeRead {
         return ingredient;
     }
 
-    private static CraftingContainer grid(JsonElement value) {
+    private static Container grid(JsonElement value, Class<?> type) {
         if (!value.isJsonObject()) {
             throw invalid("Expected input object");
         }
@@ -246,6 +266,9 @@ final class RecipeRead {
         NonNullList<ItemStack> stacks = NonNullList.create();
         for (JsonElement element : input.getAsJsonArray("stacks")) {
             stacks.add(element.isJsonNull() ? ItemStack.EMPTY : stack(element));
+        }
+        if (type == SimpleContainer.class || type == Container.class) {
+            return new SimpleContainer(stacks.toArray(ItemStack[]::new));
         }
         return new TransientCraftingContainer(null, width, height, stacks);
     }

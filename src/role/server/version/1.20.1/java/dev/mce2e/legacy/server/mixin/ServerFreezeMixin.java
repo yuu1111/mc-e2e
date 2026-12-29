@@ -19,6 +19,6 @@ abstract class ServerFreezeMixin implements TickFreeze.Access {
 
     @Inject(method = "tickChildren", at = @At("HEAD"))
     private void mce2e$beginTick(CallbackInfo ci) {
-        mce2e$freeze.beginTick();
+        mce2e$freeze.beginTick((MinecraftServer) (Object) this);
     }
 }

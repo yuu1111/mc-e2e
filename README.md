@@ -6,7 +6,7 @@ Minecraft Java Edition の Mod 開発向けに、実際のゲームを起動し�
 
 全バージョンをビルドするには JDK 17・21・25 が必要です。Gradle とランナーには Java 25 を使います。既定の Minecraft 26.4.1 には Vulkan、1.21.1 と 1.20.1 には OpenGL が必要です。`--headless` でウィンドウを隠しても描画は行います。
 
-[mc-multiver](https://github.com/yuu1111/mc-multiver/tree/a4e6014512d43c6616428ee3225e84c9ca6baed8) を `../mc-multiver` にチェックアウトしてください。別の場所を使う場合は環境変数 `ORG_GRADLE_PROJECT_multiverRoot` に絶対パスを指定します。
+[mc-multiver](https://github.com/yuu1111/mc-multiver/tree/1684b24096145042a26e3cb19d1904198531c5a6) を `../mc-multiver` にチェックアウトしてください。別の場所を使う場合は環境変数 `ORG_GRADLE_PROJECT_multiverRoot` に絶対パスを指定します。
 
 Mojang が同じバージョンの配布情報を改訂したかどうかは、`python3 scripts/check-mojang.py` で確認できます。固定値は自動更新しません。改訂があれば終了コード 1、取得や検証に失敗した場合は 2 を返します。
 
@@ -70,5 +70,9 @@ python3 scripts/ci.py --track bridge120
 ```
 
 1.20.1 の [ワールドの一時停止・再開](packages/scenario/1.20.1/tick-freeze.json) と [レシピ検索](packages/scenario/1.20.1/recipe.json) は `bridge120` で両ローダーを検証します。
+
+1.20.1 の `tick freeze` はワールド更新と、統合サーバーまたは同じマシンのループバック接続での非プレイヤーの予測更新を止めます。プレイヤー操作、通信、サーバー全体のイベント、Mod 独自のスレッドは止まりません。ブロックなどの直接の更新は届きますが、移動の補間はステップ実行か再開まで進みません。
+
+レシピの入力には最大 3×3 のスタックを指定できます。標準のクラフト・鍛冶・製錬・石切りのほか、入力型が `Container`、`SimpleContainer`、`CraftingContainer`、`TransientCraftingContainer` と確認できるレシピは実際に判定・組み立てます。`assembled` は組立結果、`remaining` は残るアイテムとセル位置です。専用の入力型や型を特定できないレシピに入力を渡すと `unsupported_recipe` を返します。
 
 [MIT ライセンス](LICENSE)
