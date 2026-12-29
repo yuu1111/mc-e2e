@@ -22,7 +22,16 @@ application {
 
 def multiverBuild = new File(gradle.includedBuild('mc-multiver').projectDir, 'packages/plugin/build.gradle.kts')
 
+def nodeVersions = [:]
+[neoforge: ['agent-client', 'bridge121:neo'], fabric: ['fabric', 'bridge121:fabric']].each { loader, paths ->
+    paths.each { path ->
+        def mod = project(":packages:${path}")
+        nodeVersions["mce2e.${mod.nodeMinecraft}.${loader}".toString()] = mod.nodeDependency
+    }
+}
+
 test {
+    systemProperties nodeVersions
     inputs.file(multiverBuild)
     systemProperty 'mce2e.multiverBuild', multiverBuild.absolutePath
     useJUnitPlatform()
@@ -38,15 +47,21 @@ test {
 def specification = rootProject.file("docs/spec.md")
 
 processResources {
+    mustRunAfter "updateSpec"
     from(specification) { into "dev/mce2e/runner" }
 }
 
+tasks.named("compileTestJava") {
+    classpath = files(sourceSets.main.output.classesDirs, configurations.testCompileClasspath)
+}
+
 tasks.register("updateSpec", JavaExec) {
+    systemProperties nodeVersions
     systemProperty 'mce2e.multiverBuild', multiverBuild.absolutePath
     group = "documentation"
     description = "Refresh the generated sections of docs/spec.md"
     javaLauncher = javaToolchains.launcherFor(java.toolchain)
-    classpath = sourceSets.test.runtimeClasspath
+    classpath = files(sourceSets.test.output.classesDirs, sourceSets.main.output.classesDirs, configurations.testRuntimeClasspath)
     mainClass = "dev.mce2e.runner.SpecificationTest"
     workingDir = rootProject.projectDir
 }

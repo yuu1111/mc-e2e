@@ -109,7 +109,7 @@ test {
     environment 'MCE2E_LAUNCH_EPOCH_MS', '0'
 }
 
-def metadata = [version: version, loader: fabric_loader, minecraft: minecraft_version, api: fabric_api]
+def metadata = [version: version, loader: fabric_loader, minecraft: minecraft_version, api: project.nodeDependency]
 tasks.withType(ProcessResources).configureEach {
     inputs.properties metadata
     filesMatching('fabric.mod.json') { expand metadata }

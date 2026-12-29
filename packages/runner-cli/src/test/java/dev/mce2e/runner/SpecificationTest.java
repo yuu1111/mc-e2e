@@ -157,21 +157,19 @@ public class SpecificationTest {
         var versions = new java.util.HashSet<String>();
         while (releases.find()) {
             var values = Pattern.compile("\"([^\"]+)\"").matcher(releases.group(2)).results().map(m -> m.group(1)).toList();
+            String mc = values.get(0);
             if (releases.group(1).equals("CURRENT")) {
-                assertEquals(properties.getProperty("minecraft_version"), values.get(0));
-                assertEquals(properties.getProperty("neo_version"), values.get(2));
-                assertEquals(properties.getProperty("fabric_api"), values.get(5));
-            } else {
-                String settings = read(root.resolve("settings.gradle"));
-                assertTrue(settings.contains("node('" + values.get(0) + "', Loader.NEOFORGE, '" + values.get(2) + "'"));
-                assertTrue(settings.contains("node('" + values.get(0) + "', Loader.FABRIC, '" + values.get(5) + "'"));
+                assertEquals(properties.getProperty("minecraft_version"), mc);
             }
+            assertEquals(System.getProperty("mce2e." + mc + ".neoforge"), values.get(2));
+            assertEquals(System.getProperty("mce2e." + mc + ".fabric"), values.get(5));
             versions.add(releases.group(1));
         }
         assertEquals(java.util.Set.of("CURRENT", "LEGACY"), versions);
-        return "Minecraft " + properties.getProperty("minecraft_version") + " / NeoForge "
-                + properties.getProperty("neo_version") + " / Fabric Loader " + properties.getProperty("fabric_loader")
-                + " / Fabric API " + properties.getProperty("fabric_api") + " / Java "
+        String current = properties.getProperty("minecraft_version");
+        return "Minecraft " + current + " / NeoForge " + System.getProperty("mce2e." + current + ".neoforge")
+                + " / Fabric Loader " + properties.getProperty("fabric_loader")
+                + " / Fabric API " + System.getProperty("mce2e." + current + ".fabric") + " / Java "
                 + extract(root, "packages/runner-cli/build.gradle", "JavaLanguageVersion[.]of[(]([0-9]+)[)]")
                 + " / Gradle " + extract(root, "gradle/wrapper/gradle-wrapper.properties", "gradle-([0-9.]+)-")
                 + " / ModDevGradle " + extract(root, System.getProperty("mce2e.multiverBuild"), "net[.]neoforged:moddev-gradle:([0-9.]+)")

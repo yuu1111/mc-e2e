@@ -24,11 +24,10 @@ include 'packages:bridge121:neo', 'packages:bridge121:fabric'
 
 nodes {
     def mc = providers.gradleProperty('minecraft_version').get()
-    node(mc, Loader.NEOFORGE, providers.gradleProperty('neo_version').get(),
-        ':packages:agent-client', ':packages:agent-server', ':packages:test-mod')
-    node(mc, Loader.FABRIC, providers.gradleProperty('fabric_api').get(), ':packages:fabric')
-    node('1.21.1', Loader.NEOFORGE, '21.1.269', ':packages:bridge121:neo')
-    node('1.21.1', Loader.FABRIC, '0.116.19+1.21.1', ':packages:bridge121:fabric')
+    node(mc, Loader.NEOFORGE, [':packages:agent-client', ':packages:agent-server', ':packages:test-mod'])
+    node(mc, Loader.FABRIC, [':packages:fabric'])
+    node('1.21.1', Loader.NEOFORGE, [':packages:bridge121:neo'])
+    node('1.21.1', Loader.FABRIC, [':packages:bridge121:fabric'])
     compat('dev.mce2e.shared.SectionVisibility') { api ->
         [Loader.NEOFORGE, Loader.FABRIC].each { loader ->
             api.bind(mc, loader, 'dev.mce2e.shared.VisibleSection')

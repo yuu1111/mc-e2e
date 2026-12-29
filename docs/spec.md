@@ -12,7 +12,7 @@ Minecraft 26.4.1 / NeoForge 26.4.1.7-beta / Fabric Loader 0.20.1 / Fabric API 0.
 
 <!-- end:environment -->
 
-[mc-multiver](https://github.com/yuu1111/mc-multiver/tree/0d03e3bf04444d035e92d2036b6d9332ab4b6a64) の設定プラグイン `io.github.yuu1111.mcmultiver` を使う。リンク先のコミットを兄弟ディレクトリ `../mc-multiver` に置く。場所を変更する場合は `ORG_GRADLE_PROJECT_multiverRoot` に絶対パスを指定する。`./gradlew verifyAll build :packages:runner-cli:runnerJar` でノードの検査とランナーの組み立てを行う。`26.4.1-neoforge` は client・server・test-mod、`26.4.1-fabric` は Fabric の統合プロジェクトを `node` で束ねる。既存プロジェクトを束ねる `node` は依存版の指定が必須なので、現行 NeoForge には `gradle.properties` の `neo_version` で mc-multiver の既定値と同じ版を指定する。プロトコルとランナーはゲームに依存しない共有プロジェクト。
+[mc-multiver](https://github.com/yuu1111/mc-multiver/tree/42eb0a88f6767de20ae11285dfecc9da3022afd0) の設定プラグイン `io.github.yuu1111.mcmultiver` を使う。リンク先のコミットを兄弟ディレクトリ `../mc-multiver` に置く。場所を変更する場合は `ORG_GRADLE_PROJECT_multiverRoot` に絶対パスを指定する。`./gradlew verifyAll build :packages:runner-cli:runnerJar` でノードの検査とランナーの組み立てを行う。`26.4.1-neoforge` は client・server・test-mod、`26.4.1-fabric` は Fabric の統合プロジェクトを `node` で束ねる。4 ノードとも `node` の第 3 引数に既存プロジェクトのリストを渡す。依存解決と Mod メタデータにはプロファイル由来の `nodeDependency` を使う。配布物の版とハッシュは独立して固定し、実効版と異なるときは仕様生成とテストで停止する。プロトコルとランナーはゲームに依存しない共有プロジェクト。
 
 新しい版を追加するときは、先に mc-multiver のプロファイルと実 JAR のリネーム表を更新する。次に `settings.gradle` でローダー別にノードと専用プロジェクトを宣言し、共通処理からゲーム固有の引数や登録手順を互換 API に切り出す。名前の置換だけでは扱えない型・Mixin・メタデータは版別に置く。`node` の先頭プロジェクトには生成ノードと同じ共有ソース処理が入る。`src/main` の `ClientWorld` は `ResourceKey.identifier()` を使い、1.21.1 では記号解決後に `location()` に変換する。`SectionVisibility` は `src/version` の実装を `compat` で選ぶ。現行版は可視性も判定し、旧版はコンパイル済みかだけを返す。`ClientWorld` の描画キュー取得と目の位置の明るさ計算も共有する。旧版では `sectionRenderDispatcher()` を `getSectionRenderDispatcher()` に、`Lightmap` を `LightTexture` に変換する。画面参照・通知消去・ビネット設定はフィールドとメソッドの違いに加えて所有オブジェクトが違うため、`ClientHud` の実装を `src/version` で切り替える。ローカルのソースと追加モジュールは書き換えない。IDE 用スタブは配布物に含めず、各モジュールの JAR と別途宣言したテスト Mod も検査する。新規環境で `verifyAll`、配布物比較、両ローダーのタイトル・統合・専用シナリオ、suite、drive を順に検証してから対応版を明記する。
 
@@ -1373,9 +1373,8 @@ GPU がない標準ランナーでは Mesa のソフトウェア Vulkan と Xvfb
 説明・例はこの文書の生成区間外で編集する。`generated:` から対応する `end:` までの区間は直接編集しない。実装を直した後、次のコマンドを順に実行し、差分を確認する。
 
 ```powershell
-.\gradlew.bat :packages:runner-cli:updateSpec
+.\gradlew.bat :packages:runner-cli:updateSpec test build :packages:runner-cli:runnerJar
 git diff -- docs/spec.md
-.\gradlew.bat test build :packages:runner-cli:runnerJar
 ```
 
 [生成処理と一致テスト](../packages/runner-cli/src/test/java/dev/mce2e/runner/SpecificationTest.java)は設定・ヘルプ・動詞・プロファイル・比較閾値を読み、各分野の表を差し替える。テストは再生成との差分、同梱した本文、文書のローカルリンクを検査する。自由記述の意味は検査できないので、挙動変更時は説明とサンプルも照合する。
