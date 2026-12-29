@@ -146,7 +146,8 @@ class ProductionServerTest(unittest.TestCase):
             (libraries / "first.jar").touch()
             second = libraries / "second.jar"
             second.touch()
-            jar = root / "installer.jar"
+            (root / "installer.jar").write_bytes(b"outdated installer")
+            jar = root / f"neoforge-{production.LEGACY.neo}-installer.jar"
             with ZipFile(jar, "w") as archive:
                 archive.writestr("data/" + args, "-DlibraryDirectory=libraries\n-p libraries/first.jar"
                                  + os.pathsep + "libraries/second.jar\nserver.Main")

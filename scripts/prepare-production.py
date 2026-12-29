@@ -41,9 +41,9 @@ class Release(NamedTuple):
 
 
 CURRENT = Release(
-    "26.4.1", 25, "2e78ccd27d8b41f8450ba452a9d47689ee544578", "26.4.1.5-beta",
-    "dc46bd565faaaaba090e622605b532739720dd5fc05ce8a8018dc8efefcbaa1e",
-    "ed4eb5cbcc2d7a7f95b2824636749487bba2bbbe", "0.170.1+26.4.1",
+    "26.4.1", 25, "2e78ccd27d8b41f8450ba452a9d47689ee544578", "26.4.1.7-beta",
+    "48b18a9dc94dc87e201bd9b8f3db4207efe09640c05c321e8ce7d0b87014c2df",
+    "c4f0965ecef9d202ce82988584403706596d8d9c", "0.170.1+26.4.1",
     "f12968c58ba86ada3840f3cab59db7e695974498b7aa85f7b8c759201a1f977b",
     "f1584f648c8beba6409d19561a64696b9452a6f085383edaaaaf54d6ab714621",
     "266f2ab087116e4e40e4bffb984711503d3eafd84e41dd33a3e6b23e1a59ff66",
@@ -78,15 +78,21 @@ def fetch(path: Path, url: str, expected: str, algorithm: str = "sha1") -> None:
         temp.replace(path)
 
 
-def install(java: Path, release: Release, root: Path, side: str = "client") -> None:
-    target = root / side
-    target.mkdir(parents=True, exist_ok=True)
+def neo_installer(root: Path, release: Release) -> Path:
+    jar = root / f"neoforge-{release.neo}-installer.jar"
     fetch(
-        root / "installer.jar",
+        jar,
         f"https://maven.neoforged.net/releases/net/neoforged/neoforge/{release.neo}/neoforge-{release.neo}-installer.jar",
         release.installer_sha256,
         "sha256",
     )
+    return jar
+
+
+def install(java: Path, release: Release, root: Path, side: str = "client") -> None:
+    target = root / side
+    target.mkdir(parents=True, exist_ok=True)
+    installer = neo_installer(root, release)
     if side == "client":
         (target / "launcher_profiles.json").write_text('{"profiles":{}}\n', encoding="utf-8")
     env = os.environ.copy()
@@ -97,7 +103,7 @@ def install(java: Path, release: Release, root: Path, side: str = "client") -> N
     log, err = root / f"install-{side}.log", root / f"install-{side}.err"
     with log.open("wb") as stdout, err.open("wb") as stderr:
         result = subprocess.run(
-            [java, "-Duser.home=.", "-jar", "installer.jar", "--install" + side.capitalize(), side],
+            [java, "-Duser.home=.", "-jar", installer, "--install" + side.capitalize(), side],
             cwd=root, env=env, stdout=stdout, stderr=stderr,
         )
     if result.returncode:
@@ -219,8 +225,7 @@ def prepare_neo_server(java: Path, system: str, release: Release) -> None:
     neo = libraries / "net/neoforged/neoforge" / release.neo
     if not (neo / platform_args).exists():
         install(java, release, root, "server")
-    verify(root / "installer.jar", release.installer_sha256, "sha256")
-    with ZipFile(root / "installer.jar") as installer:
+    with ZipFile(neo_installer(root, release)) as installer:
         template = installer.read("data/" + platform_args).decode("utf-8")
     patched = (neo / f"neoforge-{release.neo}-server.jar" if release == LEGACY else
                libraries / "net/neoforged/minecraft-server-patched" / release.neo /

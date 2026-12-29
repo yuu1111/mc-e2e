@@ -8,11 +8,11 @@
 
 <!-- generated:environment -->
 
-Minecraft 26.4.1 / NeoForge 26.4.1.5-beta / Fabric Loader 0.20.1 / Fabric API 0.170.1+26.4.1 / Java 25 / Gradle 9.9.4 / ModDevGradle 2.0.152。ランナーは `packages/runner-cli/build/libs/runner-cli-0.2.0-all.jar`。
+Minecraft 26.4.1 / NeoForge 26.4.1.7-beta / Fabric Loader 0.20.1 / Fabric API 0.170.1+26.4.1 / Java 25 / Gradle 9.9.4 / ModDevGradle 2.0.152。ランナーは `packages/runner-cli/build/libs/runner-cli-0.2.0-all.jar`。
 
 <!-- end:environment -->
 
-[mc-multiver](https://github.com/yuu1111/mc-multiver/tree/0d03e3bf04444d035e92d2036b6d9332ab4b6a64) の設定プラグイン `io.github.yuu1111.mcmultiver` を使う。リンク先のコミットを兄弟ディレクトリ `../mc-multiver` に置く。場所を変更する場合は `ORG_GRADLE_PROJECT_multiverRoot` に絶対パスを指定する。`./gradlew verifyAll build :packages:runner-cli:runnerJar` でノードの検査とランナーの組み立てを行う。`26.4.1-neoforge` は client・server・test-mod、`26.4.1-fabric` は Fabric の統合プロジェクトを `node` で束ねる。プロトコルとランナーはゲームに依存しない共有プロジェクト。
+[mc-multiver](https://github.com/yuu1111/mc-multiver/tree/0d03e3bf04444d035e92d2036b6d9332ab4b6a64) の設定プラグイン `io.github.yuu1111.mcmultiver` を使う。リンク先のコミットを兄弟ディレクトリ `../mc-multiver` に置く。場所を変更する場合は `ORG_GRADLE_PROJECT_multiverRoot` に絶対パスを指定する。`./gradlew verifyAll build :packages:runner-cli:runnerJar` でノードの検査とランナーの組み立てを行う。`26.4.1-neoforge` は client・server・test-mod、`26.4.1-fabric` は Fabric の統合プロジェクトを `node` で束ねる。既存プロジェクトを束ねる `node` は依存版の指定が必須なので、現行 NeoForge には `gradle.properties` の `neo_version` で mc-multiver の既定値と同じ版を指定する。プロトコルとランナーはゲームに依存しない共有プロジェクト。
 
 新しい版を追加するときは、先に mc-multiver のプロファイルと実 JAR のリネーム表を更新する。次に `settings.gradle` でローダー別にノードと専用プロジェクトを宣言し、共通処理からゲーム固有の引数や登録手順を互換 API に切り出す。名前の置換だけでは扱えない型・Mixin・メタデータは版別に置く。`node` の先頭プロジェクトには生成ノードと同じ共有ソース処理が入る。`src/main` の `ClientWorld` は `ResourceKey.identifier()` を使い、1.21.1 では記号解決後に `location()` に変換する。`SectionVisibility` は `src/version` の実装を `compat` で選ぶ。現行版は可視性も判定し、旧版はコンパイル済みかだけを返す。`ClientWorld` の描画キュー取得と目の位置の明るさ計算も共有する。旧版では `sectionRenderDispatcher()` を `getSectionRenderDispatcher()` に、`Lightmap` を `LightTexture` に変換する。画面参照・通知消去・ビネット設定はフィールドとメソッドの違いに加えて所有オブジェクトが違うため、`ClientHud` の実装を `src/version` で切り替える。ローカルのソースと追加モジュールは書き換えない。IDE 用スタブは配布物に含めず、各モジュールの JAR と別途宣言したテスト Mod も検査する。新規環境で `verifyAll`、配布物比較、両ローダーのタイトル・統合・専用シナリオ、suite、drive を順に検証してから対応版を明記する。
 
