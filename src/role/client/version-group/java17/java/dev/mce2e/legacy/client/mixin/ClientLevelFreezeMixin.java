@@ -33,7 +33,6 @@ abstract class ClientLevelFreezeMixin implements FrozenLevel {
         return mce2e$paused;
     }
 
-    // Sampling the server pause flag per entity could split a frame or replay a step twice.
     @Override
     public void mce2e$beginTick() {
         MinecraftServer server = Minecraft.getInstance().getSingleplayerServer();

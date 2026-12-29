@@ -12,7 +12,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(value = ForgeEventFactory.class, remap = false)
 abstract class LevelTickEventMixin {
-    // Cancelling ServerLevel.tick alone leaves both Forge callbacks outside the freeze boundary.
     @Inject(method = {"onPreLevelTick", "onPostLevelTick"}, at = @At("HEAD"), cancellable = true, require = 2)
     private static void mce2e$freeze(Level level, BooleanSupplier hasTime, CallbackInfo ci) {
         if (level instanceof ServerLevel serverLevel && TickFreeze.of(serverLevel.getServer()).paused()) {

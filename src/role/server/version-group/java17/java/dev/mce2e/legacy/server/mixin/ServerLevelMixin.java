@@ -30,7 +30,6 @@ abstract class ServerLevelMixin {
         }
         ci.cancel();
 
-        // Skipping the entire level also drops block updates and entity tracking for client actions.
         ServerChunkCache chunks = level.getChunkSource();
         chunks.tick(hasTime, false);
         ChunkMapAccess map = (ChunkMapAccess) chunks.chunkMap;

@@ -9,7 +9,6 @@ final class VisibleToasts {
 
     private VisibleToasts() {}
 
-    // @Accessor requires the exact array descriptor, but ToastInstance is private in 1.18.2.
     private static Field visibleField() {
         Field visible = null;
         for (Field field : ToastComponent.class.getDeclaredFields()) {

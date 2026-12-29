@@ -18,7 +18,6 @@ abstract class WeatherFreezeMixin {
     @Shadow private int ticks;
     @Unique private int mce2e$damageTicks;
 
-    // Pausing LevelRenderer.tick itself would also prevent stale block damage from expiring.
     @Inject(method = "tick", at = @At("HEAD"))
     private void mce2e$beginDamageTick(CallbackInfo ci) {
         ticks = mce2e$damageTicks;

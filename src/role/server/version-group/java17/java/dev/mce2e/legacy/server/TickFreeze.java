@@ -84,7 +84,6 @@ public final class TickFreeze {
         player.connection.send(new ClientboundCustomPayloadPacket(CHANNEL, data));
     }
 
-    // Applying changes mid-tick would let dimensions advance by different amounts.
     public void beginTick(MinecraftServer server) {
         paused = frozen && steps == 0;
         if (clientTick.frozen() != frozen || steps > 0) {

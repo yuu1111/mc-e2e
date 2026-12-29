@@ -13,7 +13,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 abstract class ParticleFreezeMixin {
     @Shadow protected ClientLevel level;
 
-    // Cancelling tick alone would leave two unbounded queues accumulating particles and emitters.
     @Inject(method = {"tick", "add",
             "createTrackingEmitter(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/core/particles/ParticleOptions;)V",
             "createTrackingEmitter(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/core/particles/ParticleOptions;I)V"},

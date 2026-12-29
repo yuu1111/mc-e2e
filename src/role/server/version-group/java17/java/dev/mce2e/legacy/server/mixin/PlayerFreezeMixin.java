@@ -20,7 +20,6 @@ abstract class PlayerFreezeMixin implements TickFreeze.Subscriber {
         return mce2e$subscribed;
     }
 
-    // Queuing the packet would retain a borrowed buffer past handle() and amplify duplicate requests.
     @Inject(method = "handleCustomPayload", at = @At("HEAD"), cancellable = true)
     private void mce2e$subscribe(ServerboundCustomPayloadPacket packet, CallbackInfo ci) {
         if (!TickFreeze.CHANNEL.equals(packet.getIdentifier())) {
