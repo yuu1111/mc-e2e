@@ -5,8 +5,11 @@ import static org.junit.jupiter.api.Assertions.*;
 import dev.mce2e.protocol.Protocol;
 import dev.mce2e.protocol.snapshot.ShotOptions;
 import dev.mce2e.protocol.snapshot.SnapshotDiff;
-import dev.mce2e.scenario.ScenarioParser;
-import dev.mce2e.scenario.ScenarioStep;
+import dev.mce2e.runner.drive.Drive;
+import dev.mce2e.runner.runtime.ProfileManager;
+import dev.mce2e.runner.runtime.RunnerOptions;
+import dev.mce2e.scenario.parser.ScenarioParser;
+import dev.mce2e.scenario.step.ScenarioStep;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -35,7 +38,7 @@ public class SpecificationTest {
         text = replace(text, "external-mods", externalMods(root));
         var recipe = new com.google.gson.JsonArray();
         for (var step : com.google.gson.JsonParser.parseString(read(root.resolve(
-                "packages/scenario/examples/jei-mekanism-integrated.json"))).getAsJsonObject().getAsJsonArray("steps")) {
+                "packages/scenario/examples/mods/jei-mekanism-integrated.json"))).getAsJsonObject().getAsJsonArray("steps")) {
             var action = step.getAsJsonObject();
             if (action.has("key") && action.get("key").getAsString().equals("u")) break;
             if (action.has("background")) recipe.add(action);
@@ -86,7 +89,7 @@ public class SpecificationTest {
     private static String snapshots(Path root) throws IOException {
         Path examples = root.resolve("packages/scenario/examples");
         var used = new java.util.TreeSet<Path>();
-        try (var scenarios = Files.list(examples)) {
+        try (var scenarios = Files.walk(examples)) {
             for (Path file : scenarios.filter(p -> p.toString().endsWith(".json")).toList()) {
                 var json = com.google.gson.JsonParser.parseString(read(file));
                 if (!json.isJsonObject() || !json.getAsJsonObject().has("steps")) continue;
@@ -108,7 +111,7 @@ public class SpecificationTest {
     }
 
     private static String driveTimeouts(Path root) throws IOException {
-        String source = read(root.resolve("packages/runner-cli/src/main/java/dev/mce2e/runner/DriveActions.java"));
+        String source = read(root.resolve("packages/runner-cli/src/main/java/dev/mce2e/runner/drive/DriveActions.java"));
         var table = new StringBuilder("| drive 操作 | 既定の応答待ち（ms） |\n|---|---:|\n");
         var entries = Pattern.compile("(?:case ([^\n]+?)|default) -> ([0-9_]+);").matcher(source);
         while (entries.find()) {
@@ -116,7 +119,7 @@ public class SpecificationTest {
             table.append("| ").append(verbs == null ? "その他の操作" : verbs.replace('"', '`'))
                     .append(" | ").append(entries.group(2).replace("_", "")).append(" |\n");
             if (verbs == null) {
-                String limit = extract(root, "packages/runner-cli/src/main/java/dev/mce2e/runner/DriveActions.java",
+                String limit = extract(root, "packages/runner-cli/src/main/java/dev/mce2e/runner/drive/DriveActions.java",
                         "integer[(]body, \"timeoutMs\", ([0-9_, ]+)[)]");
                 return table + "\n`--timeout-ms` の範囲は " + limit.replace("_", "").replace(", ", "～")
                         + " ms。起動・停止やセッション探索は対象外。操作により通信の猶予時間が加わる。";
@@ -194,7 +197,7 @@ public class SpecificationTest {
         assertEquals(spec, output.toString(java.nio.charset.StandardCharsets.UTF_8));
         assertEquals(generate(root, spec), spec, "Run :packages:runner-cli:updateSpec and review docs/spec.md");
         var options = Pattern.compile("case \"(--[a-z-]+)\"").matcher(read(root.resolve(
-                "packages/runner-cli/src/main/java/dev/mce2e/runner/RunnerOptions.java")));
+                "packages/runner-cli/src/main/java/dev/mce2e/runner/runtime/RunnerOptions.java")));
         while (options.find()) assertTrue(RunnerOptions.usage().contains(options.group(1)), options.group(1));
     }
 

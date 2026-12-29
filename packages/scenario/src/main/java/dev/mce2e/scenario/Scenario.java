@@ -1,5 +1,6 @@
 package dev.mce2e.scenario;
 
+import dev.mce2e.scenario.step.ScenarioStep;
 import java.util.List;
 
 public record Scenario(String name, String description, String fixture, List<ScenarioStep> steps, ServerMode serverMode) {

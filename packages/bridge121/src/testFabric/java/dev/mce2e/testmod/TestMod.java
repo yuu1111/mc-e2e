@@ -1,5 +1,6 @@
 package dev.mce2e.testmod;
 
+import dev.mce2e.testmod.console.ConsoleBlock;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.object.builder.v1.block.entity.FabricBlockEntityTypeBuilder;
 import net.minecraft.core.Registry;

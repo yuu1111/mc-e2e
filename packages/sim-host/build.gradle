@@ -11,7 +11,7 @@ dependencies {
 
 sourceSets.test.java {
     srcDir '../test-mod/src/main/java'
-    include 'dev/mce2e/sim/**', 'dev/mce2e/testmod/MachineState.java'
+    include 'dev/mce2e/sim/**', 'dev/mce2e/testmod/machine/MachineState.java'
 }
 
 test { useJUnitPlatform() }

@@ -1,5 +1,6 @@
 package dev.mce2e.testmod;
 
+import dev.mce2e.testmod.console.ConsoleBlock;
 import java.util.function.Supplier;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.level.block.entity.BlockEntityType;

@@ -10,7 +10,7 @@ def fixture = sourceSets.create('testMod') {
 tasks.named(fixture.compileJavaTaskName, JavaCompile) {
     options.encoding = 'UTF-8'
     source fileTree(new File(shared, 'java')) {
-        include 'dev/mce2e/testmod/MachineState.java', 'dev/mce2e/testmod/ConsoleBlock.java'
+        include 'dev/mce2e/testmod/machine/MachineState.java', 'dev/mce2e/testmod/console/ConsoleBlock.java'
     }
 }
 

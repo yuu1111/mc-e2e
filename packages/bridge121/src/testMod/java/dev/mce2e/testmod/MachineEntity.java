@@ -1,5 +1,6 @@
 package dev.mce2e.testmod;
 
+import dev.mce2e.testmod.machine.MachineState;
 import dev.mce2e.protocol.GameEvents;
 import dev.mce2e.protocol.Inspectable;
 import java.util.Map;

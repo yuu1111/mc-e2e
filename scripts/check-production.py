@@ -32,7 +32,7 @@ def run_sample(client, env, loader, run_id):
     with tempfile.TemporaryDirectory() as mods:
         shutil.copyfile(sample, Path(mods, sample.name))
         sample_env = dict(env, MCE2E_MODS_DIR=mods, JAVA_TOOL_OPTIONS="-Dhello_multiver.datagen=generated-sample")
-        subprocess.run([*client, "--scenario", "packages/scenario/examples/title-screen.json",
+        subprocess.run([*client, "--scenario", "packages/scenario/examples/smoke/title-screen.json",
                         "--run-id", run_id], env=sample_env, check=True)
     check_launch(run_id, "title-screen", ("integrated", "production-client", loader))
     check_sample(Path("profile/runs", run_id), loader)
@@ -63,7 +63,7 @@ def run_pair(mc, loader, runner):
         name = "bridge120-dedicated" if mc == "1.20.1" else "bridge121-dedicated"
     else:
         env.update(JAVA_TOOL_OPTIONS="-Drenderpearl.vulkan.allowcpudevice=true", SDL_VIDEODRIVER="x11")
-        scenario, name = "examples/gametest-dedicated", "gametest-dedicated"
+        scenario, name = "examples/test-mod/gametest-dedicated", "gametest-dedicated"
     run_id = f"ci-{folder}".replace(".", "-")
     client = [
         "xvfb-run", "-a", "java", "-jar", runner, "run", "--loader", loader, "--headless",

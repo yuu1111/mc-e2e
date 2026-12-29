@@ -1,11 +1,16 @@
 package dev.mce2e.runner;
 
-import dev.mce2e.scenario.FixtureFormatException;
+import dev.mce2e.runner.drive.Drive;
+import dev.mce2e.runner.runtime.RunnerOptions;
+import dev.mce2e.runner.scenario.ScenarioRunner;
+import dev.mce2e.runner.scenario.SuiteDefinition;
+import dev.mce2e.runner.scenario.SuiteRunner;
 import dev.mce2e.scenario.Scenario;
-import dev.mce2e.scenario.ScenarioFormatException;
-import dev.mce2e.scenario.ScenarioParser;
-import dev.mce2e.scenario.WorldFixture;
-import dev.mce2e.scenario.WorldFixtureParser;
+import dev.mce2e.scenario.fixture.FixtureFormatException;
+import dev.mce2e.scenario.fixture.WorldFixture;
+import dev.mce2e.scenario.fixture.WorldFixtureParser;
+import dev.mce2e.scenario.parser.ScenarioFormatException;
+import dev.mce2e.scenario.parser.ScenarioParser;
 import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;

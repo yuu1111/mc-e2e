@@ -2,7 +2,7 @@ package dev.mce2e.sim;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-import dev.mce2e.testmod.MachineState;
+import dev.mce2e.testmod.machine.MachineState;
 import org.junit.jupiter.api.Test;
 
 class MachineStateTest {

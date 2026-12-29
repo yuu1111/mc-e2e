@@ -11,22 +11,23 @@ import java.util.regex.Pattern;
 
 final class ScenarioSpec {
     private static final String SCENARIO = "packages/scenario/src/main/java/dev/mce2e/scenario/";
-    private static final String SUITE = "packages/runner-cli/src/main/java/dev/mce2e/runner/SuiteDefinition.java";
+    private static final String SUITE = "packages/runner-cli/src/main/java/dev/mce2e/runner/scenario/SuiteDefinition.java";
 
     static String render(Path root) throws IOException {
-        String parser = Files.readString(root.resolve(SCENARIO + "ScenarioParser.java"));
-        String fixture = Files.readString(root.resolve(SCENARIO + "WorldFixtureParser.java"));
+        String parser = Files.readString(root.resolve(SCENARIO + "parser/ScenarioParser.java"));
+        String fixture = Files.readString(root.resolve(SCENARIO + "fixture/WorldFixtureParser.java"));
+        String runtime = Files.readString(root.resolve(SCENARIO + "fixture/RuntimeParser.java"));
         String models = Files.readString(root.resolve(SCENARIO + "Scenario.java"))
-                + Files.readString(root.resolve(SCENARIO + "WorldFixture.java"));
+                + Files.readString(root.resolve(SCENARIO + "fixture/WorldFixture.java"));
         String suite = Files.readString(root.resolve(SUITE));
         var out = new StringBuilder("## シナリオ・fixture・suite の JSON 仕様\n\n");
         out.append("### JSON のキーと型\n\n| オブジェクト | キーと型（`?` は省略可。条件付きの必須項目は後述） |\n| --- | --- |\n");
         fields(out, "シナリオ", parser, "root", "`steps: Array`");
         fields(out, "fixture", fixture, "root", "");
         fields(out, "generation", method(fixture, "parseGeneration"), "object", "");
-        fields(out, "runtime", method(fixture, "parseRuntime"), "object", "");
-        fields(out, "runtime.spawnPoint", method(fixture, "parseSpawnPoint"), "object", "");
-        String player = method(fixture, "parsePlayer");
+        fields(out, "runtime", method(runtime, "parseRuntime"), "object", "");
+        fields(out, "runtime.spawnPoint", method(runtime, "parseSpawnPoint"), "object", "");
+        String player = method(runtime, "parsePlayer");
         for (String object : List.of("object", "position", "rotation")) {
             fields(out, "runtime.player" + (object.equals("object") ? "" : "." + object), player, object, "");
         }
@@ -43,7 +44,8 @@ final class ScenarioSpec {
             String values = match(model, "(?s)switch \\(value\\) \\{(.*?)default");
             out.append("| `").append(key).append("` | ").append(keys(values, "case \"(\\w+)\"", values.split("case ", -1).length - 1)).append(" |\n");
         }
-        steps(out, parser);
+        steps(out, Files.readString(root.resolve(SCENARIO + "parser/StepParser.java")),
+                Files.readString(root.resolve(SCENARIO + "parser/ActionValidator.java")));
         return out.toString();
     }
 
@@ -74,7 +76,7 @@ final class ScenarioSpec {
         out.append("| ").append(name).append(" | ").append(String.join(", ", fields)).append(" |\n");
     }
 
-    private static void steps(StringBuilder out, String parser) {
+    private static void steps(StringBuilder out, String parser, String validator) {
         var constants = new LinkedHashMap<String, String>();
         var defs = Pattern.compile("(DEFAULT_\\w+_MS) = ([0-9_]+)L;").matcher(parser);
         while (defs.find()) constants.put(defs.group(1), defs.group(2).replace("_", ""));
@@ -102,10 +104,10 @@ final class ScenarioSpec {
                     .append(" | ").append(op && !action.equals("markEvents") ? "任意" : "—").append(" |\n");
         });
         out.append("\n### 推定要素とサーバー照合の引数\n\n");
-        String infer = match(method(parser, "validateInfer"), "only\\(body, context, (.*)\\);");
+        String infer = match(method(validator, "validateInfer"), "only\\(body, context, (.*)\\);");
         out.append("推定要素の検索条件: ").append(keys(infer.replace("\"op\", ", ""), "\"(\\w+)\"", 23)).append("。\n\n");
         out.append("| `assertServer.target` | 指定できる引数（`action`, `expect`, `timeoutMs` を除く） |\n| --- | --- |\n");
-        String read = method(parser, "validateRead");
+        String read = method(validator, "validateRead");
         var targets = cases(read);
         check("assertServer", targets.size(), 6);
         targets.forEach((target, body) -> {
@@ -138,7 +140,7 @@ final class ScenarioSpec {
     }
 
     private static String method(String source, String name) {
-        return match(source, "(?ms)^    (?:public|private) static [\\w.]+ " + name + "\\(.*?\\{(.*?)^    }");
+        return match(source, "(?ms)^    (?:(?:public|private) )?static [\\w.]+ " + name + "\\(.*?\\{(.*?)^    }");
     }
 
     private static String match(String source, String regex) {

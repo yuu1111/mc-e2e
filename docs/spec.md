@@ -55,7 +55,7 @@ python3 scripts/check-drive120.py --loader neoforge --mode title
 jar=(packages/runner-cli/build/libs/runner-cli-*-all.jar)
 export MCE2E_MINECRAFT=1.21.1
 for loader in neoforge fabric; do
-  for scenario in examples/title-screen 1.21.1/integrated 1.21.1/dedicated; do
+  for scenario in examples/smoke/title-screen 1.21.1/integrated 1.21.1/dedicated; do
     java -jar "$jar" run --loader "$loader" --headless --scenario "packages/scenario/$scenario.json"
   done
 done
@@ -98,7 +98,7 @@ unset MCE2E_MINECRAFT
 ./gradlew build :packages:runner-cli:runnerJar
 jar=(packages/runner-cli/build/libs/runner-cli-*-all.jar)
 drive() { java -jar "$jar" drive "$@"; }
-java -jar "$jar" run --scenario packages/scenario/examples/title-screen.json --headless
+java -jar "$jar" run --scenario packages/scenario/examples/smoke/title-screen.json --headless
 ```
 
 Mod の動作は意味情報、状態、イベントで確かめる。入力が受理されてもサーバーに反映されたとは限らない。画像比較は配置や色など見た目の検証に限る。コマンドにはサーバー権限があり、保存 NBT やログには機密情報が含まれ得る。信頼できるローカルのテストワールドだけを使う。
@@ -119,8 +119,8 @@ Mod の動作は意味情報、状態、イベントで確かめる。入力が�
 `run`、`run-suite`、`drive start` に `--loader fabric` を指定する。省略時は `neoforge`。統合・専用の区別はローダーと独立で、suite 内のすべてのシナリオ、専用サーバーとそのクライアントには同じローダーを使う。起動済みのセッションには `--run-id` だけで接続できる。
 
 ```bash
-java -jar "$jar" run --loader fabric --headless --test-mod --scenario packages/scenario/examples/gametest-integrated.json
-java -jar "$jar" run-suite --loader fabric --headless --suite packages/scenario/examples/mixed-suite.json
+java -jar "$jar" run --loader fabric --headless --test-mod --scenario packages/scenario/examples/test-mod/gametest-integrated.json
+java -jar "$jar" run-suite --loader fabric --headless --suite packages/scenario/examples/suites/mixed-suite.json
 drive start --loader fabric --headless --server dedicated --test-mod --fixture packages/scenario/fixtures/gameplay.json --run-id demo
 drive state --run-id demo
 drive stop --run-id demo
@@ -130,7 +130,7 @@ drive stop --run-id demo
 
 Fabric では `mce2e` に両エージェントと protocol を同梱し、クライアント専用の入口と Mixin を物理クライアントだけに適用する。`--test-mod` は別の `mce2e_test` を追加する。シナリオ、fixture、HTTP、意味 UI、推定、NBT、レシピ照合、GameTest の完了通知は共通。GUI の入力は NeoForge の ClientHooks または Fabric Screen API の許可・実行前・実行後の順に通す。ログの `mod` は Fabric でも `mce2e_client`、`mce2e_server` を指定できる。
 
-[統合](../packages/scenario/examples/event-placement-integrated.json)・[専用](../packages/scenario/examples/event-placement-dedicated.json) の共通例で、入れ子の `say`、ベッド、扉、ハーフブロックの重ね置きを検証できる。
+[統合](../packages/scenario/examples/events/event-placement-integrated.json)・[専用](../packages/scenario/examples/events/event-placement-dedicated.json) の共通例で、入れ子の `say`、ベッド、扉、ハーフブロックの重ね置きを検証できる。
 
 <a id="sim"></a>
 ## Minecraft を起動せずにロジックを検証する
@@ -141,7 +141,7 @@ Fabric では `mce2e` に両エージェントと protocol を同梱し、クラ
 .\gradlew.bat :packages:sim-host:test :packages:sim-host:machineExample
 ```
 
-[機械の例](../packages/sim-host/src/test/java/dev/mce2e/sim/MachineExample.java) は [実機のブロックエンティティ](../packages/test-mod/src/main/java/dev/mce2e/testmod/MachineEntity.java) と同じ [MachineState](../packages/test-mod/src/main/java/dev/mce2e/testmod/MachineState.java) をコンパイルする。レベル 4・ページ 2 で起動し、10 tick 後にエネルギー 40、進行度 10、停止状態になることを確認する。`jvmToMainMs` は JVM 開始から main 到達まで、`setupNs` は初期化と入力、`advanceNs` は最初の 10 tick の所要時間。Gradle の準備や JVM の終了は含まない。
+[機械の例](../packages/sim-host/src/test/java/dev/mce2e/sim/MachineExample.java) は [実機のブロックエンティティ](../packages/test-mod/src/main/java/dev/mce2e/testmod/machine/MachineEntity.java) と同じ [MachineState](../packages/test-mod/src/main/java/dev/mce2e/testmod/machine/MachineState.java) をコンパイルする。レベル 4・ページ 2 で起動し、10 tick 後にエネルギー 40、進行度 10、停止状態になることを確認する。`jvmToMainMs` は JVM 開始から main 到達まで、`setupNs` は初期化と入力、`advanceNs` は最初の 10 tick の所要時間。Gradle の準備や JVM の終了は含まない。
 
 <!-- generated:sim -->
 
@@ -160,24 +160,24 @@ var result = host.advance(10);
 |---|---|
 | 設定値の境界、停止条件、途中状態からの再開 | ゲームに依存しない関数を SimHost と JUnit で実行 |
 | レジストリ、実ブロックやワールドに依存する判定 | 実サーバー上の GameTest または実機シナリオ |
-| スロット、保存 NBT、パケット、描画・入力の同期 | [機械シナリオ](../packages/scenario/examples/machine-integrated.json) などを実機で実行。起動をまとめるには suite や `drive` を使う |
+| スロット、保存 NBT、パケット、描画・入力の同期 | [機械シナリオ](../packages/scenario/examples/test-mod/machine-integrated.json) などを実機で実行。起動をまとめるには suite や `drive` を使う |
 
 任意の Mod jar は読み込まない。Minecraft のクラスを直接参照する処理には、ワールドやレジストリの初期化が必要なものがあり、共通の差し替え口もない。SimHost はゲームの tick 順序、物理、ネットワーク、イベント、描画を再現しない。GameTest の登録や起動も行わない。
 
 ### 実ワールドでの GameTest
 
-[テスト Mod](../packages/test-mod/src/main/java/dev/mce2e/testmod/MachineGameTest.java) は `mce2e_test:machine` を `TEST_FUNCTION` に登録する。[テスト定義](../packages/test-mod/src/main/resources/data/mce2e_test/test_instance/machine.json) と一緒に `runnerJar` でビルドし、使い捨てのワールドで実行する。
+[テスト Mod](../packages/test-mod/src/main/java/dev/mce2e/testmod/machine/MachineGameTest.java) は `mce2e_test:machine` を `TEST_FUNCTION` に登録する。[テスト定義](../packages/test-mod/src/main/resources/data/mce2e_test/test_instance/machine.json) と一緒に `runnerJar` でビルドし、使い捨てのワールドで実行する。
 
 ```powershell
 .\gradlew.bat :packages:runner-cli:runnerJar
 $jar = (Get-Item packages/runner-cli/build/libs/runner-cli-*-all.jar).FullName
-java -jar $jar run --scenario packages/scenario/examples/gametest-integrated.json --test-mod --headless
-java -jar $jar run --scenario packages/scenario/examples/gametest-dedicated.json --test-mod --headless
+java -jar $jar run --scenario packages/scenario/examples/test-mod/gametest-integrated.json --test-mod --headless
+java -jar $jar run --scenario packages/scenario/examples/test-mod/gametest-dedicated.json --test-mod --headless
 ```
 
 `drive read --target gametest` はサーバーの `TEST_INSTANCE` 登録 ID を昇順で `state.tests` に、件数を `state.matches` に返す。外部 Mod の変更や独自通知は不要。登録前の Java 関数、無効なパック、別のテスト基盤は含まない。
 
-[統合](../packages/scenario/examples/gametest-integrated.json)・[専用](../packages/scenario/examples/gametest-dedicated.json) の例はバニラとテスト Mod の登録を照合する。`markEvents` の後に `execute as @p positioned 16 100 16 run test run mce2e_test:machine` を送り、サーバーの `gametest` イベントで `test`, `passed` を確かめる。機械の進行度 10、停止 2 tick 後の蓄電量 40 はテスト内で照合する。
+[統合](../packages/scenario/examples/test-mod/gametest-integrated.json)・[専用](../packages/scenario/examples/test-mod/gametest-dedicated.json) の例はバニラとテスト Mod の登録を照合する。`markEvents` の後に `execute as @p positioned 16 100 16 run test run mce2e_test:machine` を送り、サーバーの `gametest` イベントで `test`, `passed` を確かめる。機械の進行度 10、停止 2 tick 後の蓄電量 40 はテスト内で照合する。
 
 終了した `GameTestInfo` ごとに成否と経過 `tick` を 1 回通知する。再試行は別の試行として数える。実行前の拒否やプロセス異常終了では通知が届かないため、コマンド受理だけで成功にせずタイムアウトを設ける。
 
@@ -313,7 +313,7 @@ JEI には MezzConfig が必要。設定操作のため、任意依存の MezzCo
 
 プロファイルを再生成すると両側の古い jar も消える。コピー元を再生成先に置かない。配置時に未指定または内容の違う jar があれば、勝手に削除せず起動を拒否する。`drive` の実行 ID は再利用できない。環境変数を解除しても実行中や保存済みの環境は変わらない。
 
-Java 25 を PATH に置き、英語または日本語で実行する。以下は [統合](../packages/scenario/examples/jei-mekanism-integrated.json) と [専用](../packages/scenario/examples/jei-mekanism-dedicated.json) のシナリオを順に起動する。
+Java 25 を PATH に置き、英語または日本語で実行する。以下は [統合](../packages/scenario/examples/mods/jei-mekanism-integrated.json) と [専用](../packages/scenario/examples/mods/jei-mekanism-dedicated.json) のシナリオを順に起動する。
 
 ```powershell
 .\gradlew.bat build prepareDirectLaunch :packages:runner-cli:runnerJar
@@ -323,7 +323,7 @@ $previous = $env:MCE2E_MODS_DIR
 try {
     $env:MCE2E_MODS_DIR = "artifacts/mods20"
     foreach ($mode in "integrated", "dedicated") {
-        java -jar $jar run --headless --scenario "packages/scenario/examples/jei-mekanism-$mode.json" --run-id "mods-$mode-$(New-Guid)"
+        java -jar $jar run --headless --scenario "packages/scenario/examples/mods/jei-mekanism-$mode.json" --run-id "mods-$mode-$(New-Guid)"
         if ($LASTEXITCODE) { throw $mode }
     }
 } finally { $env:MCE2E_MODS_DIR = $previous }
@@ -431,12 +431,12 @@ drive infer --kind item --background jei:output_slot
 `run` と `run-suite` は出力の再生成前に、プロファイル・成果物とシナリオ、fixture、パック、ワールド、外部 Mod などの入力パスが重ならないかを確認する。suite は後続グループも先に検査する。競合時は出力せず終了コード 2 を返す。無関係なファイルの保護までは行わないため、出力先には専用ディレクトリを使う。
 
 ```powershell
-java -jar $jar run --scenario packages/scenario/examples/title-smoke.json --headless
-java -jar $jar run --scenario packages/scenario/examples/limits-dedicated.json --test-mod --headless
-java -jar $jar run-suite --suite packages/scenario/examples/mixed-suite.json --headless
+java -jar $jar run --scenario packages/scenario/examples/smoke/title-smoke.json --headless
+java -jar $jar run --scenario packages/scenario/examples/test-mod/server/limits-dedicated.json --test-mod --headless
+java -jar $jar run-suite --suite packages/scenario/examples/suites/mixed-suite.json --headless
 ```
 
-[サンプル一覧](../packages/scenario/examples/)のうち、gametest・console・machine・nbt・full-read・limits 系には `--test-mod` を付ける。`--headless` を省くとウィンドウが開く。終了コードは成功 0、実行失敗 1、引数や定義の不備 2。
+[サンプル一覧](../packages/scenario/examples/)のうち、[テスト Mod 用のシナリオ](../packages/scenario/examples/test-mod/)には `--test-mod` を付ける。`--headless` を省くとウィンドウが開く。終了コードは成功 0、実行失敗 1、引数や定義の不備 2。
 
 <!-- generated:runner -->
 
@@ -473,7 +473,7 @@ Options:
 `run`、`run-suite`、`drive start` で `--gradle-launch` を付けると、Fabric は `:packages:fabric:runServer`（専用のみ）と `:packages:fabric:runClient` を使う。クライアント側の再ビルドが起動中のサーバーのクラス読み込みを壊さないよう、各ゲームディレクトリの `.mce2e-launch/` にエージェントを複製する。テスト Mod を使うときは事前にビルドする。
 
 ```bash
-java -jar "$jar" run --loader fabric --gradle-launch --headless --test-mod --scenario packages/scenario/examples/gametest-dedicated.json
+java -jar "$jar" run --loader fabric --gradle-launch --headless --test-mod --scenario packages/scenario/examples/test-mod/gametest-dedicated.json
 ```
 
 `drive start` の応答、`timings.json`、`suite.json` は `launchMode` と別に `loader`（`neoforge` または `fabric`）を記録する。HTTP ブリッジと専用ゲームサーバーはポート 0 でバインドし、OS が割り当てたポートを使う。これで、空き確認から起動までの間に別のプロセスが同じポートを使う競合を避ける。ランナーは発見情報のトークン、side、ホスト、プロトコルを照合して HTTP ポートを固定する。専用の接続先はサーバーの `GET /state` の `minecraftServerPort` に入る。統合では 0。
@@ -500,12 +500,12 @@ Windows / Linux x64、Python 3.11 以上、Java 25 で、リポジトリルー�
 .\gradlew.bat build :packages:runner-cli:runnerJar
 python scripts/prepare-production.py
 java -jar $jar run `
-  --scenario packages/scenario/examples/title-smoke.json --headless `
+  --scenario packages/scenario/examples/smoke/title-smoke.json --headless `
   --production-client artifacts/production/client.args
 
 python scripts/prepare-production.py --loader fabric
 java -jar $jar run --loader fabric --headless --test-mod `
-  --scenario packages/scenario/examples/gametest-integrated.json `
+  --scenario packages/scenario/examples/test-mod/gametest-integrated.json `
   --production-client artifacts/production-fabric/client.args
 ```
 
@@ -523,7 +523,7 @@ jar=(packages/runner-cli/build/libs/runner-cli-*-all.jar)
 for mc in 26.4.1 1.21.1 1.20.1; do
   test_mod=(--test-mod)
   case "$mc" in
-    26.4.1) jdk=java; suffix=; scenario=examples/gametest-dedicated ;;
+    26.4.1) jdk=java; suffix=; scenario=examples/test-mod/gametest-dedicated ;;
     1.21.1) jdk="$JDK21/bin/java"; suffix=-$mc; scenario=$mc/dedicated ;;
     1.20.1) jdk="$JDK17/bin/java"; suffix=-$mc; scenario=$mc/dedicated; test_mod=() ;;
   esac
@@ -669,13 +669,13 @@ done
 - `assertServer` には `target` が必要。`blockEntity` は整数の `x`, `y`, `z`、`entity` は種類 `entity`（文字列）と個体番号 `entityId`（整数）のどちらか一つを指定する。`player` はプレイヤー名、`dimension` はディメンション ID。`fields` は配列として受け付けるが、サーバーは返却項目を絞り込まない。
 - イベントの `side` は `client`（既定）か `server`。`waitForEvent` と `assertEvent` は `type` にイベント名を指定し、イベントの `data` を `expect` と照合する。`after` は指定した連番より後を検索する非負整数で、省略時は同じ側の `markEvents` の連番、未記録なら 0 を使う。
 
-[推定要素の例](../packages/scenario/examples/inferred-integrated.json)・[サーバー照合の例](../packages/scenario/examples/full-read-integrated.json)・[イベントの例](../packages/scenario/examples/events-goto-integrated.json)
+[推定要素の例](../packages/scenario/examples/ui/inferred-integrated.json)・[サーバー照合の例](../packages/scenario/examples/test-mod/server/full-read-integrated.json)・[イベントの例](../packages/scenario/examples/events/events-goto-integrated.json)
 
 ### 入力・撮影で追加する引数
 
 `key` の通常入力では `modifiers` に修飾キーの配列（`shift`, `ctrl` / `control`, `alt`, `super` / `meta`）、`repeat` に真偽値（既定 `false`）を指定できる。`mode`, `ticks`, `expect` のいずれかを書くと拡張入力になる。その他の入力・移動・観測条件は[操作仕様](#operations)を参照。
 
-`expectScreenshot` では `name`、整数 `settleFrames`、真偽値 `freezePanorama` がすべて必須。`channelThreshold` は整数 0〜255、`maxDiffPixelRatio` は 0〜1 の範囲で指定する。[HUD 比較の例](../packages/scenario/examples/title-smoke.json)と[画像比較の判定方法](#snapshot)を参照。
+`expectScreenshot` では `name`、整数 `settleFrames`、真偽値 `freezePanorama` がすべて必須。`channelThreshold` は整数 0〜255、`maxDiffPixelRatio` は 0〜1 の範囲で指定する。[HUD 比較の例](../packages/scenario/examples/smoke/title-smoke.json)と[画像比較の判定方法](#snapshot)を参照。
 
 `record` は `mode: start` で開始し、`frames` または `ticks` で 1 回以上収録してから `stop` で AVI を確定する。`name` は `[a-zA-Z0-9_-]{1,64}`。録画の入れ子と終了の省略はできない。
 
@@ -718,7 +718,7 @@ done
 - `spawnPoint` の `yaw` と `pitch` は既定でともに 0。`player.rotation` では両方が必要。いずれも `yaw` は −180〜180 度、`pitch` は −90〜90 度。
 - `player` の `health` は 0 より大きく 1024 以下で、最大体力を超えると最大体力に丸める。`food` は 0〜20、`saturation` は 0 以上。`selectedSlot` はホットバーの番号 0〜8。
 - `player.inventory` のキーは `hotbar.0`〜`hotbar.8`、`inventory.0`〜`inventory.26`、`armor.head`、`armor.chest`、`armor.legs`、`armor.feet`、`offhand`。値は `namespace:path` に空白区切りで個数を付けた文字列。構文上は 1〜99 で、省略すると 1。`clearInventory: true` なら設定前に所持品を消去する。省略時は `inventory` がある場合だけ消去する。
-- `dataPacks` と `resourcePacks` には、ルートに `pack.mcmeta` があるディレクトリまたは ZIP を相対パスの配列で指定する。`/` 区切りの各部分は `[A-Za-z0-9._-]+` に一致し、末尾の `.` は不可。同じ配列では末尾の名前を大文字と小文字を区別せずに比較し、重複を拒否する。ステップ開始前に読み込みを確認する。[パック指定例](../packages/scenario/examples/packs.json)
+- `dataPacks` と `resourcePacks` には、ルートに `pack.mcmeta` があるディレクトリまたは ZIP を相対パスの配列で指定する。`/` 区切りの各部分は `[A-Za-z0-9._-]+` に一致し、末尾の `.` は不可。同じ配列では末尾の名前を大文字と小文字を区別せずに比較し、重複を拒否する。ステップ開始前に読み込みを確認する。[パック指定例](../packages/scenario/examples/fixtures/packs.json)
 
 fixture 直下の `hudStabilize` は真偽値で、既定は `true`。`false` ではトーストの消去と画面周辺の明るさの補正を行わず、通知が自然に消えるのを待つ。一人称の構えと通知の確認はどちらの設定でも行う。
 
@@ -730,13 +730,13 @@ suite にはシナリオのファイルパスを文字列の配列で 1 件以�
 {
   "name": "world-checks",
   "scenarios": [
-    "packages/scenario/examples/title-smoke.json",
-    "packages/scenario/examples/title-smoke-state.json"
+    "packages/scenario/examples/smoke/title-smoke.json",
+    "packages/scenario/examples/smoke/title-smoke-state.json"
   ]
 }
 ```
 
-ランナーは全シナリオを読み込み、成果物用に変換したシナリオ名が大文字と小文字を区別せずに重複すると実行を拒否する。配列の順序は変えず、`server` と正規化後の fixture パスが同じシナリオが連続する間は、同じプロセスと状態を引き継ぐ。fixture の準備はグループの先頭でだけ行う。どちらかが変わると新しいグループで起動し直す。[複数グループの例](../packages/scenario/examples/mixed-suite.json)
+ランナーは全シナリオを読み込み、成果物用に変換したシナリオ名が大文字と小文字を区別せずに重複すると実行を拒否する。配列の順序は変えず、`server` と正規化後の fixture パスが同じシナリオが連続する間は、同じプロセスと状態を引き継ぐ。fixture の準備はグループの先頭でだけ行う。どちらかが変わると新しいグループで起動し直す。[複数グループの例](../packages/scenario/examples/suites/mixed-suite.json)
 
 既定では失敗後のシナリオをスキップする。`--continue-on-failure` で後続を実行できるが、安全に再起動できない場合は後続グループもスキップする。
 
@@ -782,7 +782,7 @@ suite にはシナリオのファイルパスを文字列の配列で 1 件以�
 
 クライアントの `POST /infer` に `{}` を渡すと、画面クラス、タイトル、メニュータイプと `elements` の一覧を返す。セレクタを指定すると一致する `element` を返す。`source:inferred` は自動取得、`source:explicit` は `SemanticUi` で登録した情報。登録済みの要素では明示情報を優先する。安定した ID や独自操作が必要な場合だけ登録すればよい。
 
-`drive infer --op hover --slot 0` のように操作を指定する。`op` は `read`（既定）、`hover`、`click` のいずれか。次は[チェストの例](../packages/scenario/examples/inferred-integrated.json)でスロットを操作する手順。
+`drive infer --op hover --slot 0` のように操作を指定する。`op` は `read`（既定）、`hover`、`click` のいずれか。次は[チェストの例](../packages/scenario/examples/ui/inferred-integrated.json)でスロットを操作する手順。
 
 ```json
 [
@@ -822,8 +822,8 @@ suite にはシナリオのファイルパスを文字列の配列で 1 件以�
 
 `drawTruncated:true` では一致件数や不在を確定できない。上限は画面ごとに毎フレーム適用し、超過分を捨てる。これは描画命令の欠落を示し、サーバー応答の `truncated` とは別。独自の GPU 描画やゲーム自身の描画制限による欠落は検出できない。
 
-- [バニラのチェスト](../packages/scenario/examples/inferred-integrated.json) は上下で同じテクスチャを使うため、`sprite` と左上座標を併用する。
-- [テスト Mod の例](../packages/scenario/examples/console-integrated.json) は `--test-mod` で実行する。未登録の [メーター画面](../packages/test-mod/src/main/java/dev/mce2e/testmod/MeterScreen.java) でハートのアイコンを確認し、`Charge` ボタンを押して塗りの幅が 25 から 50 に変わることを調べる。標準プロファイルの GUI は 640 × 360。
+- [バニラのチェスト](../packages/scenario/examples/ui/inferred-integrated.json) は上下で同じテクスチャを使うため、`sprite` と左上座標を併用する。
+- [テスト Mod の例](../packages/scenario/examples/test-mod/console-integrated.json) は `--test-mod` で実行する。未登録の [メーター画面](../packages/test-mod/src/main/java/dev/mce2e/testmod/console/MeterScreen.java) でハートのアイコンを確認し、`Charge` ボタンを押して塗りの幅が 25 から 50 に変わることを調べる。標準プロファイルの GUI は 640 × 360。
 
 ```powershell
 java -jar $jar drive infer --kind sprite --sprite minecraft:hud/heart/full
@@ -852,11 +852,11 @@ SemanticUi.describe(button, () -> new SemanticUi.Info(
 
 ### Widget のない画面を操作する
 
-[MachineScreen](../packages/test-mod/src/main/java/dev/mce2e/testmod/MachineScreen.java) は `SemanticUi.virtual(screen, supplier)` で `Region` の一覧を登録し、画面を閉じるときに `SemanticUi.remove(screen)` で解除する。各領域は `Info`、GUI 座標の矩形、操作関数から成る。関数は `(op, amount, target)` を受け取り、受付時は `null`、拒否時は理由の文字列を返す。表示専用なら `actionable=false` とし、関数を省略できる。
+[MachineScreen](../packages/test-mod/src/main/java/dev/mce2e/testmod/machine/MachineScreen.java) は `SemanticUi.virtual(screen, supplier)` で `Region` の一覧を登録し、画面を閉じるときに `SemanticUi.remove(screen)` で解除する。各領域は `Info`、GUI 座標の矩形、操作関数から成る。関数は `(op, amount, target)` を受け取り、受付時は `null`、拒否時は理由の文字列を返す。表示専用なら `actionable=false` とし、関数を省略できる。
 
 `GET /screen` のルート直下に `kind:virtual` として表示する。`click` では `virtual/<id>` のパスも使える。意味操作では一意の `id` を指定する。`POST /semantic` に `op` を加えると操作し、省略すると読み取る。シナリオでは `operate` に同じ引数を渡す。
 
-通常の Widget に対する意味操作は `click` のみ。仮想領域では `set` と `scroll` に整数の `amount`、`drag` に移動先の `target` を指定する。次の ID と値の範囲は[テスト Mod の機械](../packages/scenario/examples/machine-integrated.json)に固有のもの。
+通常の Widget に対する意味操作は `click` のみ。仮想領域では `set` と `scroll` に整数の `amount`、`drag` に移動先の `target` を指定する。次の ID と値の範囲は[テスト Mod の機械](../packages/scenario/examples/test-mod/machine-integrated.json)に固有のもの。
 
 | ID | drive の例 | 操作 |
 | --- | --- | --- |
@@ -900,7 +900,7 @@ GUI では `x,y` を GUI 座標で指定する。HUD では座標を省き、照
 
 ### 操作の結果とサーバーへの反映
 
-[統合](../packages/scenario/examples/gameplay-integrated.json)と[専用](../packages/scenario/examples/gameplay-dedicated.json)の例は `tickFreeze:false` で実行する。移動や攻撃にはゲームの更新が必要になる。クライアントの `POST /gameplay` に `action` と引数を送る。シナリオでは `data` の `success:true` を既定で期待する。拒否を試す場合は `"expect":{"success":false,"reason":"slot_occupied"}` のように指定する。
+[統合](../packages/scenario/examples/gameplay/gameplay-integrated.json)と[専用](../packages/scenario/examples/gameplay/gameplay-dedicated.json)の例は `tickFreeze:false` で実行する。移動や攻撃にはゲームの更新が必要になる。クライアントの `POST /gameplay` に `action` と引数を送る。シナリオでは `data` の `success:true` を既定で期待する。拒否を試す場合は `"expect":{"success":false,"reason":"slot_occupied"}` のように指定する。
 
 | 操作 | 引数 | 判定 |
 | --- | --- | --- |
@@ -1004,7 +1004,7 @@ PowerShell 7 で機械向け出力を扱う場合は `drive read --target world 
 
 ### 指定枚数の撮影と保存
 
-クライアントの `POST /record` を `start` → `frames`（繰り返し可）→ `stop` の順に呼ぶ。録画中は `status` で進捗を確認できる。次は[コンソールの例](../packages/scenario/examples/console-integrated.json)でスイッチの操作前後を記録する手順。
+クライアントの `POST /record` を `start` → `frames`（繰り返し可）→ `stop` の順に呼ぶ。録画中は `status` で進捗を確認できる。次は[コンソールの例](../packages/scenario/examples/test-mod/console-integrated.json)でスイッチの操作前後を記録する手順。
 
 ```json
 [
@@ -1044,7 +1044,7 @@ try {
 
 対象には、毎 tick 必ず 1 増え、`x,y,z` で選ぶ `/inspect` と `id` で選ぶ `/semantic` の両方の `state` に同じ名前で公開される整数が必要。停止や飛び越しはタイムアウトになる。別の操作で tick を進めないこと。描画時計、パーティクル、外部通信まで固定されない。比較にはサーバーの値から描く不透明な GUI が適している。通知はその上に重なるので、サンプルでは凍結前に `notificationsClear:true` を待つ。機械だけを比較する場合はゲージと操作部を含む矩形に絞る。
 
-[光沢](../packages/scenario/examples/record-glint.json)と[粒子](../packages/scenario/examples/record-particles.json)の録画は収録の動作確認用で、画素やフレームハッシュの一致を合否に使わない。光沢の描画時計と粒子の生成・描画はサーバーの tick だけでは決まらない。比較には同じ進行度のフレームからゲージなどの不透明な領域を切り出す。
+[光沢](../packages/scenario/examples/recording/record-glint.json)と[粒子](../packages/scenario/examples/recording/record-particles.json)の録画は収録の動作確認用で、画素やフレームハッシュの一致を合否に使わない。光沢の描画時計と粒子の生成・描画はサーバーの tick だけでは決まらない。比較には同じ進行度のフレームからゲージなどの不透明な領域を切り出す。
 
 <a id="bridge"></a>
 
@@ -1306,11 +1306,11 @@ java -jar $jar drive shot --stage all --out artifacts/view.png
 
 <!-- generated:snapshots -->
 
-基準画像（1 枚）: [title-smoke-snapshots/world.png](../packages/scenario/examples/title-smoke-snapshots/world.png)
+基準画像（1 枚）: [smoke/title-smoke-snapshots/world.png](../packages/scenario/examples/smoke/title-smoke-snapshots/world.png)
 
 <!-- end:snapshots -->
 
-`title-smoke` で画像を使うのは一人称 HUD の見た目だけ。入場は `world_enter`、足場は `observe`、体力や所持品は状態で照合する。ハート、満腹度、ホットバー、照準、手持ちモデルの位置や重なりはこれらの値だけでは検出できないため、石の足場を見下ろし `footingSectionRendered:true` を待って全画面を比較する。[タイトル画面](../packages/scenario/examples/title-screen.json) はロゴの画素ではなく、画面名、フェード完了、オプションボタンの操作可否、未入場の状態を確認する。
+`title-smoke` で画像を使うのは一人称 HUD の見た目だけ。入場は `world_enter`、足場は `observe`、体力や所持品は状態で照合する。ハート、満腹度、ホットバー、照準、手持ちモデルの位置や重なりはこれらの値だけでは検出できないため、石の足場を見下ろし `footingSectionRendered:true` を待って全画面を比較する。[タイトル画面](../packages/scenario/examples/smoke/title-screen.json) はロゴの画素ではなく、画面名、フェード完了、オプションボタンの操作可否、未入場の状態を確認する。
 
 - 保存先: シナリオファイルと同じディレクトリの `<scenario-basename>-snapshots/`。
 - ファイル名: `<name>.png`。`name` は `[A-Za-z0-9._-]+`、`.` / `..` 不可。
@@ -1398,7 +1398,7 @@ Fabric の開発用クライアントは配布版と NeoForge に合わせて `-
 
 GPU がない標準ランナーでは Mesa のソフトウェア Vulkan と Xvfb を使う。この版の Minecraft は既定で CPU デバイスを除外するため、ゲーム起動ステップだけ `JAVA_TOOL_OPTIONS=-Drenderpearl.vulkan.allowcpudevice=true` を指定する。`VK_DRIVER_FILES` は Mesa の Lavapipe ICD、`SDL_VIDEODRIVER` は `x11` に設定する。Xvfb だけでは Vulkan デバイスは用意できない。
 
-[タイトル画面](../packages/scenario/examples/title-screen.json) を実際に開き、フェード完了、設定ボタンの翻訳キー、ワールド外の状態を照合する。両ローダーでタイトル画面、統合ワールド、専用サーバーへの接続と停止を検査する。統合・専用ともバニラとテスト Mod の GameTest 完了イベントを確認する。外部 Mod と画像比較はこのチェックに含めない。CI には秘密情報を渡さず、ワールドや診断データもアップロードしない。
+[タイトル画面](../packages/scenario/examples/smoke/title-screen.json) を実際に開き、フェード完了、設定ボタンの翻訳キー、ワールド外の状態を照合する。両ローダーでタイトル画面、統合ワールド、専用サーバーへの接続と停止を検査する。統合・専用ともバニラとテスト Mod の GameTest 完了イベントを確認する。外部 Mod と画像比較はこのチェックに含めない。CI には秘密情報を渡さず、ワールドや診断データもアップロードしない。
 
 [配布版の検査](../scripts/check-production.py) は同じビルドで生成した JAR を使い、26.4.1、1.21.1、1.20.1 のそれぞれで NeoForge と Fabric を試す。両側に配布版を指定し、専用サーバーへの参加と GameTest 成功に加え、実行記録の `serverMode=dedicated`、`launchMode=production`、ローダー名を照合する。26.4.1 は Lavapipe、1.21.1 と 1.20.1 は `LIBGL_ALWAYS_SOFTWARE=true` を指定した Mesa OpenGL で描画する。各構成は 1 回だけ実行し、準備や起動に失敗しても後続の構成を試す。1 件でも失敗したら CI を失敗にする。
 

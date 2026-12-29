@@ -1,6 +1,6 @@
 package dev.mce2e.sim;
 
-import dev.mce2e.testmod.MachineState;
+import dev.mce2e.testmod.machine.MachineState;
 import java.lang.management.ManagementFactory;
 
 public final class MachineExample {

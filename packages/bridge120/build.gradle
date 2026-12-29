@@ -4,7 +4,7 @@ subprojects {
     repositories { mavenCentral() }
     def loader = name == 'neo' ? 'neoforge' : 'fabric'
     def stamp = parent.layout.buildDirectory.file("direct/${loader}/inputs.sha256")
-    def freshnessSource = rootProject.file('packages/runner-cli/src/main/java/dev/mce2e/runner/BuildFreshness.java')
+    def freshnessSource = rootProject.file('packages/runner-cli/src/main/java/dev/mce2e/runner/runtime/BuildFreshness.java')
     def toolchainLauncher = javaToolchains.launcherFor(java.toolchain)
     def record = tasks.register('recordDirectInputs', JavaExec) {
         dependsOn loader == 'fabric' ? ['prepareBridgeLaunch'] : ['directClient', 'directServer']

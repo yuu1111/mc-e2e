@@ -98,11 +98,11 @@ jobs:
           xvfb-run -a vulkaninfo --summary
           jar=(packages/runner-cli/build/libs/runner-cli-*-all.jar)
           for loader in neoforge fabric; do
-            for scenario in title-screen gametest-integrated gametest-dedicated; do
+            for scenario in smoke/title-screen test-mod/gametest-integrated test-mod/gametest-dedicated; do
               flags=()
-              if [[ $scenario == gametest-* ]]; then flags+=(--test-mod); fi
+              if [[ $scenario == test-mod/* ]]; then flags+=(--test-mod); fi
               xvfb-run -a java -jar "$jar" run --loader "$loader" --headless "${flags[@]}" \
-                --scenario "packages/scenario/examples/$scenario.json" --run-id "ci-$loader-$scenario"
+                --scenario "packages/scenario/examples/$scenario.json" --run-id "ci-$loader-${scenario##*/}"
             done
           done
 
@@ -114,9 +114,9 @@ jobs:
         run: |
           jar=(packages/runner-cli/build/libs/runner-cli-*-all.jar)
           for loader in neoforge fabric; do
-            for scenario in examples/title-screen 1.21.1/integrated 1.21.1/dedicated 1.21.1/packs-integrated 1.21.1/packs-dedicated 1.21.1/render-menu examples/machine-integrated; do
+            for scenario in examples/smoke/title-screen 1.21.1/integrated 1.21.1/dedicated 1.21.1/packs-integrated 1.21.1/packs-dedicated 1.21.1/render-menu examples/test-mod/machine-integrated; do
               flags=()
-              if [[ $scenario == examples/machine-integrated ]]; then flags+=(--test-mod); fi
+              if [[ $scenario == examples/test-mod/machine-integrated ]]; then flags+=(--test-mod); fi
               xvfb-run -a java -jar "$jar" run --loader "$loader" --headless "${flags[@]}" \
                 --scenario "packages/scenario/$scenario.json" --run-id "ci-121-$loader-${scenario##*/}"
             done

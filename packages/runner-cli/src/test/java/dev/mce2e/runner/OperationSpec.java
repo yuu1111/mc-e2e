@@ -16,7 +16,7 @@ final class OperationSpec {
         Source observation = new Source(packages, CLIENT + "observation/Observation");
         Source logs = new Source(packages, CLIENT + "observation/ClientLogs");
         Source video = new Source(packages, CLIENT + "recording/VideoRecorder");
-        Source ticks = new Source(packages, "runner-cli/src/main/java/dev/mce2e/runner/TickRecording");
+        Source ticks = new Source(packages, "runner-cli/src/main/java/dev/mce2e/runner/execution/TickRecording");
         Source protocol = new Source(packages, "protocol/src/main/java/dev/mce2e/protocol/Protocol");
         Source nbt = new Source(packages, "agent-server/src/main/java/dev/mce2e/server/read/NbtProjection");
         String maxTicks = input.value("MAX_TICKS = #;");

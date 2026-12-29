@@ -1,7 +1,0 @@
-{
-  "name": "dedicated-title-smoke-suite",
-  "scenarios": [
-    "packages/scenario/examples/dedicated-title-smoke.json",
-    "packages/scenario/examples/dedicated-title-smoke-state.json"
-  ]
-}
