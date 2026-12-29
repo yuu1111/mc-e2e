@@ -1,0 +1,15 @@
+apply plugin: 'net.neoforged.moddev.legacyforge'
+
+legacyForge {
+    enable { neoForgeVersion = project.nodeDependency }
+    runs {
+        gameTestServer { type = 'gameTestServer' }
+    }
+    mods { mce2e120 { sourceSet sourceSets.main } }
+}
+
+def metadata = [version: project.version, minecraft: nodeMinecraft]
+processResources {
+    inputs.properties metadata
+    filesMatching('META-INF/mods.toml') { expand(metadata) }
+}

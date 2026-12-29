@@ -20,6 +20,7 @@ rootProject.name = 'mc-e2e'
 include 'packages:protocol', 'packages:agent-client', 'packages:agent-server', 'packages:scenario', 'packages:runner-cli', 'packages:test-mod'
 include 'packages:sim-host', 'packages:fabric'
 
+include 'packages:bridge120:neo', 'packages:bridge120:fabric'
 include 'packages:bridge121:neo', 'packages:bridge121:fabric'
 
 nodes {
@@ -28,16 +29,20 @@ nodes {
     node(mc, Loader.FABRIC, [':packages:fabric'])
     node('1.21.1', Loader.NEOFORGE, [':packages:bridge121:neo'])
     node('1.21.1', Loader.FABRIC, [':packages:bridge121:fabric'])
+    node('1.20.1', Loader.NEOFORGE, [':packages:bridge120:neo'])
+    node('1.20.1', Loader.FABRIC, [':packages:bridge120:fabric'])
     compat('dev.mce2e.shared.SectionVisibility') { api ->
         [Loader.NEOFORGE, Loader.FABRIC].each { loader ->
             api.bind(mc, loader, 'dev.mce2e.shared.VisibleSection')
             api.bind('1.21.1', loader, 'dev.mce2e.shared.CompiledSection')
+            api.bind('1.20.1', loader, 'dev.mce2e.shared.CompiledSection')
         }
     }
     compat('dev.mce2e.shared.ClientHud') { api ->
         [Loader.NEOFORGE, Loader.FABRIC].each { loader ->
             api.bind(mc, loader, 'dev.mce2e.shared.HudLayer')
             api.bind('1.21.1', loader, 'dev.mce2e.shared.LegacyGui')
+            api.bind('1.20.1', loader, 'dev.mce2e.shared.LegacyGui')
         }
     }
 }

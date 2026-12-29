@@ -1,0 +1,31 @@
+package dev.mce2e.shared;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.Lightmap;
+import net.minecraft.core.BlockPos;
+
+public final class ClientWorld {
+    private ClientWorld() {}
+
+    public static String dimension(Minecraft game) {
+        return game.level == null ? null : game.level.dimension().identifier().toString();
+    }
+
+    public static boolean playerSectionReady(Minecraft game) {
+        return game.player != null && SectionVisibility.INSTANCE.ready(game);
+    }
+
+    public static boolean sectionQueueEmpty(Minecraft game) {
+        var dispatcher = game.levelRenderer.sectionRenderDispatcher();
+        return dispatcher == null || dispatcher.isQueueEmpty();
+    }
+
+    public static float settleVignette(Minecraft game) {
+        var player = game.player;
+        BlockPos eye = BlockPos.containing(player.getX(), player.getEyeY(), player.getZ());
+        float light = Lightmap.getBrightness(game.level.dimensionType(), game.level.getMaxLocalRawBrightness(eye));
+        float brightness = Math.max(0.0F, Math.min(1.0F - light, 1.0F));
+        ClientHud.INSTANCE.setVignette(game, brightness);
+        return brightness;
+    }
+}

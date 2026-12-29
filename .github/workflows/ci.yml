@@ -20,18 +20,26 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
           repository: yuu1111/mc-multiver
-          ref: 42eb0a88f6767de20ae11285dfecc9da3022afd0
+          ref: b0c79ca494c392d7867b4f813db9b4669a11b77c
           path: build/mc-multiver
           persist-credentials: false
       - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
         with:
           distribution: temurin
           java-version: |
+            17
             21
             25
       - uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5
       - name: Build, unit tests and specification consistency
         run: ./gradlew --no-daemon verifyAll build test :packages:runner-cli:runnerJar
+      - name: Run Minecraft 1.20.1 development GameTests on both loaders
+        run: |
+          set -eo pipefail
+          for loader in neo fabric; do
+            ./gradlew --no-daemon --no-configuration-cache ":packages:bridge120:$loader:runGameTestServer" | tee "build/gametest-$loader.log"
+            grep -F 'mce2e120:sand_falls passed' "build/gametest-$loader.log"
+          done
       - name: Check portable tools
         run: |
           python3 -m compileall -q scripts

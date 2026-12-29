@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "id": "mce2e120",
+  "version": "${version}",
+  "license": "MIT",
+  "entrypoints": {"fabric-gametest": ["dev.mce2e.bridge120.Mce2e120"]},
+  "depends": {"minecraft": "${minecraft}", "fabric-api": "*", "java": ">=17"}
+}
