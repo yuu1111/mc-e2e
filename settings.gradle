@@ -44,8 +44,10 @@ nodes {
     node(mc, Loader.FABRIC, [':packages:fabric': ['client', 'server']])
     legacy.each { version ->
         def family = forgeProject(version)
-        node(version, family == 'forge' ? Loader.FORGE : Loader.NEOFORGE, [(":packages:${version}:${family}".toString()): ['client', 'server', 'neoforge']])
-        node(version, Loader.FABRIC, [(":packages:${version}:fabric".toString()): ['client', 'server', 'fabric']])
+        node(version, family == 'forge' ? Loader.FORGE : Loader.NEOFORGE, [(":packages:${version}:${family}".toString()): ['client', 'server', 'neoforge', 'connect']])
+        def fabricRoles = ['client', 'server', 'fabric']
+        if (version == '1.19.2') fabricRoles.add('connect')
+        node(version, Loader.FABRIC, [(":packages:${version}:fabric".toString()): fabricRoles])
     }
     compat('dev.mce2e.shared.SectionVisibility') { api ->
         [Loader.FORGE, Loader.FABRIC].each { api.bind('1.19.2', it, 'dev.mce2e.shared.CompiledSection') }
