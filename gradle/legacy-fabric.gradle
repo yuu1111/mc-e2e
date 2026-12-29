@@ -22,7 +22,7 @@ if (java17Bridge) {
     }
 } else {
     processResources {
-        from(rootProject.file('src/role/neoforge/version/1.21.1/resources/data/mce2e121/structure/mce2e121.empty.nbt')) {
+        from(rootProject.file('packages/neoforge/src/multiver/version/1.21.1/resources/data/mce2e121/structure/mce2e121.empty.nbt')) {
             into 'data/mce2e121/structure'
             rename { 'empty.nbt' }
         }

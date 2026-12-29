@@ -35,6 +35,12 @@ legacy.each { version ->
 }
 
 nodes {
+    roleSource('client', 'packages/agent-client/src/multiver')
+    roleSource('server', 'packages/agent-server/src/multiver')
+    roleSource('fabric', 'packages/fabric/src/multiver')
+    roleSource('neoforge', 'packages/neoforge/src/multiver')
+    roleSource('connect', 'packages/connect/src/multiver')
+    roleSource('test-mod', 'packages/test-mod/src/multiver')
     def mc = providers.gradleProperty('minecraft_version').get()
     versionGroup('legacy', legacy)
     versionSubgroup('java17', 'legacy', java17)

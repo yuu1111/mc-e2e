@@ -21,7 +21,7 @@ processResources {
     inputs.properties metadata
     filesMatching(['fabric.mod.json', 'META-INF/mods.toml', 'META-INF/neoforge.mods.toml']) { expand(metadata) }
     if (java17Bridge) {
-        from(rootProject.file('src/role/neoforge/version-group/java17/resources/data/mce2e120/structures/mce2e120.empty.nbt')) {
+        from(rootProject.file('packages/neoforge/src/multiver/version-group/java17/resources/data/mce2e120/structures/mce2e120.empty.nbt')) {
             into (project.name != 'fabric' ? 'data/mce2e120/structures' : 'data/minecraft/structures')
             rename { 'mce2e120.sandfalls.nbt' }
         }

@@ -10,7 +10,7 @@ def fixture = sourceSets.create('testMod') {
 
 tasks.named(fixture.compileJavaTaskName, JavaCompile) {
     options.encoding = 'UTF-8'
-    source rootProject.file('src/role/test-mod/main/java')
+    source rootProject.file('packages/test-mod/src/multiver/main/java')
     source fileTree(new File(shared, 'java')) {
         include 'dev/mce2e/testmod/console/ConsoleBlock.java'
     }
@@ -24,7 +24,7 @@ tasks.named(fixture.processResourcesTaskName, ProcessResources) {
         include 'assets/mce2e_test/blockstates/**', 'assets/mce2e_test/models/**', 'assets/mce2e_test/lang/**'
     }
     if (loader == 'neo') {
-        from(rootProject.file('src/role/neoforge/version/1.21.1/resources/data/mce2e121/structure/mce2e121.empty.nbt')) {
+        from(rootProject.file('packages/neoforge/src/multiver/version/1.21.1/resources/data/mce2e121/structure/mce2e121.empty.nbt')) {
             into 'data/mce2e_test/structure'
             rename { 'mce2e_test.empty.nbt' }
         }

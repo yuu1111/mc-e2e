@@ -14,12 +14,10 @@ repositories {
 }
 
 def checkstyleMain = tasks.register('checkstyleMain', Checkstyle) {
-    source fileTree('src') {
-        include 'role/**/java/**/*.java'
-        include 'role/**/methods/**/*.java'
-    }
     source fileTree('packages') {
         include '*/src/main/java/**/*.java'
+        include '*/src/multiver/**/java/**/*.java'
+        include '*/src/multiver/**/methods/**/*.java'
     }
     classpath = files()
 }

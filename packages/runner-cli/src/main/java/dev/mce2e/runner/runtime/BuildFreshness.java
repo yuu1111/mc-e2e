@@ -58,14 +58,16 @@ final class BuildFreshness {
 
     private static String fingerprint(Path root, String target) throws IOException {
         List<String> modules = switch (target) {
-            case "client" -> List.of("protocol", "agent-server", "agent-client");
+            case "client" -> List.of("protocol", "agent-server", "agent-client", "test-mod");
             case "fabric" -> List.of("protocol", "agent-server", "agent-client", "fabric", "test-mod");
-            case "server" -> List.of("protocol", "agent-server");
+            case "server" -> List.of("protocol", "agent-server", "test-mod");
             case "runner" -> List.of("protocol", "scenario", "runner-cli");
-            case "1.18.2/forge", "1.18.2/fabric", "1.19.2/forge", "1.19.2/fabric",
-                    "1.20.1/neoforge", "1.20.1/fabric",
-                    "1.21.1/neoforge", "1.21.1/fabric" ->
-                    List.of("protocol", "agent-client", "test-mod");
+            case "1.18.2/forge", "1.19.2/forge", "1.20.1/neoforge", "1.21.1/neoforge" ->
+                    List.of("protocol", "agent-client", "agent-server", "neoforge", "connect", "test-mod");
+            case "1.18.2/fabric", "1.19.2/fabric" ->
+                    List.of("protocol", "agent-client", "agent-server", "fabric", "neoforge", "connect", "test-mod");
+            case "1.20.1/fabric", "1.21.1/fabric" ->
+                    List.of("protocol", "agent-client", "agent-server", "fabric", "neoforge", "test-mod");
             default -> throw new IllegalArgumentException("Unknown build target");
         };
         MessageDigest digest = sha256();
@@ -74,12 +76,11 @@ final class BuildFreshness {
         }
         for (String module : modules) {
             String base = "packages/" + module + "/";
-            for (String file : List.of("build.gradle", "gradle.properties", "gradle.lockfile", "src/main")) {
+            for (String file : List.of("build.gradle", "gradle.properties", "gradle.lockfile", "src/main", "src/multiver")) {
                 include(digest, root, base + file);
             }
         }
         if (!target.equals("runner")) {
-            include(digest, root, "src");
             digest.update(root.toRealPath().toString().getBytes(UTF_8));
             if (target.equals("fabric")) {
                 include(digest, root, "packages/fabric/src/testMod");

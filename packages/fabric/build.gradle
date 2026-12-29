@@ -90,7 +90,7 @@ sourceSets {
     }
     test { java.srcDirs '../agent-client/src/test/java', '../agent-server/src/test/java' }
     testMod {
-        java.srcDirs 'src/main/java', '../test-mod/src/main/java', rootProject.file('src/role/test-mod/main/java')
+        java.srcDirs 'src/main/java', '../test-mod/src/main/java', rootProject.file('packages/test-mod/src/multiver/main/java')
         java.include 'dev/mce2e/testmod/**'
         java.exclude { f -> !f.file.path.startsWith(fabricRoot) && f.name in ['TestMod.java', 'MachineProtocol.java', 'MachineRegistration.java'] }
         resources.srcDir '../test-mod/src/main/resources'

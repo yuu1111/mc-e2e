@@ -6,13 +6,19 @@ Minecraft Java Edition の Mod 開発向けに、実際のゲームを起動し�
 
 全バージョンをビルドするには JDK 17・21・25 が必要です。Gradle とランナーには Java 25 を使います。既定の Minecraft 26.4.1 には Vulkan、1.21.1・1.20.1・1.19.2・1.18.2 には OpenGL が必要です。`--headless` でウィンドウを隠しても描画は行います。
 
-[mc-multiver](https://github.com/yuu1111/mc-multiver/tree/9c909b97ea6544782b11653bd570eae498e42976) を `../mc-multiver` にチェックアウトしてください。別の場所を使う場合は環境変数 `ORG_GRADLE_PROJECT_multiverRoot` に絶対パスを指定します。
+[mc-multiver](https://github.com/yuu1111/mc-multiver/tree/af512beca128fee3781476b99b2036535681dcaf) を `../mc-multiver` にチェックアウトしてください。別の場所を使う場合は環境変数 `ORG_GRADLE_PROJECT_multiverRoot` に絶対パスを指定します。
 
 Mojang が同じバージョンの配布情報を改訂したかどうかは、`python3 scripts/check-mojang.py` で確認できます。固定値は自動更新しません。改訂があれば終了コード 1、取得や検証に失敗した場合は 2 を返します。
 
 1. `assetIndex`、`libraries`、クライアントとサーバー本体の差分を確認します。
 2. 改訂の採用が承認されたら、`scripts/prepare-production.py` で対象バージョンの `base_sha1` を表示された新しい SHA-1 に手動で変更します。
 3. 下記の CI 手順で両ローダーの配布版を検証します。1.18.2 は `bridge118`、1.19.2 は `bridge119`、1.20.1 は `bridge120`、それ以外は `main` を使います。
+
+## ソースの配置
+
+実装は `packages/<パッケージ名>/src/` に置きます。Gradle の通常のソースは `main/`、複数の Minecraft 版やローダーから選択するソースは `multiver/` に置き、`settings.gradle` の `roleSource` で割り当てます。
+
+クライアントとサーバーの共通処理は `agent-client` と `agent-server`、ローダー固有の処理は `fabric` と `neoforge`（MinecraftForge を含む）、接続処理は `connect`、テスト Mod は `test-mod` が所有します。`multiver/` の中では、共通の `main` に対して `version-group` と `version` で必要な差分だけを指定します。
 
 ## 利用上の制約
 

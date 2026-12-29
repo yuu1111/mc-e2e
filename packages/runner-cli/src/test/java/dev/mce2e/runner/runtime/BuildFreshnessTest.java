@@ -21,10 +21,11 @@ class BuildFreshnessTest {
 
     @Test
     void clientChangesLeaveServerFreshButServerChangesAffectBoth() throws IOException {
-        Path client = write("packages/agent-client/src/main/java/Client.java", "class A {}");
+        Path client = write("packages/agent-client/src/multiver/main/java/Client.java", "class A {}");
         record("client");
         record("server");
         write("packages/agent-client/src/test/java/Test.java", "class Test {}");
+        write("src/Old.java", "class Old {}");
         assertEquals("", warnings("client"));
 
         Files.writeString(client, "class B {}");
@@ -32,7 +33,13 @@ class BuildFreshnessTest {
         assertEquals("", warnings("server"));
 
         record("client");
-        write("packages/agent-server/src/main/resources/config.json", "{}");
+        write("packages/agent-server/src/multiver/main/resources/config.json", "{}");
+        assertStale("client");
+        assertStale("server");
+
+        record("client");
+        record("server");
+        write("packages/test-mod/src/multiver/main/java/MachineState.java", "class MachineState {}");
         assertStale("client");
         assertStale("server");
     }
@@ -94,6 +101,27 @@ class BuildFreshnessTest {
         BuildFreshness.main(record);
         write("packages/agent-client/src/main/java/Client.java", "class Client {}");
         assertStale("fabric");
+    }
+
+    @Test
+    void legacyFabricTracksLoaderSourcesConnectAndSharedNeoForgeResources() throws IOException {
+        String target = "1.19.2/fabric";
+        String path = ".multiver/legacy/1.19.2/build/direct/fabric/";
+        for (String side : new String[] {"client", "server"}) {
+            write(path + side + ".args", "-classpath\n\"classes\"\n");
+        }
+        String[] record = {root.toString(), target, root.resolve(path + "inputs.sha256").toString()};
+        BuildFreshness.main(record);
+        assertEquals("", warnings(target));
+        write("packages/fabric/src/multiver/version-group/java17/java/Mod.java", "class Mod {}");
+        assertStale(target);
+        BuildFreshness.main(record);
+        write("packages/connect/src/multiver/version-group/early/methods/ConnectMixin.java", "class ConnectMixin {}");
+        assertStale(target);
+        BuildFreshness.main(record);
+        write("packages/neoforge/src/multiver/version-group/java17/resources/"
+                + "data/mce2e120/structures/mce2e120.empty.nbt", "nbt");
+        assertStale(target);
     }
 
     private void assertCannotVerify() {

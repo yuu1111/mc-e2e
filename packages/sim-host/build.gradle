@@ -10,8 +10,8 @@ dependencies {
 }
 
 sourceSets.test.java {
-    srcDir rootProject.file('src/role/test-mod/main/java')
-    srcDir rootProject.file('src/role/server/version-group/java17/java')
+    srcDir rootProject.file('packages/test-mod/src/multiver/main/java')
+    srcDir rootProject.file('packages/agent-server/src/multiver/version-group/java17/java')
     include 'dev/mce2e/sim/**', 'dev/mce2e/testmod/machine/MachineState.java'
     include 'dev/mce2e/legacy/server/RecipeInputType.java', 'dev/mce2e/legacy/server/RecipeInputTypeTest.java'
 }
