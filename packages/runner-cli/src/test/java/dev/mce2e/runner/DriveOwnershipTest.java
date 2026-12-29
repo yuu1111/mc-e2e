@@ -6,9 +6,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.google.gson.Gson;
 import com.google.gson.JsonParser;
-import dev.mce2e.protocol.BridgeHttpServer;
-import dev.mce2e.protocol.BridgeSettings;
 import dev.mce2e.protocol.Protocol;
+import dev.mce2e.protocol.http.BridgeHttpServer;
+import dev.mce2e.protocol.http.BridgeSettings;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;

@@ -1,6 +1,6 @@
 package dev.mce2e.server.mixin;
 
-import dev.mce2e.server.ServerEventSink;
+import dev.mce2e.server.event.ServerEventSink;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.network.chat.ChatType;
 import net.minecraft.network.chat.PlayerChatMessage;

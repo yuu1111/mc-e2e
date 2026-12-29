@@ -2,8 +2,8 @@ package dev.mce2e.client.request;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import dev.mce2e.protocol.BridgeException;
 import dev.mce2e.protocol.Protocol;
+import dev.mce2e.protocol.http.BridgeException;
 
 public final class RequestFields {
     private RequestFields() {}

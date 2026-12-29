@@ -18,7 +18,7 @@ final class OperationSpec {
         Source video = new Source(packages, CLIENT + "recording/VideoRecorder");
         Source ticks = new Source(packages, "runner-cli/src/main/java/dev/mce2e/runner/TickRecording");
         Source protocol = new Source(packages, "protocol/src/main/java/dev/mce2e/protocol/Protocol");
-        Source nbt = new Source(packages, "agent-server/src/main/java/dev/mce2e/server/NbtProjection");
+        Source nbt = new Source(packages, "agent-server/src/main/java/dev/mce2e/server/read/NbtProjection");
         String maxTicks = input.value("MAX_TICKS = #;");
         String settle = protocol.value("MAX_SETTLE_FRAMES = #;");
         return """

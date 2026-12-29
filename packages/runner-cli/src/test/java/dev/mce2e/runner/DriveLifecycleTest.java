@@ -5,8 +5,8 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import dev.mce2e.protocol.BridgeHttpServer;
-import dev.mce2e.protocol.BridgeSettings;
+import dev.mce2e.protocol.http.BridgeHttpServer;
+import dev.mce2e.protocol.http.BridgeSettings;
 import java.io.IOException;
 import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;

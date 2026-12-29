@@ -2,8 +2,8 @@ package dev.mce2e.bridge120.client;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import dev.mce2e.protocol.MainThreadExecutor;
 import dev.mce2e.protocol.Protocol;
+import dev.mce2e.protocol.execution.MainThreadExecutor;
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;

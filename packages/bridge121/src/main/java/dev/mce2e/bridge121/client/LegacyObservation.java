@@ -4,15 +4,15 @@ import dev.mce2e.client.observation.ClientLogs;
 import dev.mce2e.client.observation.FrameControl;
 import dev.mce2e.client.observation.Observation;
 import dev.mce2e.client.recording.VideoRecorder;
-import dev.mce2e.protocol.BridgeHttpServer;
 import dev.mce2e.protocol.GameEvents;
-import dev.mce2e.protocol.ShotOptions;
+import dev.mce2e.protocol.http.BridgeHttpServer;
+import dev.mce2e.protocol.snapshot.ShotOptions;
 import java.util.function.Predicate;
 
 public final class LegacyObservation {
     private LegacyObservation() {}
 
-    public static void register(BridgeHttpServer bridge, dev.mce2e.protocol.MainThreadExecutor mainThread, ScreenshotService shots) {
+    public static void register(BridgeHttpServer bridge, dev.mce2e.protocol.execution.MainThreadExecutor mainThread, ScreenshotService shots) {
         GameEvents.register(bridge, true, ClientLogs.stream());
         Observation.register(bridge, LegacyObservation::modClasses);
         FrameControl.register(bridge, mainThread);

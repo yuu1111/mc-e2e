@@ -24,8 +24,8 @@ final class BridgeSpec {
             CLIENT + "observation/Observation", CLIENT + "recording/VideoRecorder", SERVER + "ServerBridge");
 
     static String render(Path root) throws IOException {
-        String http = Files.readString(root.resolve(PROTOCOL + "BridgeHttpServer.java"));
-        String events = Files.readString(root.resolve(PROTOCOL + "GameEvents.java"));
+        String http = Files.readString(root.resolve(PROTOCOL + "http/BridgeHttpServer.java"));
+        String events = Files.readString(root.resolve(PROTOCOL + "event/EventBuffer.java"));
         StringBuilder out = new StringBuilder("## ブリッジとイベント\n\n");
         out.append("[プロトコル](../").append(PROTOCOL).append("Protocol.java) バージョン `")
                 .append(Protocol.VERSION).append("`。接続先は `").append(Protocol.HOST)
@@ -40,8 +40,8 @@ final class BridgeSpec {
                 .append("` バイト。撮影の待ち時間は `").append(Protocol.SCREENSHOT_TIMEOUT_MS).append("` ms。\n\n");
 
         out.append("### HTTP ルート一覧\n\n| 登録元 | 対象 | メソッドとパス |\n|---|---|---|\n");
-        routes(out, PROTOCOL + "BridgeHttpServer", "共通", http);
-        routes(out, PROTOCOL + "GameEvents", "共通", events);
+        routes(out, PROTOCOL + "http/BridgeHttpServer", "共通", http);
+        routes(out, PROTOCOL + "event/EventRoutes", "共通", Files.readString(root.resolve(PROTOCOL + "event/EventRoutes.java")));
         for (String name : ROUTE_SOURCES) {
             routes(out, name, name.startsWith(CLIENT) ? "client" : "server", Files.readString(root.resolve(name + ".java")));
         }
@@ -61,7 +61,7 @@ final class BridgeSpec {
 
         out.append("\n### 組み込みイベント\n\n| 発行元 | `type` | `data` のキー |\n|---|---|---|\n");
         eventTypes(out, root, CLIENT + "event/ClientEventSink");
-        eventTypes(out, root, SERVER + "ServerEventSink");
+        eventTypes(out, root, SERVER + "event/ServerEventSink");
         eventTypes(out, root, SERVER + "mixin/GameTestInfoMixin");
         String limit = capture(events, "number[(]body, \"limit\", ([0-9, ]+)[)]");
         String[] bounds = limit.split(", ");

@@ -2,10 +2,10 @@ package dev.mce2e.client.recording;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import dev.mce2e.protocol.BinaryResponse;
-import dev.mce2e.protocol.BridgeException;
-import dev.mce2e.protocol.BridgeHttpServer;
 import dev.mce2e.protocol.Protocol;
+import dev.mce2e.protocol.http.BinaryResponse;
+import dev.mce2e.protocol.http.BridgeException;
+import dev.mce2e.protocol.http.BridgeHttpServer;
 import java.io.IOException;
 import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;

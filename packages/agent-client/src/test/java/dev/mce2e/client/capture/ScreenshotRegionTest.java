@@ -4,8 +4,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import com.mojang.blaze3d.platform.NativeImage;
-import dev.mce2e.protocol.BridgeException;
 import dev.mce2e.protocol.Protocol;
+import dev.mce2e.protocol.http.BridgeException;
 import dev.mce2e.protocol.snapshot.SnapshotDiff.Rect;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;

@@ -1,8 +1,8 @@
 package dev.mce2e.client.input;
 
 import com.mojang.blaze3d.platform.InputConstants;
-import dev.mce2e.protocol.BridgeException;
 import dev.mce2e.protocol.Protocol;
+import dev.mce2e.protocol.http.BridgeException;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;

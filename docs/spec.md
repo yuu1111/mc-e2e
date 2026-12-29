@@ -992,7 +992,7 @@ drive read --target recipe --recipe minecraft:repair_item --input '{"width":2,"h
 
 ### 保存 NBT の変換と切り捨て
 
-[変換処理](../packages/agent-server/src/main/java/dev/mce2e/server/NbtProjection.java) は HTTP 応答の JSON 全体を UTF-8 バイト数で制限する。NBT ルートを深さ 0 とし、ルート以外のキーの値と配列・リストの各要素を数える。キーの形式、文字列、リスト単体の件数には別の制限を設けない。NBT の型幅を保持する SNBT 形式ではなく、数値は JSON 数値、配列は JSON 配列として返す。
+[変換処理](../packages/agent-server/src/main/java/dev/mce2e/server/read/NbtProjection.java) は HTTP 応答の JSON 全体を UTF-8 バイト数で制限する。NBT ルートを深さ 0 とし、ルート以外のキーの値と配列・リストの各要素を数える。キーの形式、文字列、リスト単体の件数には別の制限を設けない。NBT の型幅を保持する SNBT 形式ではなく、数値は JSON 数値、配列は JSON 配列として返す。
 
 PowerShell 7 で機械向け出力を扱う場合は `drive read --target world --json | ConvertFrom-Json -AsHashtable -Depth 280` を使う。通常の `ConvertFrom-Json` は実際のワールドに共存する `version` と `Version` を区別できない。
 
@@ -1065,8 +1065,8 @@ POST 本文の上限は `1048576` バイト、スクリーンショットの PNG
 
 | 登録元 | 対象 | メソッドとパス |
 |---|---|---|
-| [BridgeHttpServer](../packages/protocol/src/main/java/dev/mce2e/protocol/BridgeHttpServer.java) | 共通 | `GET /health` |
-| [GameEvents](../packages/protocol/src/main/java/dev/mce2e/protocol/GameEvents.java) | 共通 | `POST /events`、`POST /stream` |
+| [BridgeHttpServer](../packages/protocol/src/main/java/dev/mce2e/protocol/http/BridgeHttpServer.java) | 共通 | `GET /health` |
+| [EventRoutes](../packages/protocol/src/main/java/dev/mce2e/protocol/event/EventRoutes.java) | 共通 | `POST /events`、`POST /stream` |
 | [ClientBridge](../packages/agent-client/src/main/java/dev/mce2e/client/ClientBridge.java) | client | `GET /packs`、`GET /state`、`POST /gameplay`、`POST /goto`、`POST /hud/vignette/settle`、`POST /key`、`POST /mouse`、`POST /observe`、`POST /quit`、`POST /resize`、`POST /screenshot`、`POST /toasts/clear`、`POST /world/create` |
 | [UiActions](../packages/agent-client/src/main/java/dev/mce2e/client/ui/UiActions.java) | client | `GET /screen`、`POST /click`、`POST /infer`、`POST /semantic`、`POST /text` |
 | [FrameControl](../packages/agent-client/src/main/java/dev/mce2e/client/observation/FrameControl.java) | client | `POST /frame` |
@@ -1099,13 +1099,13 @@ POST 本文の上限は `1048576` バイト、スクリーンショットの PNG
 | [ClientEventSink](../packages/agent-client/src/main/java/dev/mce2e/client/event/ClientEventSink.java) | `world_enter` | `dimension` |
 | [ClientEventSink](../packages/agent-client/src/main/java/dev/mce2e/client/event/ClientEventSink.java) | `world_leave` | なし |
 | [ClientEventSink](../packages/agent-client/src/main/java/dev/mce2e/client/event/ClientEventSink.java) | `screen` | `from`、`to` |
-| [ServerEventSink](../packages/agent-server/src/main/java/dev/mce2e/server/ServerEventSink.java) | `chat` | `sender`、`message` |
-| [ServerEventSink](../packages/agent-server/src/main/java/dev/mce2e/server/ServerEventSink.java) | `damage` | `entity`、`uuid`、`source`、`amount` |
-| [ServerEventSink](../packages/agent-server/src/main/java/dev/mce2e/server/ServerEventSink.java) | `death` | `entity`、`uuid`、`source` |
-| [ServerEventSink](../packages/agent-server/src/main/java/dev/mce2e/server/ServerEventSink.java) | `block_place` | `x`、`y`、`z`、`block` |
-| [ServerEventSink](../packages/agent-server/src/main/java/dev/mce2e/server/ServerEventSink.java) | `block_break` | `x`、`y`、`z`、`block` |
-| [ServerEventSink](../packages/agent-server/src/main/java/dev/mce2e/server/ServerEventSink.java) | `item_pickup` | `player`、`item`、`count` |
-| [ServerEventSink](../packages/agent-server/src/main/java/dev/mce2e/server/ServerEventSink.java) | `advancement` | `player`、`advancement` |
+| [ServerEventSink](../packages/agent-server/src/main/java/dev/mce2e/server/event/ServerEventSink.java) | `chat` | `sender`、`message` |
+| [ServerEventSink](../packages/agent-server/src/main/java/dev/mce2e/server/event/ServerEventSink.java) | `damage` | `entity`、`uuid`、`source`、`amount` |
+| [ServerEventSink](../packages/agent-server/src/main/java/dev/mce2e/server/event/ServerEventSink.java) | `death` | `entity`、`uuid`、`source` |
+| [ServerEventSink](../packages/agent-server/src/main/java/dev/mce2e/server/event/ServerEventSink.java) | `block_place` | `x`、`y`、`z`、`block` |
+| [ServerEventSink](../packages/agent-server/src/main/java/dev/mce2e/server/event/ServerEventSink.java) | `block_break` | `x`、`y`、`z`、`block` |
+| [ServerEventSink](../packages/agent-server/src/main/java/dev/mce2e/server/event/ServerEventSink.java) | `item_pickup` | `player`、`item`、`count` |
+| [ServerEventSink](../packages/agent-server/src/main/java/dev/mce2e/server/event/ServerEventSink.java) | `advancement` | `player`、`advancement` |
 | [GameTestInfoMixin](../packages/agent-server/src/main/java/dev/mce2e/server/mixin/GameTestInfoMixin.java) | `gametest` | `test`、`passed`、`tick` |
 
 ### イベントの上限

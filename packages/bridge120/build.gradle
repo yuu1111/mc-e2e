@@ -27,7 +27,7 @@ subprojects {
     }
     compileJava {
         source rootProject.fileTree('packages/protocol/src/main/java') {
-            exclude 'dev/mce2e/protocol/StreamThreads.java'
+            exclude 'dev/mce2e/protocol/http/StreamThreads.java'
         }
         options.encoding = 'UTF-8'
         source rootProject.fileTree('packages/agent-client/src/main/java') {

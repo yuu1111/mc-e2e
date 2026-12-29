@@ -2,7 +2,7 @@ package dev.mce2e.runner;
 
 import com.google.gson.JsonObject;
 import dev.mce2e.protocol.Protocol;
-import dev.mce2e.protocol.ShotOptions;
+import dev.mce2e.protocol.snapshot.ShotOptions;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.nio.file.Files;

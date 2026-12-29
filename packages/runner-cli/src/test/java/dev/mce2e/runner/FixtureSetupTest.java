@@ -5,8 +5,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import dev.mce2e.protocol.BridgeHttpServer;
-import dev.mce2e.protocol.BridgeSettings;
+import dev.mce2e.protocol.http.BridgeHttpServer;
+import dev.mce2e.protocol.http.BridgeSettings;
 import dev.mce2e.scenario.Scenario;
 import dev.mce2e.scenario.WorldFixture;
 import dev.mce2e.scenario.WorldFixtureParser;

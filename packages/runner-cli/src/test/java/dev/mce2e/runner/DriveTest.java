@@ -4,8 +4,8 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import dev.mce2e.protocol.BridgeHttpServer;
-import dev.mce2e.protocol.BridgeSettings;
+import dev.mce2e.protocol.http.BridgeHttpServer;
+import dev.mce2e.protocol.http.BridgeSettings;
 import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;

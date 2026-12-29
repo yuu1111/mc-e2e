@@ -1,6 +1,6 @@
 package dev.mce2e.server.fabricmixin;
 
-import dev.mce2e.server.ServerEventSink;
+import dev.mce2e.server.event.ServerEventSink;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.damagesource.CombatTracker;
 import net.minecraft.world.damagesource.DamageSource;

@@ -2,10 +2,10 @@ package dev.mce2e.client.observation;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import dev.mce2e.protocol.BridgeException;
-import dev.mce2e.protocol.BridgeHttpServer;
-import dev.mce2e.protocol.MainThreadExecutor;
 import dev.mce2e.protocol.Protocol;
+import dev.mce2e.protocol.execution.MainThreadExecutor;
+import dev.mce2e.protocol.http.BridgeException;
+import dev.mce2e.protocol.http.BridgeHttpServer;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;

@@ -1,6 +1,6 @@
 package dev.mce2e.client.recording;
 
-import dev.mce2e.protocol.BridgeException;
+import dev.mce2e.protocol.http.BridgeException;
 import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;

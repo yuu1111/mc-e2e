@@ -3,7 +3,7 @@ package dev.mce2e.runner;
 import static org.junit.jupiter.api.Assertions.*;
 
 import dev.mce2e.protocol.Protocol;
-import dev.mce2e.protocol.ShotOptions;
+import dev.mce2e.protocol.snapshot.ShotOptions;
 import dev.mce2e.protocol.snapshot.SnapshotDiff;
 import dev.mce2e.scenario.ScenarioParser;
 import dev.mce2e.scenario.ScenarioStep;

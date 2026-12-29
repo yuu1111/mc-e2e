@@ -1,6 +1,6 @@
 package dev.mce2e.server.fabricmixin;
 
-import dev.mce2e.server.ServerEventSink;
+import dev.mce2e.server.event.ServerEventSink;
 import net.minecraft.advancements.AdvancementHolder;
 import net.minecraft.server.PlayerAdvancements;
 import net.minecraft.server.level.ServerPlayer;

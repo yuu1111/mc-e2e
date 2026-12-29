@@ -1,9 +1,9 @@
 package dev.mce2e.server;
 
 import com.mojang.logging.LogUtils;
-import dev.mce2e.protocol.BridgeHttpServer;
-import dev.mce2e.protocol.BridgeSettings;
 import dev.mce2e.protocol.Protocol;
+import dev.mce2e.protocol.http.BridgeHttpServer;
+import dev.mce2e.protocol.http.BridgeSettings;
 import java.lang.management.ManagementFactory;
 import java.nio.file.Path;
 import net.minecraft.server.MinecraftServer;

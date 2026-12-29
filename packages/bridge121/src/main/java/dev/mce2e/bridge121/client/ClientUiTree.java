@@ -1,9 +1,9 @@
 package dev.mce2e.bridge121.client;
 
 import dev.mce2e.protocol.Api;
-import dev.mce2e.protocol.BridgeException;
 import dev.mce2e.protocol.Protocol;
 import dev.mce2e.protocol.SemanticUi;
+import dev.mce2e.protocol.http.BridgeException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.IdentityHashMap;

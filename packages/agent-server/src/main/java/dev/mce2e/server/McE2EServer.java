@@ -1,5 +1,6 @@
 package dev.mce2e.server;
 
+import dev.mce2e.server.event.ServerEvents;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.Mod;

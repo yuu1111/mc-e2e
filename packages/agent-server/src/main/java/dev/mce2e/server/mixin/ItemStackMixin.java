@@ -2,7 +2,7 @@ package dev.mce2e.server.mixin;
 
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
-import dev.mce2e.server.BlockPlacement;
+import dev.mce2e.server.event.BlockPlacement;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.UseOnContext;

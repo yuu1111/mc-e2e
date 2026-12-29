@@ -1,5 +1,6 @@
 package dev.mce2e.server;
 
+import dev.mce2e.server.event.ServerEvents;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.loader.api.FabricLoader;

@@ -1,6 +1,6 @@
 package dev.mce2e.server.fabricmixin;
 
-import dev.mce2e.server.ServerEventSink;
+import dev.mce2e.server.event.ServerEventSink;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;

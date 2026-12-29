@@ -4,9 +4,9 @@ import static dev.mce2e.bridge121.server.ServerBridge.requiredInt;
 import static dev.mce2e.bridge121.server.ServerBridge.requiredString;
 
 import com.google.gson.JsonObject;
-import dev.mce2e.protocol.BridgeException;
 import dev.mce2e.protocol.Inspectable;
 import dev.mce2e.protocol.Protocol;
+import dev.mce2e.protocol.http.BridgeException;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;

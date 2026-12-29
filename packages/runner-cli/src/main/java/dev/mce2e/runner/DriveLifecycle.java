@@ -2,8 +2,8 @@ package dev.mce2e.runner;
 
 import com.google.gson.JsonNull;
 import com.google.gson.JsonObject;
-import dev.mce2e.protocol.BridgeSettings;
 import dev.mce2e.protocol.Protocol;
+import dev.mce2e.protocol.http.BridgeSettings;
 import dev.mce2e.runner.FixtureManager.PreparedFixture;
 import dev.mce2e.runner.ProfileManager.PreparedProfile;
 import dev.mce2e.scenario.Scenario;
