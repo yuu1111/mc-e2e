@@ -4,15 +4,15 @@ Minecraft Java Edition の Mod 開発向けに、実際のゲームを起動し�
 
 ## ビルドの準備
 
-全バージョンをビルドするには JDK 17・21・25 が必要です。Gradle とランナーには Java 25 を使います。既定の Minecraft 26.4.1 には Vulkan、1.21.1・1.20.1・1.19.2 には OpenGL が必要です。`--headless` でウィンドウを隠しても描画は行います。
+全バージョンをビルドするには JDK 17・21・25 が必要です。Gradle とランナーには Java 25 を使います。既定の Minecraft 26.4.1 には Vulkan、1.21.1・1.20.1・1.19.2・1.18.2 には OpenGL が必要です。`--headless` でウィンドウを隠しても描画は行います。
 
-[mc-multiver](https://github.com/yuu1111/mc-multiver/tree/98e4e45736cbe0f18689eb19804d598b367fd8e3) を `../mc-multiver` にチェックアウトしてください。別の場所を使う場合は環境変数 `ORG_GRADLE_PROJECT_multiverRoot` に絶対パスを指定します。
+[mc-multiver](https://github.com/yuu1111/mc-multiver/tree/9c909b97ea6544782b11653bd570eae498e42976) を `../mc-multiver` にチェックアウトしてください。別の場所を使う場合は環境変数 `ORG_GRADLE_PROJECT_multiverRoot` に絶対パスを指定します。
 
 Mojang が同じバージョンの配布情報を改訂したかどうかは、`python3 scripts/check-mojang.py` で確認できます。固定値は自動更新しません。改訂があれば終了コード 1、取得や検証に失敗した場合は 2 を返します。
 
 1. `assetIndex`、`libraries`、クライアントとサーバー本体の差分を確認します。
 2. 改訂の採用が承認されたら、`scripts/prepare-production.py` で対象バージョンの `base_sha1` を表示された新しい SHA-1 に手動で変更します。
-3. 下記の CI 手順で両ローダーの配布版を検証します。1.19.2 は `bridge119`、1.20.1 は `bridge120`、それ以外は `main` を使います。
+3. 下記の CI 手順で両ローダーの配布版を検証します。1.18.2 は `bridge118`、1.19.2 は `bridge119`、1.20.1 は `bridge120`、それ以外は `main` を使います。
 
 ## 利用上の制約
 
@@ -24,7 +24,7 @@ Mojang が同じバージョンの配布情報を改訂したかどうかは、`
 
 ## タイトル画面で設定ボタンを確認する
 
-リポジトリ直下でランナーをビルドし、[タイトル画面のシナリオ](packages/scenario/examples/smoke/title-screen.json) を実行します。1.19.2 では MinecraftForge（`--loader forge`）、それ以外では NeoForge（`--loader neoforge`）を使います。1.20.1 の配布元は NeoForged です。Fabric を使う場合は `run` に `--loader fabric` を追加してください。
+リポジトリ直下でランナーをビルドし、[タイトル画面のシナリオ](packages/scenario/examples/smoke/title-screen.json) を実行します。1.18.2 と 1.19.2 では MinecraftForge（`--loader forge`）、それ以外では NeoForge（`--loader neoforge`）を使います。1.20.1 の配布元は NeoForged です。Fabric を使う場合は `run` に `--loader fabric` を追加してください。
 
 Windows（PowerShell 7）
 
@@ -58,7 +58,19 @@ java -jar "$jar" drive stop --run-id demo
 
 `java -jar "$jar" drive --help` で操作一覧を表示します。スクリプトから結果を読むには、操作に `--json` を付けてください。
 
-旧版で実行する場合は、各コマンドで環境変数 `MCE2E_MINECRAFT` を同じ値に設定してください。`1.21.1` では `JDK21` に JDK 21 のルートを、`1.20.1` と `1.19.2` では `JDK17` に JDK 17 のルートを指定します。
+旧版で実行する場合は、各コマンドで環境変数 `MCE2E_MINECRAFT` を同じ値に設定してください。`1.21.1` では `JDK21` に JDK 21 のルートを、`1.20.1`・`1.19.2`・`1.18.2` では `JDK17` に JDK 17 のルートを指定します。
+
+## 保存済みのワールドをコピーして開く
+
+ゲームを終了し、対象版で開けるワールドを `packages/scenario/fixtures/templates/my-save/` にコピーします。直下に `level.dat` を置きます。統合サーバー用のシナリオで次のフィクスチャを指定するか、`drive start --server integrated --fixture` にそのパスを渡します。
+
+```json
+{"source":"template","template":"my-save","worldName":"reopened"}
+```
+
+`run` と `drive` は起動ごとにプロファイルの `client/saves/reopened/` に複製します。`session.lock`、`logs`、`crash-reports` はコピーせず、リンクは拒否します。1.18.2 と 1.19.2 ではタイトル画面が操作可能になるまで待ってゲームの読み込み処理を呼び、1.20.1 以降では Quick Play を使います。
+
+変更は終了後もプロファイル側に残り、テンプレートには書き戻しません。プロファイルを作り直すとコピーは消えるので、残したい場合は再利用前に退避してください。`run` の `source: existing` と `acknowledgeDestructive: true` の組み合わせは原本に書き戻す別の機能です。原本を保持する場合は `template` を使ってください。
 
 ## CI と同じ検証を実行する
 
@@ -68,11 +80,12 @@ Ubuntu 24.04 で `JAVA_HOME` と `PATH` の Java を 25 にし、`JAVA_HOME_17_X
 python3 scripts/ci.py --track main
 python3 scripts/ci.py --track bridge120
 python3 scripts/ci.py --track bridge119
+python3 scripts/ci.py --track bridge118
 ```
 
-1.19.2 と 1.20.1 の [ワールドの一時停止・再開](packages/scenario/1.20.1/tick-freeze.json) と [レシピ検索](packages/scenario/1.20.1/recipe.json) は同じシナリオで両ローダーを検証します。鍛冶は [1.19.2 の 2 スロット](packages/scenario/1.19.2/smithing.json) と [1.20.1 のテンプレートを使う 3 スロット](packages/scenario/1.20.1/smithing.json) を別々に検証します。
+1.18.2・1.19.2・1.20.1 の [ワールドの一時停止・再開](packages/scenario/1.20.1/tick-freeze.json) と [レシピ検索](packages/scenario/1.20.1/recipe.json) は同じシナリオで両ローダーを検証します。鍛冶は [1.18.2・1.19.2 の 2 スロット](packages/scenario/1.19.2/smithing.json) と [1.20.1 のテンプレートを使う 3 スロット](packages/scenario/1.20.1/smithing.json) を別々に検証します。
 
-1.19.2 と 1.20.1 の `tick freeze` はワールド更新を止めます。統合サーバーと同期対応の専用接続では、非プレイヤーの予測更新、パーティクルの更新・追加、ブロックの環境演出、雲と雨雪のアニメーション、雨音の新規発生も止めます。`tick step` は 1～1200 tick です。プレイヤー操作と通信は継続します。ブロックの破壊表示の期限管理や描画フレーム、Mod 独自のスレッドやタイマー、サーバー全体のイベントは止めないため、イベントから直接変更したブロックなどは反映されます。実時間を参照する Mod の演出や再生中の音まで固定する機能ではありません。
+1.18.2・1.19.2・1.20.1 の `tick freeze` はワールド更新を止めます。統合サーバーと同期対応の専用接続では、非プレイヤーの予測更新、パーティクルの更新・追加、ブロックの環境演出、雲と雨雪のアニメーション、雨音の新規発生も止めます。`tick step` は 1～1200 tick です。プレイヤー操作と通信は継続します。ブロックの破壊表示の期限管理や描画フレーム、Mod 独自のスレッドやタイマー、サーバー全体のイベントは止めないため、イベントから直接変更したブロックなどは反映されます。実時間を参照する Mod の演出や再生中の音まで固定する機能ではありません。
 
 専用接続のクライアント同期は既定でループバック限定です。別ホスト間ではサーバーに `MCE2E_TICK_FREEZE_REMOTE=true`、クライアントに `MCE2E_TICK_FREEZE_SERVER=192.0.2.10:25565` のように接続先の数値 IP とポートを指定してください（IPv6 は `[2001:db8::1]:25565`）。設定時はループバックも同じ判定を受けます。接続先の指定は認証の代わりになりません。信頼できる環境でのみ使ってください。購読しない接続には同期しません。ランナーが起動する専用サーバーの待受は引き続きループバックのみです。
 

@@ -11,6 +11,7 @@ import dev.mce2e.runner.execution.JsonMatcher;
 import dev.mce2e.runner.execution.StepFailure;
 import dev.mce2e.runner.report.ReportSanitizer;
 import dev.mce2e.runner.runtime.BridgeClient;
+import dev.mce2e.runner.runtime.GameRuntime;
 import dev.mce2e.runner.runtime.ProfileManager;
 import dev.mce2e.runner.runtime.RunnerOptions;
 import dev.mce2e.scenario.Scenario;
@@ -56,10 +57,11 @@ public final class FixtureSetup {
     }
 
     public void setup(Path artifactsDir, Map<String, Long> timings) {
-        if (fixture.source() == WorldFixture.Source.NEW && serverMode != Scenario.ServerMode.DEDICATED) {
-            long createStart = System.nanoTime();
-            createWorld();
-            timings.put("fixtureWorldCreateMs", elapsedMs(createStart));
+        boolean create = fixture.source() == WorldFixture.Source.NEW;
+        if (serverMode != Scenario.ServerMode.DEDICATED && (create || !GameRuntime.selected().nativeQuickPlay())) {
+            long start = System.nanoTime();
+            startWorld(create);
+            timings.put(create ? "fixtureWorldCreateMs" : "fixtureWorldOpenMs", elapsedMs(start));
         }
         long worldStart = System.nanoTime();
         waitForWorldState(120_000L);
@@ -105,17 +107,24 @@ public final class FixtureSetup {
         timings.put("fixtureReportMs", elapsedMs(reportStart));
     }
 
-    private void createWorld() {
-        WorldFixture.Generation generation = fixture.generation();
-        if (generation == null) {
-            throw new StepFailure("Fixture source=new requires generation", null, null, null);
-        }
+    private void startWorld(boolean create) {
         JsonObject title = new JsonObject();
         title.addProperty("screen", "TitleScreen");
         title.add("overlay", JsonNull.INSTANCE);
         waitForClientState(title, 60_000L, "title screen");
         JsonObject request = new JsonObject();
         request.addProperty("worldName", fixture.worldName());
+        if (!create) {
+            JsonObject response = client.postData("/world/open", request, 135_000L);
+            if (!response.has("opened") || !response.get("opened").getAsBoolean()) {
+                throw new StepFailure("Integrated world open failed", null, null, null);
+            }
+            return;
+        }
+        WorldFixture.Generation generation = fixture.generation();
+        if (generation == null) {
+            throw new StepFailure("Fixture source=new requires generation", null, null, null);
+        }
         request.addProperty("seed", generation.seed());
         request.addProperty("worldType", generation.worldType().name());
         request.addProperty("gameMode", generation.gameMode().name());

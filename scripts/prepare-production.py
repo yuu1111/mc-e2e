@@ -8,6 +8,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import urllib.parse
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -33,6 +34,7 @@ class Release(NamedTuple):
     fabric_profile_sha256: str
     server_profile_sha256: str
     intermediary_sha256: str = ""
+    api_distribution: str = ""
 
     @property
     def java(self) -> int:
@@ -118,7 +120,18 @@ BRIDGE119 = Release(
     "2396edfc28ac8a80cbb9fa6f6fb86e8d4c0127a9833867712e237c288729f803",
     "a98525d120f1fca94c224253ebf6f0206a0e401f1797139c40977cc6bdf58e07",
 )
-BRIDGES = {"bridge120": BRIDGE120, "bridge119": BRIDGE119}
+BRIDGE118 = Release(
+    "1.18.2", "1a561f13f2d007d968f01636e726bbb5aabbf01f",
+    "dcff493f6c2212bdf6ae087f98029cd317a79759ab1009dce23e63e7dba0e216",
+    "42f08586622d91cd9e0c5613bb4118ebb9099038",
+    "6f822fb5aa481b4a6c1cfb8612bbfecc62a58e69d2c792f61a0eafa580e75999",
+    "2cfff2b3a7543bccc30196918c71c97f6980f920783da150a4c192646fc579fd",
+    "afbf434b74088e550e38691265f28431279cd8a13aa0ba9cb5512c9e96e2743e",
+    "c81ff5f544881baa84eb5b04720805bb9fed40494715688fc881655cdf4b352e",
+    # The Maven aggregate lacks the nested runtime modules on this release.
+    api_distribution="https://cdn.modrinth.com/data/P7dR8mSH/versions/qk28POfr/",
+)
+BRIDGES = {"bridge120": BRIDGE120, "bridge119": BRIDGE119, "bridge118": BRIDGE118}
 
 
 def verify(path: Path, expected: str, algorithm: str = "sha1") -> None:
@@ -207,6 +220,16 @@ def compatible(lib: dict, system: str) -> bool:
     return allowed
 
 
+def client_artifacts(libraries: list[dict], system: str):
+    for lib in libraries:
+        if not compatible(lib, system):
+            continue
+        yield lib["downloads"]["artifact"]
+        classifier = lib.get("natives", {}).get(system)
+        if classifier:
+            yield lib["downloads"]["classifiers"][classifier]
+
+
 def fabric_profile(path: Path, release: Release, server: bool) -> dict:
     endpoint = "server" if server else "profile"
     checksum = release.server_profile_sha256 if server else release.fabric_profile_sha256
@@ -247,8 +270,12 @@ def prepare_fabric(system: str, release: Release, server: bool) -> None:
     jar = vanilla.with_suffix(".jar")
     game = base["downloads"][side]
     api = f"net/fabricmc/fabric-api/fabric-api/{release.fabric_api}/fabric-api-{release.fabric_api}.jar"
+    api_url = FABRIC_MAVEN + api
+    if release.api_distribution:
+        api = "distribution/" + Path(api).name
+        api_url = release.api_distribution + urllib.parse.quote(Path(api).name)
     downloads = [(jar, game["url"], game["sha1"], "sha1"),
-                 (libraries / api, FABRIC_MAVEN + api, release.api_sha256, "sha256")]
+                 (libraries / api, api_url, release.api_sha256, "sha256")]
     paths = []
     for lib in loader["libraries"]:
         group, name, version = lib["name"].split(":")
@@ -261,14 +288,13 @@ def prepare_fabric(system: str, release: Release, server: bool) -> None:
             checksum = lib["sha256"]
         downloads.append((libraries / relative, lib["url"] + relative, checksum, "sha256"))
         paths.append((libraries / relative).as_posix())
-    for lib in ([] if server else base["libraries"]):
-        if compatible(lib, system):
-            artifact = lib["downloads"]["artifact"]
+    if not server:
+        for artifact in client_artifacts(base["libraries"], system):
             path = libraries / artifact["path"]
             downloads.append((path, artifact["url"], artifact["sha1"], "sha1"))
             paths.append(path.as_posix())
     with ThreadPoolExecutor(max_workers=6) as pool:
-        for job in [pool.submit(fetch, *entry) for entry in downloads]:
+        for job in [pool.submit(fetch, *entry) for entry in dict.fromkeys(downloads)]:
             job.result()
     log_config = root / "log4j2.xml"
     shutil.copyfile(REPO / "packages/fabric/log4j2.xml", log_config)
@@ -340,12 +366,10 @@ def prepare(java: Path, system: str, release: Release) -> None:
             raise ValueError(f"Missing installed {artifact}")
 
     paths = []
-    for lib in loader["libraries"] + base["libraries"]:
-        if compatible(lib, system):
-            download = lib["downloads"]["artifact"]
-            path = libraries / download["path"]
-            fetch(path, download.get("url", ""), download["sha1"])
-            paths.append(path.as_posix())
+    for download in client_artifacts(loader["libraries"] + base["libraries"], system):
+        path = libraries / download["path"]
+        fetch(path, download.get("url", ""), download["sha1"])
+        paths.append(path.as_posix())
     jvm = [arg.replace("${library_directory}", libraries.as_posix())
               .replace("${classpath_separator}", os.pathsep)
               .replace("${version_name}", release.minecraft) for arg in loader["arguments"]["jvm"]]
@@ -379,7 +403,7 @@ def write_args(output: Path, launch: list[str]) -> None:
 
 
 def releases() -> dict[str, Release]:
-    return {release.minecraft: release for release in (CURRENT, LEGACY, BRIDGE120, BRIDGE119)}
+    return {release.minecraft: release for release in (CURRENT, LEGACY, BRIDGE120, BRIDGE119, BRIDGE118)}
 
 
 def main() -> None:

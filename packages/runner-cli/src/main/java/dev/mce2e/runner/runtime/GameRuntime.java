@@ -13,7 +13,8 @@ public enum GameRuntime {
     CURRENT("26.4.1", 25),
     MC121("1.21.1", 21),
     MC120("1.20.1", 17),
-    MC119("1.19.2", 17);
+    MC119("1.19.2", 17),
+    MC118("1.18.2", 17);
 
     final String minecraft;
     private final int javaVersion;
@@ -45,11 +46,19 @@ public enum GameRuntime {
                 return runtime;
             }
         }
-        throw new IllegalArgumentException("Expected MCE2E_MINECRAFT=26.4.1, 1.21.1, 1.20.1 or 1.19.2");
+        throw new IllegalArgumentException("Expected MCE2E_MINECRAFT=26.4.1, 1.21.1, 1.20.1, 1.19.2 or 1.18.2");
     }
 
     RunnerOptions.Loader defaultLoader() {
-        return this == MC119 ? RunnerOptions.Loader.FORGE : RunnerOptions.Loader.NEOFORGE;
+        return this == MC119 || this == MC118 ? RunnerOptions.Loader.FORGE : RunnerOptions.Loader.NEOFORGE;
+    }
+
+    public boolean nativeQuickPlay() {
+        return this != MC119 && this != MC118;
+    }
+
+    boolean usesModClasses(RunnerOptions.Loader loader) {
+        return javaVersion == 17 && loader != RunnerOptions.Loader.FABRIC;
     }
 
     void validateLoader(RunnerOptions.Loader loader) {
@@ -60,7 +69,7 @@ public enum GameRuntime {
     }
 
     List<String> joinArguments(String address) {
-        if (this != MC119) {
+        if (nativeQuickPlay()) {
             return List.of("--quickPlayMultiplayer", address);
         }
         int separator = address.lastIndexOf(':');

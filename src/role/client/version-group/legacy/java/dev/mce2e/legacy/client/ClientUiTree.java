@@ -163,8 +163,9 @@ final class ClientUiTree {
         if (component == null) {
             return null;
         }
-        if (component.getContents() instanceof TranslatableContents translatable) {
-            return translatable.getKey();
+        String translation = translationKey(component);
+        if (translation != null) {
+            return translation;
         }
         for (Component sibling : component.getSiblings()) {
             String key = labelKey(sibling);
@@ -175,11 +176,16 @@ final class ClientUiTree {
         return null;
     }
 
+    private static String translationKey(Component component) {
+        return component.getContents() instanceof TranslatableContents translatable ? translatable.getKey() : null;
+    }
+
     private static String labelType(GuiEventListener element) {
         Component component = component(element);
-        if (component == null) {
-            return null;
-        }
+        return component == null ? null : contentType(component);
+    }
+
+    private static String contentType(Component component) {
         ComponentContents contents = component.getContents();
         if (contents instanceof TranslatableContents) {
             return "translatable";

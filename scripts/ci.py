@@ -1,9 +1,12 @@
 import argparse
+import hashlib
 import importlib
+import json
 import os
 import shlex
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 production = importlib.import_module("prepare-production")
@@ -71,14 +74,58 @@ def scenarios(runner, loader, prefix, paths, env):
             env=env)
 
 
+def save_hashes(root):
+    hashes = {}
+    for path in root.rglob("*"):
+        if path.is_file():
+            with path.open("rb") as stream:
+                hashes[path.relative_to(root)] = hashlib.file_digest(stream, "sha256").digest()
+    return hashes
+
+
+def check_saved_world(runner, loader, prefix, env):
+    templates = Path("packages/scenario/fixtures/templates")
+    templates.mkdir(parents=True, exist_ok=True)
+    client = (*XVFB, "java", "-jar", runner, "run", "--loader", loader, "--headless")
+    with tempfile.TemporaryDirectory(dir=templates) as save, tempfile.TemporaryDirectory() as temp:
+        run(*client, "--scenario", "packages/scenario/1.20.1/integrated.json",
+            "--run-id", f"{prefix}-{loader}-integrated", "--template-output", Path(save).name, env=env)
+        original = save_hashes(Path(save))
+        fixture = Path(temp, "saved.json")
+        fixture.write_text(json.dumps({
+            "source": "template", "template": Path(save).name, "worldName": "reopened",
+        }), encoding="utf-8")
+        scenario = Path(temp, "reopen.json")
+        scenario.write_text(json.dumps({
+            "name": "reopen", "fixture": str(fixture), "server": "integrated",
+            "steps": [
+                {"action": "waitForState", "client": {"inWorld": True}, "server": {"seed": 1234567890}},
+                {"action": "observe", "target": "block", "x": 0, "y": 100, "z": 2,
+                 "expect": {"block": "minecraft:gold_block"}},
+            ],
+        }), encoding="utf-8")
+        run(*client, "--scenario", str(scenario), "--run-id", f"{prefix}-{loader}-reopen", env=env)
+        if save_hashes(Path(save)) != original:
+            raise RuntimeError(f"run modified the source template: {save}")
+        run(*XVFB, PYTHON, "scripts/check-drive120.py", "--loader", loader,
+            "--mode", "integrated", "--saved-fixture", str(fixture), env=env)
+        if save_hashes(Path(save)) != original:
+            raise RuntimeError(f"drive modified the source template: {save}")
+        print(f"PASS {prefix}-{loader}: run and drive reopened the world without modifying {len(original)} files")
+
+
 def check_bridge(runner, release):
     mc = release.minecraft
     prefix = "ci-" + mc.replace(".", "-")
     env = dict(os.environ, MCE2E_MINECRAFT=mc, LIBGL_ALWAYS_SOFTWARE="true")
     for loader in release.loaders:
+        if release == production.BRIDGE120:
+            scenarios(runner, loader, prefix, ("1.20.1/integrated",), env)
+        else:
+            check_saved_world(runner, loader, prefix, env)
         scenarios(runner, loader, prefix, (
-            "1.20.1/integrated", "1.20.1/dedicated", "1.20.1/tick-freeze", "1.20.1/recipe",
-            f"{mc}/smithing",
+            "1.20.1/dedicated", "1.20.1/tick-freeze", "1.20.1/recipe",
+            "1.20.1/smithing" if release == production.BRIDGE120 else "1.19.2/smithing",
         ), env)
         run(*XVFB, "java", "-jar", runner, "run-suite", "--loader", loader, "--headless",
             "--suite", "packages/scenario/1.20.1/suite.json", "--run-id", f"{prefix}-{loader}-suite", env=env)

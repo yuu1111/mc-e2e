@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        track: [main, bridge120, bridge119]
+        track: [main, bridge120, bridge119, bridge118]
     env:
       ORG_GRADLE_PROJECT_multiverRoot: ${{ github.workspace }}/build/mc-multiver
     steps:
@@ -24,7 +24,7 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
           repository: yuu1111/mc-multiver
-          ref: 98e4e45736cbe0f18689eb19804d598b367fd8e3
+          ref: 9c909b97ea6544782b11653bd570eae498e42976
           path: build/mc-multiver
           persist-credentials: false
       - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961

@@ -6,6 +6,7 @@ import dev.mce2e.scenario.Scenario;
 import dev.mce2e.scenario.fixture.WorldFixture;
 import java.io.IOException;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.Set;
@@ -93,9 +94,10 @@ public final class FixtureManager {
     }
 
     public static void persistExisting(PreparedFixture prepared) throws IOException {
-        if (prepared == null || prepared.existingSource() == null || !Files.isDirectory(prepared.profileWorldDir())) {
+        if (prepared == null || prepared.existingSource() == null) {
             return;
         }
+        requireWorldDirectory(prepared.profileWorldDir(), "Profile world");
         Path source = prepared.existingSource();
         Path backup = prepared.existingBackup();
         Path journal = prepared.existingJournal();
@@ -125,9 +127,7 @@ public final class FixtureManager {
         if (prepared == null || prepared.templateOutputDir() == null) {
             return;
         }
-        if (!Files.isDirectory(prepared.profileWorldDir())) {
-            throw new IOException("Generated world was not found: " + prepared.profileWorldDir());
-        }
+        requireWorldDirectory(prepared.profileWorldDir(), "Generated world");
         replaceDirectory(prepared.profileWorldDir(), prepared.templateOutputDir(), TEMPLATE_EXCLUDED_TOP_LEVEL);
     }
 
@@ -200,10 +200,10 @@ public final class FixtureManager {
     }
 
     private static void requireWorldDirectory(Path directory, String label) throws IOException {
-        if (!Files.isDirectory(directory)) {
+        if (!Files.isDirectory(directory, LinkOption.NOFOLLOW_LINKS)) {
             throw new IOException(label + " directory not found: " + directory);
         }
-        if (!Files.isRegularFile(directory.resolve("level.dat"))) {
+        if (!Files.isRegularFile(directory.resolve("level.dat"), LinkOption.NOFOLLOW_LINKS)) {
             throw new IOException(label + " is not a Minecraft world save (level.dat missing): " + directory);
         }
     }
@@ -232,6 +232,9 @@ public final class FixtureManager {
                 String first = relative.getName(0).toString();
                 if (excludedTopLevel.contains(first)) {
                     continue;
+                }
+                if (Files.isSymbolicLink(path)) {
+                    throw new IOException("Refusing to copy a linked world entry: " + relative);
                 }
                 Path destination = normalizedTarget.resolve(relative);
                 if (Files.isDirectory(path)) {

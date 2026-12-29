@@ -313,9 +313,12 @@ public record RunnerOptions(
         if (fixtureFile != null) {
             protectInput(repoRoot.resolve(fixtureFile));
         }
-        if (fixture == null) {
-            return;
+        if (fixture != null) {
+            validateFixtureInputs(fixture);
         }
+    }
+
+    public void validateFixtureInputs(WorldFixture fixture) throws IOException {
         if (fixture.template() != null) {
             protectInput(templateRoot().resolve(fixture.template()));
         }
@@ -373,7 +376,7 @@ public record RunnerOptions(
                 "       runner-cli run-suite --suite <file> [options]",
                 "       runner-cli drive skill | drive <verb> [options] [--json]",
                 "Options:",
-                "  --loader neoforge|forge|fabric  Select mod loader (default: forge on 1.19.2, otherwise neoforge)",
+                "  --loader neoforge|forge|fabric  Select mod loader (default: forge on 1.18.2/1.19.2, otherwise neoforge)",
                 "  --suite <file>            Restart when the fixture or server mode changes",
                 "  --production-client <file> Load agents from jars using a trusted production Java argument file",
                 "  --production-server <file> Launch the dedicated server from jars using a trusted Java argument file",

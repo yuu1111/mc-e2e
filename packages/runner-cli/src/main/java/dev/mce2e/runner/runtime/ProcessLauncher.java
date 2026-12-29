@@ -25,13 +25,14 @@ public final class ProcessLauncher {
             String quickPlayWorld,
             String quickPlayMultiplayer
     ) throws IOException {
-        if (GameRuntime.selected() == GameRuntime.MC119 && quickPlayWorld != null && !quickPlayWorld.isBlank()) {
-            throw new IllegalArgumentException("Minecraft 1.19.2 does not support Quick Play for saved worlds; use a new world");
+        GameRuntime runtime = GameRuntime.selected();
+        if (!runtime.nativeQuickPlay()) {
+            quickPlayWorld = null;
         }
         installMods(options, profile.clientGameDir(), ModSide.CLIENT);
         ProcessBuilder builder;
         if (options.gradleLaunch()) {
-            if (GameRuntime.selected() != GameRuntime.CURRENT) {
+            if (runtime != GameRuntime.CURRENT) {
                 configureEarlyWindow(options, profile.clientGameDir());
             }
             builder = new ProcessBuilder(clientCommand(options, profile, isWindows(), quickPlayWorld, quickPlayMultiplayer))
@@ -46,7 +47,7 @@ public final class ProcessLauncher {
                 builder.command().addAll(List.of("--quickPlaySingleplayer", quickPlayWorld));
             }
             if (quickPlayMultiplayer != null && !quickPlayMultiplayer.isBlank()) {
-                builder.command().addAll(GameRuntime.selected().joinArguments(quickPlayMultiplayer));
+                builder.command().addAll(runtime.joinArguments(quickPlayMultiplayer));
             }
         }
         builder.redirectErrorStream(true);
@@ -191,8 +192,7 @@ public final class ProcessLauncher {
             }
             BuildFreshness.check(root, runtime.minecraft + "/" + args.getParent().getFileName(), System.err);
             ProcessBuilder builder = javaProcess(args, directory);
-            if ((runtime == GameRuntime.MC120 || runtime == GameRuntime.MC119)
-                    && options.loader() != RunnerOptions.Loader.FABRIC) {
+            if (runtime.usesModClasses(options.loader())) {
                 Path classes = args.resolveSibling("mod-classes.txt");
                 String paths = Files.readString(classes).strip();
                 if (paths.isEmpty()) {

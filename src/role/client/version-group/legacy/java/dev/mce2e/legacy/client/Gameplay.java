@@ -338,7 +338,7 @@ public final class Gameplay {
                 throw new IllegalArgumentException("wrong_held_block");
             }
         }
-        InteractionResult used = mc.gameMode.useItemOn(player, HAND, hit);
+        InteractionResult used = useItemOn(hit);
         if (!used.consumesAction()) {
             throw new IllegalArgumentException("block_interaction_rejected");
         }
@@ -348,6 +348,10 @@ public final class Gameplay {
         } else {
             check = elapsed -> elapsed >= 3 ? blockState(pos) : null;
         }
+    }
+
+    private InteractionResult useItemOn(BlockHitResult hit) {
+        return mc.gameMode.useItemOn(player, HAND, hit);
     }
 
     private void confirmBlock(BlockPos pos, String expected) {
@@ -452,11 +456,15 @@ public final class Gameplay {
         return BuiltInRegistries.ENTITY_TYPE.getKey(target.getType()).toString();
     }
 
+    private static Vec3 packetCoordinates(Entity target) {
+        return target.getPositionCodec().decode(0, 0, 0);
+    }
+
     private static JsonObject entityState(Entity target) {
         JsonObject state = response(true, "");
         coordinates(state, target.position());
         JsonObject received = new JsonObject();
-        coordinates(received, target.getPositionCodec().decode(0, 0, 0));
+        coordinates(received, packetCoordinates(target));
         state.add("packetPosition", received);
         state.addProperty("tickCount", target.tickCount);
         state.addProperty("entity", entityType(target));

@@ -132,18 +132,24 @@ class RecipeRead {
     private static void definition(ServerLevel level, Recipe<?> recipe, JsonObject entry) {
         ResourceLocation id = recipe.getId();
         ResourceLocation path = new ResourceLocation(id.getNamespace(), "recipes/" + id.getPath() + ".json");
-        Resource resource = level.getServer().getResourceManager().getResource(path).orElse(null);
-        if (resource == null) {
-            return;
-        }
-        try (BufferedReader reader = resource.openAsReader()) {
-            JsonObject data = JsonParser.parseReader(reader).getAsJsonObject();
-            if (data.has("type") && recipe.getSerializer() == BuiltInRegistries.RECIPE_SERIALIZER.get(
+        try {
+            JsonObject data = readDefinition(level, path);
+            if (data != null && data.has("type") && recipe.getSerializer() == BuiltInRegistries.RECIPE_SERIALIZER.get(
                     new ResourceLocation(data.get("type").getAsString()))) {
                 entry.add("definition", data);
             }
         } catch (IOException e) {
             throw new UncheckedIOException(e);
+        }
+    }
+
+    private static JsonObject readDefinition(ServerLevel level, ResourceLocation path) throws IOException {
+        Resource resource = level.getServer().getResourceManager().getResource(path).orElse(null);
+        if (resource == null) {
+            return null;
+        }
+        try (BufferedReader reader = resource.openAsReader()) {
+            return JsonParser.parseReader(reader).getAsJsonObject();
         }
     }
 

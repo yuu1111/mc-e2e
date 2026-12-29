@@ -1,0 +1,49 @@
+package dev.mce2e.legacy.client;
+
+import java.nio.file.Files;
+import java.nio.file.LinkOption;
+
+class ClientBridge {
+    private static void registerWorldRoutes(BridgeHttpServer server, Minecraft minecraft) {
+        server.register("POST", "/world/create", new IntegratedWorldCreator(minecraft)::create);
+        MainThreadExecutor mainThread = new MainThreadExecutor(minecraft::execute, 120_000L);
+        server.register("POST", "/world/open", request -> {
+            String name = requiredString(request, "worldName");
+            if (!name.matches("[A-Za-z0-9._-]+") || name.endsWith(".")) {
+                throw BridgeException.badRequest(Protocol.INVALID_REQUEST, "Invalid worldName");
+            }
+            return mainThread.call(() -> {
+                if (!(minecraft.screen instanceof TitleScreen title) || minecraft.level != null
+                        || minecraft.getSingleplayerServer() != null) {
+                    throw BridgeException.conflict("WORLD_NOT_IDLE", "World loading requires an idle title screen");
+                }
+                Path saves = minecraft.getLevelSource().getBaseDir();
+                Path world = saves.resolve(name);
+                if (Files.isSymbolicLink(saves) || Files.isSymbolicLink(world)) {
+                    throw BridgeException.conflict("UNSAFE_SAVE_DIRECTORY", "Refusing a linked save directory");
+                }
+                if (!Files.isRegularFile(world.resolve("level.dat"), LinkOption.NOFOLLOW_LINKS)) {
+                    throw BridgeException.notFound("WORLD_NOT_FOUND", "Missing saved world");
+                }
+                openWorld(minecraft, title, name);
+                return Map.of("opened", true);
+            });
+        });
+    }
+
+    private static void openWorld(Minecraft minecraft, TitleScreen title, String name) {
+        minecraft.createWorldOpenFlows().loadLevel(title, name);
+    }
+
+    private static boolean press(Minecraft minecraft, GuiEventListener element, double x, double y) {
+        return element.mouseClicked(x, y, 0);
+    }
+
+    private static void focus(Screen screen, EditBox editBox) {
+        if (screen.getFocused() instanceof EditBox previous && previous != editBox) {
+            previous.setFocus(false);
+        }
+        screen.setFocused(editBox);
+        editBox.setFocus(true);
+    }
+}

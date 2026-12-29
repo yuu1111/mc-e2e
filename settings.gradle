@@ -20,9 +20,10 @@ rootProject.name = 'mc-e2e'
 include 'packages:protocol', 'packages:agent-client', 'packages:agent-server', 'packages:scenario', 'packages:runner-cli', 'packages:test-mod'
 include 'packages:sim-host', 'packages:fabric'
 
-def java17 = ['1.19.2', '1.20.1']
+def early = ['1.18.2', '1.19.2']
+def java17 = early + '1.20.1'
 def legacy = java17 + '1.21.1'
-def forgeProject = { version -> version == '1.19.2' ? 'forge' : 'neo' }
+def forgeProject = { version -> version in early ? 'forge' : 'neo' }
 legacy.each { version ->
     def path = ":packages:${version}"
     include path + ':' + forgeProject(version), path + ':fabric'
@@ -37,6 +38,7 @@ nodes {
     def mc = providers.gradleProperty('minecraft_version').get()
     versionGroup('legacy', legacy)
     versionSubgroup('java17', 'legacy', java17)
+    versionSubgroup('early', 'java17', early)
     referenceGroup('legacy')
     node(mc, Loader.NEOFORGE, [':packages:agent-client': ['client'],
                                ':packages:agent-server': ['server'],
@@ -46,11 +48,13 @@ nodes {
         def family = forgeProject(version)
         node(version, family == 'forge' ? Loader.FORGE : Loader.NEOFORGE, [(":packages:${version}:${family}".toString()): ['client', 'server', 'neoforge', 'connect']])
         def fabricRoles = ['client', 'server', 'fabric']
-        if (version == '1.19.2') fabricRoles.add('connect')
+        if (version in early) fabricRoles.add('connect')
         node(version, Loader.FABRIC, [(":packages:${version}:fabric".toString()): fabricRoles])
     }
     compat('dev.mce2e.shared.SectionVisibility') { api ->
-        [Loader.FORGE, Loader.FABRIC].each { api.bind('1.19.2', it, 'dev.mce2e.shared.CompiledSection') }
+        early.each { version ->
+            [Loader.FORGE, Loader.FABRIC].each { api.bind(version, it, 'dev.mce2e.shared.CompiledSection') }
+        }
         [Loader.NEOFORGE, Loader.FABRIC].each { loader ->
             api.bind(mc, loader, 'dev.mce2e.shared.VisibleSection')
             api.bind('1.21.1', loader, 'dev.mce2e.shared.CompiledSection')
@@ -58,7 +62,9 @@ nodes {
         }
     }
     compat('dev.mce2e.shared.ClientHud') { api ->
-        [Loader.FORGE, Loader.FABRIC].each { api.bind('1.19.2', it, 'dev.mce2e.shared.LegacyGui') }
+        early.each { version ->
+            [Loader.FORGE, Loader.FABRIC].each { api.bind(version, it, 'dev.mce2e.shared.LegacyGui') }
+        }
         [Loader.NEOFORGE, Loader.FABRIC].each { loader ->
             api.bind(mc, loader, 'dev.mce2e.shared.HudLayer')
             api.bind('1.21.1', loader, 'dev.mce2e.shared.LegacyGui')

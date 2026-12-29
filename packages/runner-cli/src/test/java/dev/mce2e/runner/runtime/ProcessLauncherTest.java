@@ -34,6 +34,7 @@ class ProcessLauncherTest {
         checkLegacyLaunch("1.21.1", RunnerOptions.Loader.NEOFORGE, "neo");
         checkLegacyLaunch("1.20.1", RunnerOptions.Loader.NEOFORGE, "neo");
         checkLegacyLaunch("1.19.2", RunnerOptions.Loader.FORGE, "forge");
+        checkLegacyLaunch("1.18.2", RunnerOptions.Loader.FORGE, "forge");
     }
 
     private void checkLegacyLaunch(String minecraft, RunnerOptions.Loader primary, String primaryModule) {
@@ -58,10 +59,12 @@ class ProcessLauncherTest {
 
     @Test
     void forgeUsesJava17AndThePreQuickPlayServerOptions() {
-        var runtime = GameRuntime.MC119;
-        assertEquals("JDK17", runtime.jdkVariable());
-        assertThrows(IllegalArgumentException.class, () -> runtime.validateLoader(RunnerOptions.Loader.NEOFORGE));
-        assertEquals(List.of("--server", "127.0.0.1", "--port", "54321"), runtime.joinArguments("127.0.0.1:54321"));
+        for (String version : List.of("1.18.2", "1.19.2")) {
+            var runtime = GameRuntime.fromEnvironment(Map.of("MCE2E_MINECRAFT", version));
+            assertEquals("JDK17", runtime.jdkVariable());
+            assertThrows(IllegalArgumentException.class, () -> runtime.validateLoader(RunnerOptions.Loader.NEOFORGE));
+            assertEquals(List.of("--server", "127.0.0.1", "--port", "54321"), runtime.joinArguments("127.0.0.1:54321"));
+        }
     }
 
     @Test

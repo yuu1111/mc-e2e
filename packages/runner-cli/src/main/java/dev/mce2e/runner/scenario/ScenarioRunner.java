@@ -54,6 +54,7 @@ public final class ScenarioRunner {
         List<StepResult> steps = new ArrayList<>();
         ProfileManager.PreparedProfile profile = null;
         FixtureManager.PreparedFixture preparedFixture = null;
+        boolean fixtureReady = false;
         Process clientProcess = null;
         Process serverProcess = null;
         BridgeClient client = null;
@@ -132,6 +133,7 @@ public final class ScenarioRunner {
                 } catch (RuntimeException e) {
                     throw new StepFailure("Fixture setup failed: " + e.getMessage(), null, null, null).withContext(-1, "fixture");
                 }
+                fixtureReady = true;
                 timings.put("fixtureSetupMs", elapsedMs(stageStart));
             }
             stageStart = System.nanoTime();
@@ -184,7 +186,7 @@ public final class ScenarioRunner {
 
         ArtifactWriter.writeBridgeMetadata(artifactsDir, client, server, clientPort, serverPort, dedicated, minecraftPort);
         long shutdownStart = System.nanoTime();
-        if (preparedFixture != null && server != null
+        if (fixtureReady && server != null
                 && (preparedFixture.existingSource() != null || preparedFixture.templateOutputDir() != null)) {
             try {
                 server.postData("/save", new JsonObject(), 30_000L);
@@ -204,7 +206,7 @@ public final class ScenarioRunner {
                 failure = new StepFailure(e.getMessage(), null, null, null).withContext(-1, "shutdown");
             }
         }
-        if (preparedFixture != null) {
+        if (fixtureReady) {
             try {
                 FixtureManager.persistExisting(preparedFixture);
             } catch (IOException e) {

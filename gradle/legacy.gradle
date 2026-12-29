@@ -14,6 +14,9 @@ compileJava {
 }
 
 def metadata = [version: project.version, minecraft: nodeMinecraft]
+if (java17Bridge && name != 'fabric') {
+    metadata.loaderMajor = nodeDependency.tokenize('-').last().tokenize('.').first()
+}
 processResources {
     inputs.properties metadata
     filesMatching(['fabric.mod.json', 'META-INF/mods.toml', 'META-INF/neoforge.mods.toml']) { expand(metadata) }

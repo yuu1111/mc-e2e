@@ -31,8 +31,9 @@ assemble.dependsOn record
             args '--height', providers.gradleProperty('mce2eWindowHeight').getOrElse('720')
             def world = providers.gradleProperty('mce2eQuickPlayWorld').getOrElse('')
             def address = providers.gradleProperty('mce2eQuickPlayMultiplayer').getOrElse('')
-            if (world) args '--quickPlaySingleplayer', world
-            if (address && nodeMinecraft == '1.19.2') {
+            def nativeQuickPlay = !(nodeMinecraft in ['1.18.2', '1.19.2'])
+            if (world && nativeQuickPlay) args '--quickPlaySingleplayer', world
+            if (address && !nativeQuickPlay) {
                 def (host, port) = address.split(':', 2)
                 args '--server', host, '--port', port
             } else if (address) {

@@ -151,9 +151,13 @@ public final class ClientBridge {
         server.register("GET", "/packs", request -> mainThread.call(() -> ClientPacks.loaded(minecraft)));
         server.register("POST", "/screenshot", request -> screenshot(screenshotService, request));
         server.register("POST", "/quit", request -> quit(mainThread));
-        server.register("POST", "/world/create", new IntegratedWorldCreator(minecraft)::create);
+        registerWorldRoutes(server, minecraft);
         server.register("POST", "/toasts/clear", request -> clearToasts(mainThread));
         server.register("POST", "/hud/vignette/settle", request -> settleVignette(mainThread));
+    }
+
+    private static void registerWorldRoutes(BridgeHttpServer server, Minecraft minecraft) {
+        server.register("POST", "/world/create", new IntegratedWorldCreator(minecraft)::create);
     }
 
     private static JsonObject clearToasts(MainThreadExecutor mainThread) {
@@ -214,7 +218,6 @@ public final class ClientBridge {
             boolean playerSectionCompiled = ClientWorld.playerSectionReady(minecraft);
             long window = minecraft.getWindow().getWindow();
             String headless = System.getenv().getOrDefault("MCE2E_HEADLESS", System.getProperty("mce2e.headless", ""));
-            ToastAccess toasts = (ToastAccess) minecraft.getToasts();
             return new Api.ClientState(
                     minecraft.level != null,
                     screen == null ? null : ClientUiTree.screenName(screen),
@@ -238,7 +241,7 @@ public final class ClientBridge {
                     null,
                     !(screen instanceof TitleScreen) || titleSettled((TitleAccess) screen),
                     firstPersonSettled(minecraft),
-                    toasts.mce2e$visible().isEmpty() && toasts.mce2e$queued().isEmpty(),
+                    notificationsClear(minecraft),
                     headless.equalsIgnoreCase("true") || headless.equalsIgnoreCase("yes") || headless.equals("1"),
                     GLFW.glfwGetWindowAttrib(window, GLFW.GLFW_VISIBLE) == GLFW.GLFW_FALSE,
                     GLFW.glfwGetWindowAttrib(window, GLFW.GLFW_FOCUSED) == GLFW.GLFW_TRUE,
@@ -462,6 +465,11 @@ public final class ClientBridge {
             };
         }
         return mask;
+    }
+
+    private static boolean notificationsClear(Minecraft minecraft) {
+        ToastAccess toasts = (ToastAccess) minecraft.getToasts();
+        return toasts.mce2e$visible().isEmpty() && toasts.mce2e$queued().isEmpty();
     }
 
     private static String requiredString(JsonObject request, String name) {

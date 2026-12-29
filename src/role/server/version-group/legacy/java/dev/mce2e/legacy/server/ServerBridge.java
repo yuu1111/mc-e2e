@@ -31,6 +31,7 @@ import net.minecraft.gametest.framework.TestCommand;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundSetHealthPacket;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -139,7 +140,7 @@ public final class ServerBridge {
                     ),
                     overworld.getSeed(),
                     worldType(overworld),
-                    generation(server.getWorldData()).generateStructures(),
+                    structures(server.getWorldData()),
                     generation(server.getWorldData()).generateBonusChest(),
                     server.getWorldData().getDifficulty().getKey(),
                     server.getWorldData().isAllowCommands(),
@@ -150,6 +151,10 @@ public final class ServerBridge {
                     new Api.SpawnPoint(spawnPos.getX(), spawnPos.getY(), spawnPos.getZ(), weather.getSpawnAngle(), 0.0F)
             );
         });
+    }
+
+    private static boolean structures(WorldData data) {
+        return generation(data).generateStructures();
     }
 
     private static net.minecraft.world.level.levelgen.WorldOptions generation(WorldData data) {
@@ -188,17 +193,21 @@ public final class ServerBridge {
             return flat.settings().getBiome().is(net.minecraft.world.level.biome.Biomes.THE_VOID) ? "void" : "flat";
         }
         if (generator instanceof NoiseBasedChunkGenerator noise) {
-            if (noise.stable(NoiseGeneratorSettings.OVERWORLD)) {
+            if (stable(level, noise, NoiseGeneratorSettings.OVERWORLD)) {
                 return "normal";
             }
-            if (noise.stable(NoiseGeneratorSettings.LARGE_BIOMES)) {
+            if (stable(level, noise, NoiseGeneratorSettings.LARGE_BIOMES)) {
                 return "large_biomes";
             }
-            if (noise.stable(NoiseGeneratorSettings.AMPLIFIED)) {
+            if (stable(level, noise, NoiseGeneratorSettings.AMPLIFIED)) {
                 return "amplified";
             }
         }
         return "custom";
+    }
+
+    private static boolean stable(ServerLevel level, NoiseBasedChunkGenerator noise, ResourceKey<NoiseGeneratorSettings> preset) {
+        return noise.stable(preset);
     }
 
     private static Api.PlayerInfo playerInfo(ServerPlayer player) {
@@ -613,8 +622,12 @@ public final class ServerBridge {
                     success.set(ok);
                     result.set(value);
                 });
-        server.getCommands().performPrefixedCommand(source, command);
+        perform(server, source, command);
         return new Api.CommandResult(success.get(), result.get(), List.copyOf(output));
+    }
+
+    private static void perform(MinecraftServer server, CommandSourceStack source, String command) {
+        server.getCommands().performPrefixedCommand(source, command);
     }
 
     private static JsonArray optionalArray(JsonObject object, String name) {

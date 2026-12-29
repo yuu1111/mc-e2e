@@ -14,6 +14,12 @@ public final class FabricBridge implements ModInitializer {
     @Override
     public void onInitialize() {
         registerTests();
+        registerArguments();
+        ServerLifecycleEvents.SERVER_STARTED.register(ServerBridge::start);
+        ServerLifecycleEvents.SERVER_STOPPING.register(server -> ServerBridge.stop());
+    }
+
+    private static void registerArguments() {
         if (!ArgumentTypeInfos.isClassRecognized(TestFunctionArgument.class)) {
             ArgumentTypeRegistry.registerArgumentType(ResourceLocation.tryParse("test_argument"),
                     TestFunctionArgument.class, SingletonArgumentInfo.contextFree(TestFunctionArgument::testFunctionArgument));
@@ -22,8 +28,6 @@ public final class FabricBridge implements ModInitializer {
             ArgumentTypeRegistry.registerArgumentType(ResourceLocation.tryParse("test_class"),
                     TestClassNameArgument.class, SingletonArgumentInfo.contextFree(TestClassNameArgument::testClassName));
         }
-        ServerLifecycleEvents.SERVER_STARTED.register(ServerBridge::start);
-        ServerLifecycleEvents.SERVER_STOPPING.register(server -> ServerBridge.stop());
     }
 
     private static void registerTests() {

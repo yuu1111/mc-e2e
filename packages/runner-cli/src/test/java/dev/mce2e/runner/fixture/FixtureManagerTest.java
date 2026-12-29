@@ -3,12 +3,14 @@ package dev.mce2e.runner.fixture;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.mce2e.runner.runtime.ProfileManager;
 import dev.mce2e.runner.runtime.RunnerOptions;
 import dev.mce2e.scenario.fixture.WorldFixture;
 import dev.mce2e.scenario.fixture.WorldFixtureParser;
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -37,6 +39,9 @@ class FixtureManagerTest {
         Path world = profile.clientGameDir().resolve("saves/copied");
         assertEquals("level", Files.readString(world.resolve("level.dat")));
         assertEquals("region", Files.readString(world.resolve("region/r.0.0.mca")));
+        Files.writeString(world.resolve("level.dat"), "played");
+        FixtureManager.persistExisting(prepared);
+        assertEquals("level", Files.readString(template.resolve("level.dat")));
     }
 
     @Test
@@ -46,13 +51,9 @@ class FixtureManagerTest {
         Files.createDirectories(source);
         Files.writeString(source.resolve("level.dat"), "level");
         Files.writeString(source.resolve("data.txt"), "before");
-        Path profileDir = tempDir.resolve("profile");
-        ProfileManager.PreparedProfile profile = ProfileManager.prepare(profileDir);
-        WorldFixture fixture = WorldFixtureParser.parse(
-                "{\"source\":\"existing\",\"worldName\":\"old-copy\",\"existingWorld\":\"saves/old\",\"acknowledgeDestructive\":true}", "test");
-        FixtureManager.PreparedFixture prepared = FixtureManager.prepare(fixture, options(repo, profileDir, null), profile);
+        FixtureManager.PreparedFixture prepared = prepareExisting(repo);
         assertEquals("old-copy", prepared.quickPlayWorld());
-        Path profileWorld = profile.clientGameDir().resolve("saves/old-copy");
+        Path profileWorld = tempDir.resolve("profile/client/saves/old-copy");
         assertEquals("before", Files.readString(profileWorld.resolve("data.txt")));
         Files.writeString(profileWorld.resolve("data.txt"), "after");
         FixtureManager.persistExisting(prepared);
@@ -60,6 +61,17 @@ class FixtureManagerTest {
         assertEquals("level", Files.readString(source.resolve("level.dat")));
         assertFalse(Files.exists(ExistingWorldJournal.journalPath(source)));
         assertFalse(Files.exists(ExistingWorldJournal.backupPath(source)));
+    }
+
+    @Test
+    void missingProfileLevelCannotReplaceExistingSave() throws Exception {
+        Path repo = createRepo();
+        Path source = Files.createDirectories(repo.resolve("saves/old"));
+        Files.writeString(source.resolve("level.dat"), "original");
+        var prepared = prepareExisting(repo);
+        Files.delete(prepared.profileWorldDir().resolve("level.dat"));
+        assertThrows(IOException.class, () -> FixtureManager.persistExisting(prepared));
+        assertEquals("original", Files.readString(source.resolve("level.dat")));
     }
 
     @Test
@@ -146,6 +158,14 @@ class FixtureManagerTest {
         assertFalse(Files.exists(template.resolve("players")));
         assertFalse(Files.exists(template.resolve("logs")));
         assertFalse(Files.exists(template.resolve("session.lock")));
+    }
+
+    private FixtureManager.PreparedFixture prepareExisting(Path repo) throws IOException {
+        Path profileDir = tempDir.resolve("profile");
+        WorldFixture fixture = WorldFixtureParser.parse("""
+                {"source":"existing","worldName":"old-copy","existingWorld":"saves/old","acknowledgeDestructive":true}
+                """, "test");
+        return FixtureManager.prepare(fixture, options(repo, profileDir, null), ProfileManager.prepare(profileDir));
     }
 
     private Path createRepo() throws Exception {

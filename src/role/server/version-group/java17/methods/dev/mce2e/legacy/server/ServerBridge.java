@@ -1,7 +1,5 @@
 package dev.mce2e.legacy.server;
 
-import net.minecraft.network.chat.HoverEvent;
-
 class ServerBridge {
     public static synchronized void start(MinecraftServer server) {
         if (active != null) {
@@ -34,43 +32,13 @@ class ServerBridge {
         if (base == null) {
             throw BridgeException.conflict(Protocol.NO_SERVER, "Server command source is not available");
         }
-        CommandSource collector = new CommandSource() {
-            @Override
-            public void sendSystemMessage(Component message) {
-                output.add(message.getString());
-                for (Component part : message.getSiblings()) {
-                    HoverEvent hover = part.getStyle().getHoverEvent();
-                    if (hover == null) {
-                        continue;
-                    }
-                    Component detail = hover.getValue(net.minecraft.network.chat.HoverEvent.Action.SHOW_TEXT);
-                    if (detail != null) {
-                        output.add(detail.getString());
-                    }
-                }
-            }
-
-            @Override
-            public boolean acceptsSuccess() {
-                return true;
-            }
-
-            @Override
-            public boolean acceptsFailure() {
-                return true;
-            }
-
-            @Override
-            public boolean shouldInformAdmins() {
-                return false;
-            }
-        };
+        CommandSource collector = new CommandOutput(output);
         CommandSourceStack source = base.withSource(collector)
                 .withCallback((context, ok, value) -> {
                     success.set(ok);
                     result.set(value);
                 });
-        server.getCommands().performPrefixedCommand(source, command);
+        perform(server, source, command);
         return new Api.CommandResult(success.get(), result.get(), List.copyOf(output));
     }
 

@@ -27,7 +27,7 @@ final class LegacyResize {
                 throw BridgeException.badRequest(Protocol.INVALID_REQUEST, "Windowed mode required");
             }
             GLFW.glfwSetWindowSize(window.getWindow(), width, height);
-            mc.options.guiScale().set(scale);
+            setGuiScale(mc, scale);
             mc.resizeDisplay();
             return null;
         });
@@ -54,6 +54,10 @@ final class LegacyResize {
             result.addProperty("language", language(mc));
             return result;
         });
+    }
+
+    private static void setGuiScale(Minecraft mc, int scale) {
+        mc.options.guiScale().set(scale);
     }
 
     private static String language(Minecraft mc) {

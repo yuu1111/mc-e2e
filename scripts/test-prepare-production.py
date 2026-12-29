@@ -27,10 +27,18 @@ class ProductionClientTest(unittest.TestCase):
         }
         jar = b"client"
         artifact = {"url": "https://game/client", "sha1": hashlib.sha1(jar).hexdigest()}
+        lwjgl = {"path": "lwjgl.jar", "url": "https://game/lwjgl", "sha1": hashlib.sha1(b"lwjgl").hexdigest()}
+        native = {"path": "natives-windows.jar", "url": "https://game/windows",
+                  "sha1": hashlib.sha1(b"windows").hexdigest()}
         manifest = json.dumps({
             "downloads": {"client": artifact},
             "assetIndex": {"id": "42"},
-            "libraries": [{"name": "linux", "rules": [{"action": "allow", "os": {"name": "linux"}}]}],
+            "libraries": [
+                {"name": "linux", "rules": [{"action": "allow", "os": {"name": "linux"}}]},
+                {"name": "org.lwjgl:lwjgl:3.2.2", "downloads": {"artifact": lwjgl}},
+                {"name": "org.lwjgl:lwjgl:3.2.2", "natives": {"windows": "natives-windows", "linux": "natives-linux"},
+                 "downloads": {"artifact": lwjgl, "classifiers": {"natives-windows": native}}},
+            ],
         }).encode()
         canonical = json.dumps(profile, sort_keys=True, separators=(",", ":")).encode()
 
@@ -42,6 +50,8 @@ class ProductionClientTest(unittest.TestCase):
             if url.startswith(production.FABRIC_MAVEN + "net/fabricmc/fabric-api/"):
                 return io.BytesIO(b"api")
             return io.BytesIO({"https://game/client": jar,
+                               "https://game/lwjgl": b"lwjgl",
+                               "https://game/windows": b"windows",
                                "https://loader/net/fabricmc/fabric-loader/1/fabric-loader-1.jar": b"loader"}[url])
 
         with TemporaryDirectory() as folder:
@@ -70,7 +80,7 @@ class ProductionClientTest(unittest.TestCase):
                 self.assertIn("-Dexample= value ", args)
                 self.assertIn(profile["mainClass"], args)
                 classpath = args[args.index("-cp") + 1].split(os.pathsep)
-                self.assertEqual([Path(p).read_bytes() for p in classpath], [b"loader", jar])
+                self.assertEqual([Path(p).read_bytes() for p in classpath], [b"loader", b"lwjgl", b"windows", jar])
                 self.assertTrue(all(Path(p).is_relative_to(root) for p in classpath))
                 api, = [Path(arg.split("=", 1)[1]) for arg in args if arg.startswith("-Dfabric.addMods=")]
                 self.assertEqual(api.read_bytes(), b"api")
@@ -83,6 +93,7 @@ class ProductionClientTest(unittest.TestCase):
             ("LEGACY", "1.21.1", 21, "net/neoforged", "neoforge", "neoforge-21.1.269"),
             ("BRIDGE120", "1.20.1", 17, "net/neoforged", "forge", "1.20.1-forge-47.1.106"),
             ("BRIDGE119", "1.19.2", 17, "net/minecraftforge", "forge", "1.19.2-forge-43.5.0"),
+            ("BRIDGE118", "1.18.2", 17, "net/minecraftforge", "forge", "1.18.2-forge-40.3.12"),
         ):
             with self.subTest(minecraft=mc):
                 self.check_forge_client(name, mc, java, group, artifact, profile)
@@ -177,11 +188,16 @@ class ProductionServerTest(unittest.TestCase):
                     production.prepare_forge_server(Path("java"), system, release)
 
     def test_fabric_server_uses_bundle_without_client_assets_or_client_libraries(self):
+        for version in (production.CURRENT, production.BRIDGE118):
+            with self.subTest(version=version.minecraft):
+                self.check_server_bundle(version)
+
+    def check_server_bundle(self, version):
         profile = {"mainClass": "KnotServer", "libraries": [], "arguments": {"game": [], "jvm": []}}
         canonical = json.dumps(profile, sort_keys=True, separators=(",", ":")).encode()
         server = {"url": "https://example.org/bundle", "sha1": hashlib.sha1(b"server").hexdigest()}
         manifest = json.dumps({"downloads": {"server": server}}).encode()
-        release = production.CURRENT._replace(server_profile_sha256=hashlib.sha256(canonical).hexdigest(),
+        release = version._replace(server_profile_sha256=hashlib.sha256(canonical).hexdigest(),
                                               base_sha1=hashlib.sha1(manifest).hexdigest(),
                                               api_sha256=hashlib.sha256(b"api").hexdigest())
 
@@ -192,6 +208,10 @@ class ProductionServerTest(unittest.TestCase):
                 return io.BytesIO(manifest)
             if url == server["url"]:
                 return io.BytesIO(b"server")
+            if version == production.BRIDGE118:
+                self.assertEqual(url, "https://cdn.modrinth.com/data/P7dR8mSH/versions/qk28POfr/"
+                                      "fabric-api-0.77.0%2B1.18.2.jar")
+                return io.BytesIO(b"api")
             if url.startswith(production.FABRIC_MAVEN):
                 return io.BytesIO(b"api")
             self.fail(url)

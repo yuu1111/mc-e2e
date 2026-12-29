@@ -50,8 +50,11 @@ final class DriveLifecycle {
             fixtureFile = root.resolve("packages/scenario/fixtures/gameplay.json");
         }
         WorldFixture fixture = fixtureFile == null ? null : WorldFixtureParser.parse(fixtureFile);
-        if (fixture != null && fixture.source() == WorldFixture.Source.EXISTING) {
-            throw new IllegalArgumentException("drive start does not support source=existing");
+        if (fixture != null) {
+            if (fixture.source() == WorldFixture.Source.EXISTING) {
+                throw new IllegalArgumentException("drive start does not support source=existing");
+            }
+            options.validateFixtureInputs(fixture);
         }
 
         Files.createDirectories(artifacts.getParent());

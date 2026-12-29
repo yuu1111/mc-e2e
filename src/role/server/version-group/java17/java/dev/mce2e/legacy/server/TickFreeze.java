@@ -1,6 +1,7 @@
 package dev.mce2e.legacy.server;
 
 import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.LiteralMessage;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.exceptions.SimpleCommandExceptionType;
 import io.netty.buffer.Unpooled;
@@ -10,7 +11,6 @@ import java.net.SocketAddress;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.network.FriendlyByteBuf;
-import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundCustomPayloadPacket;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
@@ -115,7 +115,7 @@ public final class TickFreeze {
                         .executes(ctx -> {
                             TickFreeze freeze = of(ctx.getSource().getServer());
                             if (!freeze.frozen) {
-                                throw new SimpleCommandExceptionType(Component.literal("Server is not frozen")).create();
+                                throw new SimpleCommandExceptionType(new LiteralMessage("Server is not frozen")).create();
                             }
                             freeze.steps = IntegerArgumentType.getInteger(ctx, "ticks");
                             return freeze.steps;

@@ -34,7 +34,7 @@ def runtime = sourceSets.main.runtimeClasspath
 def launchConfig = tasks.named('generateDLIConfig').map { it.outputs.files.files.find { f -> f.name == 'launch.cfg' } }
 def output = parent.layout.buildDirectory.dir('direct/fabric')
 def prepare = tasks.register('prepareBridgeLaunch') {
-    dependsOn 'classes', 'configureLaunch', 'downloadAssets'
+    dependsOn 'classes', 'configureClientLaunch'
     inputs.files(runtime, launchConfig, logConfig)
     outputs.files(['launch.cfg', 'client.args', 'server.args'].collect { output.get().file(it) })
     outputs.upToDateWhen { false }

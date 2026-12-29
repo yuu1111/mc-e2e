@@ -34,6 +34,17 @@ import net.minecraft.world.level.levelgen.presets.WorldPreset;
 import net.minecraft.world.level.levelgen.presets.WorldPresets;
 
 final class IntegratedWorldCreator {
+    private enum WorldType { NORMAL, FLAT, VOID, LARGE_BIOMES, AMPLIFIED }
+
+    private static ResourceKey<WorldPreset> preset(WorldType type) {
+        return switch (type) {
+            case NORMAL -> WorldPresets.NORMAL;
+            case FLAT, VOID -> WorldPresets.FLAT;
+            case LARGE_BIOMES -> WorldPresets.LARGE_BIOMES;
+            case AMPLIFIED -> WorldPresets.AMPLIFIED;
+        };
+    }
+
     private final Minecraft minecraft;
     private final MainThreadExecutor mainThread;
 
@@ -60,14 +71,12 @@ final class IntegratedWorldCreator {
         if (difficulty == null) {
             throw invalid("difficulty");
         }
-        String type = string(request, "worldType");
-        ResourceKey<WorldPreset> preset = switch (type) {
-            case "NORMAL" -> WorldPresets.NORMAL;
-            case "FLAT", "VOID" -> WorldPresets.FLAT;
-            case "LARGE_BIOMES" -> WorldPresets.LARGE_BIOMES;
-            case "AMPLIFIED" -> WorldPresets.AMPLIFIED;
-            default -> throw invalid("worldType");
-        };
+        WorldType type;
+        try {
+            type = WorldType.valueOf(string(request, "worldType"));
+        } catch (IllegalArgumentException e) {
+            throw invalid("worldType");
+        }
         long seed = seed(request);
         boolean structures = flag(request, "structures");
         boolean bonusChest = flag(request, "bonusChest");
@@ -91,7 +100,7 @@ final class IntegratedWorldCreator {
             LevelSettings settings = new LevelSettings(name, gameType, hardcore,
                     hardcore ? Difficulty.HARD : difficulty, allowCheats, new GameRules(),
                     installDataPacks(request, saves.resolve(name)));
-            createWorld(name, settings, seed, structures, bonusChest, preset, type.equals("VOID"), title);
+            createWorld(name, settings, seed, structures, bonusChest, type, title);
             if (minecraft.getSingleplayerServer() == null) {
                 throw BridgeException.internal("Integrated world creation failed; check the client log");
             }
@@ -175,9 +184,9 @@ final class IntegratedWorldCreator {
     }
 
     private void createWorld(String name, LevelSettings settings, long seed, boolean structures, boolean bonusChest,
-                             ResourceKey<WorldPreset> preset, boolean empty, TitleScreen title) {
+                             WorldType type, TitleScreen title) {
         WorldOptions options = new WorldOptions(seed, structures, bonusChest);
         minecraft.createWorldOpenFlows().createFreshLevel(name, settings, options,
-                registries -> dimensions(registries, preset, empty), title);
+                registries -> dimensions(registries, preset(type), type == WorldType.VOID), title);
     }
 }
