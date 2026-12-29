@@ -31,7 +31,6 @@ import dev.mce2e.legacy.client.mixin.TitleAccess;
 import dev.mce2e.legacy.client.mixin.ToastAccess;
 import dev.mce2e.legacy.client.mixin.HandsAccess;
 import org.lwjgl.glfw.GLFW;
-import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.TitleScreen;
 
@@ -364,14 +363,13 @@ public final class ClientBridge {
         if (element instanceof AbstractWidget widget && !widget.isActive()) {
             throw BridgeException.unprocessable(Protocol.ELEMENT_DISABLED, "Target element is disabled or not visible");
         }
-        ScreenRectangle rectangle = element.getRectangle();
+        ClientUiTree.Bounds rectangle = ClientUiTree.bounds(element);
         if (rectangle.width() <= 0 || rectangle.height() <= 0) {
             throw BridgeException.unprocessable(Protocol.NOT_CLICKABLE, "Target element has no clickable area");
         }
         double x = rectangle.left() + rectangle.width() / 2.0;
         double y = rectangle.top() + rectangle.height() / 2.0;
-        minecraft.setLastInputType(InputType.MOUSE);
-        boolean handled = element.mouseClicked(x, y, 0);
+        boolean handled = press(minecraft, element, x, y);
         if (!handled) {
             throw BridgeException.unprocessable(Protocol.NOT_CLICKABLE, "Target element did not handle the click");
         }
@@ -380,6 +378,11 @@ public final class ClientBridge {
             element.mouseReleased(x, y, 0);
         }
         return new Api.ClickResult(target.path(), target.type(), target.label(), currentScreenName());
+    }
+
+    private static boolean press(Minecraft minecraft, GuiEventListener element, double x, double y) {
+        minecraft.setLastInputType(InputType.MOUSE);
+        return element.mouseClicked(x, y, 0);
     }
 
     private static Api.TextResult text(MainThreadExecutor mainThread, JsonObject request) {
@@ -394,7 +397,7 @@ public final class ClientBridge {
             if (!editBox.isActive()) {
                 throw BridgeException.unprocessable(Protocol.ELEMENT_DISABLED, "Target element is disabled or not visible");
             }
-            screen.setFocused(editBox);
+            focus(screen, editBox);
             editBox.setValue(text);
             return new Api.TextResult(target.path(), target.type(), editBox.getValue());
         });
@@ -546,5 +549,9 @@ public final class ClientBridge {
 
     private static boolean titleSettled(TitleAccess title) {
         return !title.mce2e$fading();
+    }
+
+    private static void focus(Screen screen, EditBox editBox) {
+        screen.setFocused(editBox);
     }
 }

@@ -124,21 +124,7 @@ public final class ScreenshotService {
             target.clear(Minecraft.ON_OSX);
             target.bindWrite(true);
             uiTarget = target;
-            GuiGraphics gui = new GuiGraphics(mc, mc.renderBuffers().bufferSource());
-            Window window = mc.getWindow();
-            int x = (int) (mc.mouseHandler.xpos() * window.getGuiScaledWidth() / window.getScreenWidth());
-            int y = (int) (mc.mouseHandler.ypos() * window.getGuiScaledHeight() / window.getScreenHeight());
-            if (normal && mc.level != null) {
-                mc.gui.render(gui, partialTick);
-            }
-            RenderSystem.clear(org.lwjgl.opengl.GL11.GL_DEPTH_BUFFER_BIT, Minecraft.ON_OSX);
-            float delta = mc.getDeltaFrameTime();
-            if (mc.getOverlay() != null) {
-                mc.getOverlay().render(gui, x, y, delta);
-            } else if (mc.screen != null) {
-                LayerScreen.render(mc.screen, gui, x, y, delta);
-            }
-            gui.flush();
+            replay(mc, partialTick, normal);
             try (NativeImage image = new NativeImage(main.width, main.height, false)) {
                 RenderSystem.bindTexture(target.getColorTextureId());
                 image.downloadTexture(0, false);
@@ -154,6 +140,24 @@ public final class ScreenshotService {
             }
             main.bindWrite(true);
         }
+    }
+
+    private static void replay(Minecraft mc, float partialTick, boolean normal) {
+        GuiGraphics gui = new GuiGraphics(mc, mc.renderBuffers().bufferSource());
+        Window window = mc.getWindow();
+        int x = (int) (mc.mouseHandler.xpos() * window.getGuiScaledWidth() / window.getScreenWidth());
+        int y = (int) (mc.mouseHandler.ypos() * window.getGuiScaledHeight() / window.getScreenHeight());
+        if (normal && mc.level != null) {
+            mc.gui.render(gui, partialTick);
+        }
+        RenderSystem.clear(org.lwjgl.opengl.GL11.GL_DEPTH_BUFFER_BIT, Minecraft.ON_OSX);
+        float delta = mc.getDeltaFrameTime();
+        if (mc.getOverlay() != null) {
+            mc.getOverlay().render(gui, x, y, delta);
+        } else if (mc.screen != null) {
+            LayerScreen.render(mc.screen, gui, x, y, delta);
+        }
+        gui.flush();
     }
 
     private static void fail(Pending request, Exception error) {

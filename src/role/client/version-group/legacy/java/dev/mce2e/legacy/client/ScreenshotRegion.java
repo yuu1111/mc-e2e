@@ -43,8 +43,12 @@ final class ScreenshotRegion {
             return;
         }
         try (NativeImage cropped = new NativeImage(region.width(), region.height(), false)) {
-            image.copyRect(cropped, region.x(), region.y(), 0, 0, region.width(), region.height(), false, false);
+            crop(image, region, cropped);
             cropped.writeToFile(path);
         }
+    }
+
+    private static void crop(NativeImage image, Rect region, NativeImage cropped) {
+        image.copyRect(cropped, region.x(), region.y(), 0, 0, region.width(), region.height(), false, false);
     }
 }

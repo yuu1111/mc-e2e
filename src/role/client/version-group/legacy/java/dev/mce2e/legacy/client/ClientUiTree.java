@@ -28,6 +28,17 @@ final class ClientUiTree {
 
     record ElementRef(String path, GuiEventListener element, String type, String label) {}
 
+    record Bounds(int left, int top, int width, int height) {}
+
+    static Bounds bounds(GuiEventListener element) {
+        ScreenRectangle rect = element.getRectangle();
+        return new Bounds(rect.left(), rect.top(), rect.width(), rect.height());
+    }
+
+    private static boolean focused(GuiEventListener element) {
+        return element.isFocused();
+    }
+
     static Api.ScreenSnapshot snapshot(Screen screen) {
         Api.UiNode root = node(screen, "screen", true, Collections.newSetFromMap(new IdentityHashMap<>()));
         return new Api.ScreenSnapshot(ClientUiTree.screenName(screen), screen.getTitle().getString(), screen.width, screen.height, root);
@@ -49,7 +60,7 @@ final class ClientUiTree {
             width = screen.width;
             height = screen.height;
         } else {
-            ScreenRectangle rectangle = element.getRectangle();
+            Bounds rectangle = bounds(element);
             x = rectangle.left();
             y = rectangle.top();
             width = rectangle.width();
@@ -57,7 +68,7 @@ final class ClientUiTree {
         }
         boolean enabled = !(element instanceof AbstractWidget widget) || widget.isActive();
         boolean visible = !(element instanceof AbstractWidget widget) || widget.visible;
-        boolean focused = element.isFocused();
+        boolean focused = focused(element);
         String value = element instanceof EditBox editBox ? editBox.getValue() : null;
         List<Api.UiNode> children = List.of();
         if (element instanceof ContainerEventHandler container && visiting.add(element)) {

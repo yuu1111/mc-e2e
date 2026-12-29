@@ -6,7 +6,7 @@ dependencies {
     modImplementation "net.fabricmc.fabric-api:fabric-api:${nodeDependency}"
 }
 
-if (nodeMinecraft == '1.20.1') {
+if (java17Bridge) {
     loom {
         mixin {
             useLegacyMixinAp = true

@@ -1,11 +1,12 @@
 import argparse
+import importlib
 import os
 import shlex
 import subprocess
 import sys
 from pathlib import Path
 
-LOADERS = ("neoforge", "fabric")
+production = importlib.import_module("prepare-production")
 GRADLE = ("./gradlew", "--no-daemon")
 XVFB = ("xvfb-run", "-a")
 PYTHON = sys.executable
@@ -33,17 +34,18 @@ def check_gametest(command, log):
         raise RuntimeError(f"{log}: missing {marker.decode()}")
 
 
-def build_bridge120():
-    run(*GRADLE, ":packages:1.20.1:neo:assemble", ":packages:1.20.1:fabric:assemble",
+def build_bridge(release):
+    mc = release.minecraft
+    projects = release.forge_project, "fabric"
+    run(*GRADLE, *(f":packages:{mc}:{project}:assemble" for project in projects),
         ":packages:runner-cli:runnerJar")
     run(*GRADLE, "--max-workers=2", "-p", "packages/sample",
         "-Dorg.gradle.java.installations.fromEnv=JAVA_HOME_17_X64,JAVA_HOME_21_X64,JAVA_HOME",
-        ":1.20.1-neoforge:verifyArtifacts", ":1.20.1-fabric:verifyArtifacts",
-        cwd=os.environ.get("ORG_GRADLE_PROJECT_multiverRoot", "../mc-multiver"))
+        *(f":{mc}-{loader}:verifyArtifacts" for loader in release.loaders), cwd=production.MULTIVER)
     Path("build").mkdir(exist_ok=True)
-    for loader in ("neo", "fabric"):
+    for project in projects:
         check_gametest([*GRADLE, "--no-configuration-cache",
-                        f":packages:1.20.1:{loader}:runGameTestServer"], Path(f"build/gametest-{loader}.log"))
+                        f":packages:{mc}:{project}:runGameTestServer"], Path(f"build/gametest-{mc}-{project}.log"))
 
 
 def build_main():
@@ -69,49 +71,58 @@ def scenarios(runner, loader, prefix, paths, env):
             env=env)
 
 
-def check_bridge120(runner):
-    env = dict(os.environ, MCE2E_MINECRAFT="1.20.1", LIBGL_ALWAYS_SOFTWARE="true")
-    for loader in LOADERS:
-        scenarios(runner, loader, "ci-120", (
+def check_bridge(runner, release):
+    mc = release.minecraft
+    prefix = "ci-" + mc.replace(".", "-")
+    env = dict(os.environ, MCE2E_MINECRAFT=mc, LIBGL_ALWAYS_SOFTWARE="true")
+    for loader in release.loaders:
+        scenarios(runner, loader, prefix, (
             "1.20.1/integrated", "1.20.1/dedicated", "1.20.1/tick-freeze", "1.20.1/recipe",
+            f"{mc}/smithing",
         ), env)
         run(*XVFB, "java", "-jar", runner, "run-suite", "--loader", loader, "--headless",
-            "--suite", "packages/scenario/1.20.1/suite.json", "--run-id", f"ci-120-{loader}-suite", env=env)
+            "--suite", "packages/scenario/1.20.1/suite.json", "--run-id", f"{prefix}-{loader}-suite", env=env)
         run(*XVFB, PYTHON, "scripts/check-drive120.py", "--loader", loader, env=env)
-    run(PYTHON, "scripts/check-production.py", "--minecraft", "1.20.1")
+    run(PYTHON, "scripts/check-production.py", "--minecraft", mc)
 
 
 def check_main(runner):
     drivers = sorted(Path("/usr/share/vulkan/icd.d").glob("lvp_icd*.json"))
     if not drivers or not drivers[0].is_file():
         raise FileNotFoundError("Missing Lavapipe Vulkan ICD")
-    production = dict(os.environ, VK_DRIVER_FILES=str(drivers[0]))
-    vulkan = dict(production, JAVA_TOOL_OPTIONS="-Drenderpearl.vulkan.allowcpudevice=true", SDL_VIDEODRIVER="x11")
+    production_env = dict(os.environ, VK_DRIVER_FILES=str(drivers[0]))
+    vulkan = dict(production_env, JAVA_TOOL_OPTIONS="-Drenderpearl.vulkan.allowcpudevice=true", SDL_VIDEODRIVER="x11")
     run(*XVFB, "vulkaninfo", "--summary", env=vulkan)
-    for loader in LOADERS:
+    for loader in production.CURRENT.loaders:
         scenarios(runner, loader, "ci", (
             "examples/smoke/title-screen", "examples/test-mod/gametest-integrated",
             "examples/test-mod/gametest-dedicated",
         ), vulkan)
     opengl = dict(os.environ, MCE2E_MINECRAFT="1.21.1", LIBGL_ALWAYS_SOFTWARE="true")
-    for loader in LOADERS:
+    for loader in production.LEGACY.loaders:
         scenarios(runner, loader, "ci-121", (
             "examples/smoke/title-screen", "1.21.1/integrated", "1.21.1/dedicated",
             "1.21.1/packs-integrated", "1.21.1/packs-dedicated", "1.21.1/render-menu",
             "examples/test-mod/machine-integrated",
         ), opengl)
-    run(PYTHON, "scripts/check-production.py", "--minecraft", "26.4.1", "1.21.1", env=production)
+    run(PYTHON, "scripts/check-production.py", "--minecraft", "26.4.1", "1.21.1", env=production_env)
 
 
 def main():
     parser = argparse.ArgumentParser(description="Run one Ubuntu CI track, including apt installation of Mesa and Xvfb.")
-    parser.add_argument("--track", choices=("main", "bridge120"), required=True)
+    parser.add_argument("--track", choices=("main", *production.BRIDGES), required=True)
     args = parser.parse_args()
-    build, check = (build_main, check_main) if args.track == "main" else (build_bridge120, check_bridge120)
-    build()
+    release = production.BRIDGES.get(args.track)
+    if release:
+        build_bridge(release)
+    else:
+        build_main()
     install_rendering_tools()
     runner, = Path("packages/runner-cli/build/libs").glob("runner-cli-*-all.jar")
-    check(str(runner))
+    if release:
+        check_bridge(str(runner), release)
+    else:
+        check_main(str(runner))
 
 
 if __name__ == "__main__":

@@ -20,9 +20,12 @@ application {
     mainClass = 'dev.mce2e.runner.Main'
 }
 
+def catalog = new File(gradle.includedBuild('mc-multiver').projectDir,
+        'packages/plugin/src/main/resources/io/github/yuu1111/mcmultiver/minecraft.properties')
 def nodeVersions = [:]
 [neoforge: ['agent-client', '1.21.1:neo', '1.20.1:neo'],
- fabric: ['fabric', '1.21.1:fabric', '1.20.1:fabric']].each { loader, paths ->
+ forge: ['1.19.2:forge'],
+ fabric: ['fabric', '1.21.1:fabric', '1.20.1:fabric', '1.19.2:fabric']].each { loader, paths ->
     paths.each { path ->
         def mod = project(":packages:${path}")
         nodeVersions["mce2e.${mod.nodeMinecraft}.${loader}".toString()] = mod.nodeDependency
@@ -31,6 +34,8 @@ def nodeVersions = [:]
 
 test {
     systemProperties nodeVersions
+    inputs.file(catalog)
+    systemProperty 'mce2e.catalog', catalog.absolutePath
     useJUnitPlatform()
     systemProperty "mce2e.root", rootProject.projectDir.absolutePath
     inputs.dir(rootProject.file("packages/scenario/examples"))

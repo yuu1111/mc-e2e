@@ -1,6 +1,7 @@
-"""Exercise the 1.20.1 bridge with the real CLI and a fresh world per session."""
+"""Exercise the Java 17 bridges with the real CLI and a fresh world per session."""
 
 import argparse
+import importlib
 import json
 import os
 import subprocess
@@ -8,9 +9,9 @@ import uuid
 from pathlib import Path
 
 
-def check(loader, mode, runner):
-    run_id = f"drive120-{loader}-{mode}-{uuid.uuid4().hex}"
-    env = dict(os.environ, MCE2E_MINECRAFT="1.20.1")
+def check(mc, loader, mode, runner):
+    run_id = f"drive-{mc}-{loader}-{mode}-{uuid.uuid4().hex}".replace(".", "-")
+    env = dict(os.environ, MCE2E_MINECRAFT=mc)
     java = Path(env["JAVA_HOME"], "bin", "java.exe" if os.name == "nt" else "java")
 
     def drive(*args):
@@ -55,9 +56,14 @@ def check(loader, mode, runner):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--loader", required=True, choices=("fabric", "neoforge"))
+    bridges = importlib.import_module("prepare-production").BRIDGES.values()
+    versions = {release.minecraft: release for release in bridges}
+    mc = os.environ.get("MCE2E_MINECRAFT", "1.20.1")
+    if mc not in versions:
+        parser.error(f"Unsupported bridge: {mc}")
+    parser.add_argument("--loader", required=True, choices=versions[mc].loaders)
     parser.add_argument("--mode", choices=("title", "integrated", "dedicated"))
     args = parser.parse_args()
     jar, = Path("packages/runner-cli/build/libs").glob("runner-cli-*-all.jar")
     for mode in ([args.mode] if args.mode else ["title", "integrated", "dedicated"]):
-        check(args.loader, mode, jar)
+        check(mc, args.loader, mode, jar)

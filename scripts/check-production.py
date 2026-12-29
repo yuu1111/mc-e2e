@@ -1,6 +1,7 @@
 """Run each Linux production pair once against the JARs from the current build."""
 
 import argparse
+import importlib
 import json
 import os
 import shutil
@@ -11,8 +12,11 @@ import time
 from pathlib import Path
 
 
-def check_sample(profile, loader):
-    access = {"neoforge": "NeoForge AT", "fabric": "Fabric AW"}[loader]
+production = importlib.import_module("prepare-production")
+
+
+def check_sample(profile, loader, mc):
+    access = {"neoforge": "NeoForge AT", "forge": "Forge AT", "fabric": "Fabric AW"}[loader]
     log = profile / "client-gradle.log"
     lines = log.read_text(encoding="utf-8", errors="replace").splitlines()
     for marker in ("hello_multiver ResourceKey Mixin applied",
@@ -22,20 +26,20 @@ def check_sample(profile, loader):
     lang = profile / "client/generated-sample/assets/hello_multiver/lang/en_us.json"
     data = json.loads(lang.read_bytes())
     greeting = data.get("hello_multiver.greeting") if isinstance(data, dict) else None
-    if greeting != "Hello from Minecraft 1.20.1!":
+    if greeting != f"Hello from Minecraft {mc}!":
         raise ValueError(f"{lang}: unexpected greeting: {greeting!r}")
 
 
 def run_sample(client, env, loader, run_id):
-    multiver = Path(os.environ.get("ORG_GRADLE_PROJECT_multiverRoot", "../mc-multiver"))
-    sample = multiver / "packages/sample/build/libs" / f"hello-multiver-1.20.1-{loader}.jar"
+    mc = env["MCE2E_MINECRAFT"]
+    sample = production.MULTIVER / "packages/sample/build/libs" / f"hello-multiver-{mc}-{loader}.jar"
     with tempfile.TemporaryDirectory() as mods:
         shutil.copyfile(sample, Path(mods, sample.name))
         sample_env = dict(env, MCE2E_MODS_DIR=mods, JAVA_TOOL_OPTIONS="-Dhello_multiver.datagen=generated-sample")
         subprocess.run([*client, "--scenario", "packages/scenario/examples/smoke/title-screen.json",
                         "--run-id", run_id], env=sample_env, check=True)
     check_launch(run_id, "title-screen", ("integrated", "production-client", loader))
-    check_sample(Path("profile/runs", run_id), loader)
+    check_sample(Path("profile/runs", run_id), loader, mc)
 
 
 def check_launch(run_id, name, expected):
@@ -46,12 +50,13 @@ def check_launch(run_id, name, expected):
         raise ValueError(f"{timings}: unexpected launch: {mode}")
 
 
-def run_pair(mc, loader, runner):
-    legacy = mc != "26.4.1"
-    java_home = {"1.20.1": "JAVA_HOME_17_X64", "1.21.1": "JAVA_HOME_21_X64"}.get(mc, "JAVA_HOME")
+def run_pair(release, loader, runner):
+    mc = release.minecraft
+    legacy = release != production.CURRENT
+    bridge = release in production.BRIDGES.values()
+    java_home = f"JAVA_HOME_{release.java}_X64" if legacy else "JAVA_HOME"
     java = Path(os.environ[java_home]) / "bin/java"
-    folder = "production" + ("-fabric" if loader == "fabric" else "") + (f"-{mc}" if legacy else "")
-    root = Path("artifacts", folder)
+    root = release.root(loader)
     prepare = [sys.executable, "scripts/prepare-production.py", "--minecraft", mc, "--loader", loader, "--java", java]
     subprocess.run(prepare, check=True)
     subprocess.run([*prepare, "--server"], check=True)
@@ -59,41 +64,41 @@ def run_pair(mc, loader, runner):
     env = dict(os.environ, MCE2E_MINECRAFT=mc)
     if legacy:
         env["LIBGL_ALWAYS_SOFTWARE"] = "true"
-        scenario = f"{mc}/dedicated"
-        name = "bridge120-dedicated" if mc == "1.20.1" else "bridge121-dedicated"
+        scenario = "1.20.1/dedicated" if bridge else f"{mc}/dedicated"
+        name = "bridge120-dedicated" if bridge else "bridge121-dedicated"
     else:
         env.update(JAVA_TOOL_OPTIONS="-Drenderpearl.vulkan.allowcpudevice=true", SDL_VIDEODRIVER="x11")
         scenario, name = "examples/test-mod/gametest-dedicated", "gametest-dedicated"
-    run_id = f"ci-{folder}".replace(".", "-")
+    run_id = f"ci-{root.name}".replace(".", "-")
     client = [
         "xvfb-run", "-a", "java", "-jar", runner, "run", "--loader", loader, "--headless",
         "--production-client", root / "client.args",
     ]
     subprocess.run([
         *client,
-        *([] if mc == "1.20.1" else ["--test-mod"]),
+        *([] if bridge else ["--test-mod"]),
         "--production-server", root / "server.args",
         "--scenario", f"packages/scenario/{scenario}.json", "--run-id", run_id,
     ], env=env, check=True)
     check_launch(run_id, name, ("dedicated", "production", loader))
-    if mc == "1.20.1":
+    if bridge:
         run_sample(client, env, loader, run_id + "-sample")
 
 
 def main():
-    versions = ("26.4.1", "1.21.1", "1.20.1")
+    versions = production.releases()
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--minecraft", choices=versions, nargs="+", default=versions)
     args = parser.parse_args()
     runner, = Path("packages/runner-cli/build/libs").glob("runner-cli-*-all.jar")
     failed = []
     for mc in args.minecraft:
-        for loader in ("neoforge", "fabric"):
+        for loader in versions[mc].loaders:
             label = f"{mc} {loader}"
             print(f"::group::Production {label}", flush=True)
             start = time.monotonic()
             try:
-                run_pair(mc, loader, runner)
+                run_pair(versions[mc], loader, runner)
             except (OSError, subprocess.CalledProcessError, ValueError, KeyError) as exc:
                 print(f"::error::{label}: {exc}", flush=True)
                 failed.append(label)

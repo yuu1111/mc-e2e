@@ -31,15 +31,18 @@ class ProcessLauncherTest {
 
     @Test
     void legacyLaunchUsesCombinedAgentAndIntermediaryOnlyForProductionFabric() {
-        checkLegacyLaunch("1.21.1");
-        checkLegacyLaunch("1.20.1");
+        checkLegacyLaunch("1.21.1", RunnerOptions.Loader.NEOFORGE, "neo");
+        checkLegacyLaunch("1.20.1", RunnerOptions.Loader.NEOFORGE, "neo");
+        checkLegacyLaunch("1.19.2", RunnerOptions.Loader.FORGE, "forge");
     }
 
-    private void checkLegacyLaunch(String minecraft) {
+    private void checkLegacyLaunch(String minecraft, RunnerOptions.Loader primary, String primaryModule) {
         var runtime = GameRuntime.fromEnvironment(Map.of("MCE2E_MINECRAFT", minecraft));
-        for (var loader : RunnerOptions.Loader.values()) {
+        assertEquals(primary, runtime.defaultLoader());
+        for (var loader : List.of(primary, RunnerOptions.Loader.FABRIC)) {
+            runtime.validateLoader(loader);
             boolean fabric = loader == RunnerOptions.Loader.FABRIC;
-            String module = fabric ? "fabric" : "neo";
+            String module = fabric ? "fabric" : primaryModule;
             for (String side : List.of("Client", "Server")) {
                 assertEquals(":packages:" + minecraft + ":" + module + ":runBridge" + side, runtime.gradleTask(loader, side));
             }
@@ -51,6 +54,14 @@ class ProcessLauncherTest {
             assertEquals(fabric ? libs.resolve("mce2e-test-" + minecraft + "-fabric-intermediary.jar") : dev,
                     runtime.bridgeTestJar(tempDir, loader, true));
         }
+    }
+
+    @Test
+    void forgeUsesJava17AndThePreQuickPlayServerOptions() {
+        var runtime = GameRuntime.MC119;
+        assertEquals("JDK17", runtime.jdkVariable());
+        assertThrows(IllegalArgumentException.class, () -> runtime.validateLoader(RunnerOptions.Loader.NEOFORGE));
+        assertEquals(List.of("--server", "127.0.0.1", "--port", "54321"), runtime.joinArguments("127.0.0.1:54321"));
     }
 
     @Test
@@ -70,7 +81,7 @@ class ProcessLauncherTest {
     @Test
     void missingLegacyArgumentsNeverFallBackToCurrentOrAnotherLoader() throws Exception {
         Path current = Files.createDirectories(tempDir.resolve("packages/fabric/build/direct"));
-        for (var loader : RunnerOptions.Loader.values()) {
+        for (var loader : List.of(RunnerOptions.Loader.NEOFORGE, RunnerOptions.Loader.FABRIC)) {
             String folder = loader == RunnerOptions.Loader.FABRIC ? "fabric" : "neoforge";
             Path dir = Files.createDirectories(tempDir.resolve(".multiver/legacy/1.21.1/build/direct").resolve(folder));
             for (String side : List.of("client", "server")) {

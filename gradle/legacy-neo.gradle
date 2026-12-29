@@ -1,9 +1,10 @@
-def forge47 = nodeMinecraft == '1.20.1'
-if (forge47) {
+def loader = name == 'neo' ? 'neoforge' : name
+def java17Bridge = project.java17Bridge
+if (java17Bridge) {
     apply plugin: 'net.neoforged.moddev.legacyforge'
 
     legacyForge {
-        enable { neoForgeVersion = project.nodeDependency }
+        enable(project.nodeLegacyForge)
         runs {
             client { client() }
             server { server() }
@@ -42,7 +43,7 @@ if (forge47) {
     def modArgs = run.jvmArgumentProviders.collectMany { it.asArguments() as List }
     def vm = layout.buildDirectory.file("moddev/${side}RunVmArgs.txt")
     def args = layout.buildDirectory.file("moddev/${side}RunProgramArgs.txt")
-    def output = parent.layout.buildDirectory.file("direct/neoforge/${side}.args")
+    def output = parent.layout.buildDirectory.file("direct/${loader}/${side}.args")
     def prepare = tasks.register('direct' + side.capitalize()) {
         dependsOn 'classes', 'prepare' + side.capitalize() + 'Run'
         inputs.files(runtime, vm, args)
@@ -52,9 +53,9 @@ if (forge47) {
         doLast {
             def quote = { String s -> groovy.json.JsonOutput.toJson(s.replace('\\', '/')) }
             def lines = vm.get().asFile.readLines('UTF-8') + modArgs.collect(quote)
-            lines += [forge47 ? '-Dfile.encoding=UTF-8' : '-Dneoforge.enableGameTest=true', '-classpath', quote(runtime.asPath), main.get()]
+            lines += [java17Bridge ? '-Dfile.encoding=UTF-8' : '-Dneoforge.enableGameTest=true', '-classpath', quote(runtime.asPath), main.get()]
             lines += args.get().asFile.readLines('UTF-8')
-            if (forge47 && side == 'client') lines += ['--username', 'Mce2eDev', '--uuid', '00000000-0000-4000-8000-000000000009']
+            if (java17Bridge && side == 'client') lines += ['--username', 'Mce2eDev', '--uuid', '00000000-0000-4000-8000-000000000009']
             output.get().asFile.setText(lines.join('\n') + '\n', 'UTF-8')
         }
     }
@@ -63,9 +64,9 @@ if (forge47) {
 
 apply from: rootProject.file('gradle/bridge-launch.gradle')
 
-if (forge47) {
+if (java17Bridge) {
     def modClasses = sourceSets.main.output.files.collect { 'mce2e120%%' + it.absolutePath }.join(File.pathSeparator)
-    def modFile = parent.layout.buildDirectory.file('direct/neoforge/mod-classes.txt')
+    def modFile = parent.layout.buildDirectory.file("direct/${loader}/mod-classes.txt")
     def recordMods = tasks.register('recordModClasses') {
         inputs.property('modClasses', modClasses)
         outputs.file(modFile)

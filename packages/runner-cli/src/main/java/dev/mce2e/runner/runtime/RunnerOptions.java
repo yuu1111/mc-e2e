@@ -39,18 +39,24 @@ public record RunnerOptions(
     }
 
     public enum Loader {
-        NEOFORGE, FABRIC;
+        NEOFORGE, FORGE, FABRIC;
+
+        public static Loader defaultLoader() {
+            return GameRuntime.selected().defaultLoader();
+        }
 
         public static Loader parse(String value) {
             return switch (value) {
                 case "neoforge" -> NEOFORGE;
+                case "forge" -> FORGE;
                 case "fabric" -> FABRIC;
-                default -> throw new IllegalArgumentException("Expected --loader neoforge or fabric");
+                default -> throw new IllegalArgumentException("Expected --loader neoforge, forge or fabric");
             };
         }
 
         public boolean isRepository(Path root) {
             GameRuntime runtime = GameRuntime.selected();
+            runtime.validateLoader(this);
             if (runtime != GameRuntime.CURRENT) {
                 return Files.isRegularFile(root.resolve("settings.gradle"))
                         && Files.isRegularFile(root.resolve("gradle/legacy.gradle"));
@@ -64,7 +70,7 @@ public record RunnerOptions(
                          String templateOutput, boolean updateSnapshots, long startupTimeoutMs, boolean headless,
                          Path suitePath, boolean continueOnFailure, boolean gradleLaunch, Path productionClient, boolean testMod) {
         this(repoRoot, scenarioPath, profileDir, artifactsDir, runId, templateOutput, updateSnapshots, startupTimeoutMs,
-                headless, suitePath, continueOnFailure, gradleLaunch, productionClient, null, testMod, Loader.NEOFORGE);
+                headless, suitePath, continueOnFailure, gradleLaunch, productionClient, null, testMod, Loader.defaultLoader());
     }
 
     public RunnerOptions(
@@ -117,7 +123,7 @@ public record RunnerOptions(
         boolean headless = false;
         boolean continueOnFailure = false;
         boolean gradleLaunch = false;
-        Loader loader = Loader.NEOFORGE;
+        Loader loader = Loader.defaultLoader();
         boolean testMod = false;
         Path productionClient = null;
         Path productionServer = null;
@@ -367,7 +373,7 @@ public record RunnerOptions(
                 "       runner-cli run-suite --suite <file> [options]",
                 "       runner-cli drive skill | drive <verb> [options] [--json]",
                 "Options:",
-                "  --loader neoforge|fabric  Select mod loader (default: neoforge)",
+                "  --loader neoforge|forge|fabric  Select mod loader (default: forge on 1.19.2, otherwise neoforge)",
                 "  --suite <file>            Restart when the fixture or server mode changes",
                 "  --production-client <file> Load agents from jars using a trusted production Java argument file",
                 "  --production-server <file> Launch the dedicated server from jars using a trusted Java argument file",

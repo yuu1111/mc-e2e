@@ -78,14 +78,18 @@ public final class DrawCapture {
         }
         Vector3f a = pose.transformPosition(x, y, 0, new Vector3f());
         Vector3f b = pose.transformPosition(x + w, y + h, 0, new Vector3f());
+        return bounds(kind, a.x, a.y, b.x, b.y);
+    }
+
+    private static Map<String, Object> bounds(String kind, float x1, float y1, float x2, float y2) {
         LinkedHashMap<String, Object> entry = new LinkedHashMap<String, Object>();
         entry.put("source", "inferred");
         entry.put("kind", kind);
         entry.put("path", "draw/" + entries.size());
-        entry.put("x", Math.round(Math.min(a.x, b.x)));
-        entry.put("y", Math.round(Math.min(a.y, b.y)));
-        entry.put("width", Math.round(Math.abs(a.x - b.x)));
-        entry.put("height", Math.round(Math.abs(a.y - b.y)));
+        entry.put("x", Math.round(Math.min(x1, x2)));
+        entry.put("y", Math.round(Math.min(y1, y2)));
+        entry.put("width", Math.round(Math.abs(x1 - x2)));
+        entry.put("height", Math.round(Math.abs(y1 - y2)));
         entries.add(entry);
         return entry;
     }

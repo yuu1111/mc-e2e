@@ -327,7 +327,7 @@ public final class Gameplay {
         }
         String expected = null;
         if (place) {
-            if (!before.isAir() || clicked.canBeReplaced()) {
+            if (!before.isAir() || replaceable(clicked)) {
                 throw new IllegalArgumentException("invalid_placement_site");
             }
             if (!(player.getMainHandItem().getItem() instanceof BlockItem item)) {
@@ -554,5 +554,9 @@ public final class Gameplay {
     private boolean entityInReach(Entity target, boolean attack) {
         return attack ? player.canInteractWithEntity(target.getBoundingBox(), 0)
                 : player.canInteractWithEntity(target, 0);
+    }
+
+    private static boolean replaceable(BlockState state) {
+        return state.canBeReplaced();
     }
 }

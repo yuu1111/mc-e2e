@@ -1,6 +1,6 @@
 import java.nio.file.Files
 
-def loader = project.name == 'fabric' ? 'fabric' : 'neoforge'
+def loader = project.name == 'neo' ? 'neoforge' : project.name
 def gameJava = javaToolchains.launcherFor(java.toolchain)
 def direct = parent.layout.buildDirectory.dir('direct/' + loader)
 
@@ -32,7 +32,12 @@ assemble.dependsOn record
             def world = providers.gradleProperty('mce2eQuickPlayWorld').getOrElse('')
             def address = providers.gradleProperty('mce2eQuickPlayMultiplayer').getOrElse('')
             if (world) args '--quickPlaySingleplayer', world
-            if (address) args '--quickPlayMultiplayer', address
+            if (address && nodeMinecraft == '1.19.2') {
+                def (host, port) = address.split(':', 2)
+                args '--server', host, '--port', port
+            } else if (address) {
+                args '--quickPlayMultiplayer', address
+            }
             if (providers.gradleProperty('mce2eHeadless').getOrElse('false').toBoolean()) {
                 environment 'MCE2E_HEADLESS', 'true'
                 environment 'ALSOFT_DRIVERS', 'null'

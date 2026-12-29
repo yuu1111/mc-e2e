@@ -63,7 +63,7 @@ final class ServerRead {
                     CompoundTag tag = data.createTag(server.registryAccess(), data.getLoadedPlayerTag());
                     yield projection.success(Map.of(
                             "dimension", level.dimension().location().toString(),
-                            "difficulty", data.getDifficulty().getSerializedName(),
+                            "difficulty", data.getDifficulty().getKey(),
                             "tickFrozen", ServerBridge.frozen(server),
                             "gameTime", level.getGameTime(),
                             "dayTime", level.getDayTime(),
@@ -169,7 +169,7 @@ final class ServerRead {
         if (entity instanceof ServerPlayer player) {
             state.put("food", player.getFoodData().getFoodLevel());
             state.put("selectedSlot", player.getInventory().selected);
-            state.put("gameMode", player.gameMode.getGameModeForPlayer().getSerializedName());
+            state.put("gameMode", player.gameMode.getGameModeForPlayer().getName());
         }
         state.put("nbt", projection.project(entity.saveWithoutId(new CompoundTag())));
         return state;

@@ -77,7 +77,6 @@ final class IntegratedWorldCreator {
                     || minecraft.getSingleplayerServer() != null) {
                 throw BridgeException.conflict("WORLD_NOT_IDLE", "World creation requires an idle title screen");
             }
-            WorldOptions options = new WorldOptions(seed, structures, bonusChest);
             Path saves = minecraft.getLevelSource().getBaseDir();
             if (Files.isSymbolicLink(saves)) {
                 throw BridgeException.conflict("UNSAFE_SAVE_DIRECTORY", "Refusing a linked saves directory");
@@ -89,10 +88,10 @@ final class IntegratedWorldCreator {
             } catch (IOException e) {
                 throw BridgeException.internal("Cannot reserve a new world directory");
             }
-            WorldDataConfiguration config = installDataPacks(request, saves.resolve(name));
             LevelSettings settings = new LevelSettings(name, gameType, hardcore,
-                    hardcore ? Difficulty.HARD : difficulty, allowCheats, new GameRules(), config);
-            createWorld(name, settings, options, preset, type.equals("VOID"), title);
+                    hardcore ? Difficulty.HARD : difficulty, allowCheats, new GameRules(),
+                    installDataPacks(request, saves.resolve(name)));
+            createWorld(name, settings, seed, structures, bonusChest, preset, type.equals("VOID"), title);
             if (minecraft.getSingleplayerServer() == null) {
                 throw BridgeException.internal("Integrated world creation failed; check the client log");
             }
@@ -104,6 +103,11 @@ final class IntegratedWorldCreator {
 
     private WorldDataConfiguration installDataPacks(JsonObject request, Path world) {
         WorldDataConfiguration defaults = WorldDataConfiguration.DEFAULT;
+        DataPackConfig packs = stageDataPacks(request, world, defaults.dataPacks());
+        return packs == defaults.dataPacks() ? defaults : new WorldDataConfiguration(packs, defaults.enabledFeatures());
+    }
+
+    private DataPackConfig stageDataPacks(JsonObject request, Path world, DataPackConfig defaults) {
         if (!request.has("dataPacks")) {
             return defaults;
         }
@@ -111,7 +115,7 @@ final class IntegratedWorldCreator {
             throw invalid("dataPacks");
         }
         Path staged = minecraft.gameDirectory.toPath().resolve("datapacks");
-        List<String> enabled = new ArrayList<>(defaults.dataPacks().getEnabled());
+        List<String> enabled = new ArrayList<>(defaults.getEnabled());
         for (JsonElement entry : request.getAsJsonArray("dataPacks")) {
             if (!(entry instanceof JsonPrimitive id) || !id.isString()
                     || !id.getAsString().matches("file/[A-Za-z0-9._-]+") || id.getAsString().endsWith(".")) {
@@ -127,8 +131,7 @@ final class IntegratedWorldCreator {
         } catch (IOException e) {
             throw BridgeException.internal("Could not install staged data packs");
         }
-        return new WorldDataConfiguration(new DataPackConfig(enabled, defaults.dataPacks().getDisabled()),
-                defaults.enabledFeatures());
+        return new DataPackConfig(enabled, defaults.getDisabled());
     }
 
     private static WorldDimensions dimensions(RegistryAccess registries, ResourceKey<WorldPreset> preset, boolean empty) {
@@ -171,8 +174,9 @@ final class IntegratedWorldCreator {
         return BridgeException.badRequest(Protocol.INVALID_REQUEST, "Invalid or missing world creation field: " + key);
     }
 
-    private void createWorld(String name, LevelSettings settings, WorldOptions options, ResourceKey<WorldPreset> preset,
-                             boolean empty, TitleScreen title) {
+    private void createWorld(String name, LevelSettings settings, long seed, boolean structures, boolean bonusChest,
+                             ResourceKey<WorldPreset> preset, boolean empty, TitleScreen title) {
+        WorldOptions options = new WorldOptions(seed, structures, bonusChest);
         minecraft.createWorldOpenFlows().createFreshLevel(name, settings, options,
                 registries -> dimensions(registries, preset, empty), title);
     }

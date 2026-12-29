@@ -59,7 +59,7 @@ def check(root, release, versions):
         report(f"downloads.{side}", [before["downloads"][side]], [after["downloads"][side]])
     print("  Review both manifests. Only after approval, manually change base_sha1 in",
           "scripts/prepare-production.py and verify both loaders with scripts/ci.py --track",
-          "bridge120" if mc == "1.20.1" else "main")
+          next((track for track, item in production.BRIDGES.items() if item.minecraft == mc), "main"))
     return True
 
 

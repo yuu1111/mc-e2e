@@ -32,7 +32,7 @@ public final class Drive {
     public static Map<String, String> usage() {
         Map<String, String> verbs = new LinkedHashMap<>();
         verbs.put("skill", "操作一覧を表示 (help, --help も可)");
-        verbs.put("start", "[--loader neoforge|fabric] [--headless] [--test-mod] [--server integrated|dedicated] [--fixture FILE] [--config-from ID] [--run-id ID] [--gradle-launch | [--production-client FILE] [--production-server FILE]]");
+        verbs.put("start", "[--loader neoforge|forge|fabric] [--headless] [--test-mod] [--server integrated|dedicated] [--fixture FILE] [--config-from ID] [--run-id ID] [--gradle-launch | [--production-client FILE] [--production-server FILE]]");
         verbs.put("list", "接続可能なプロファイルを列挙");
         verbs.putAll(DriveActions.usage());
         verbs.put("stop", "正常終了を要求する。停止できないときだけ `drive stop --force --run-id ID --side client` または `--side server`。対象 1 JVM のみ。Gradle は対象外。未保存の変更は失われる。");
@@ -158,7 +158,8 @@ public final class Drive {
             }
         }
         if (verb.equals("start")) {
-            Loader loader = RunnerOptions.Loader.parse(take(args, "loader", "neoforge"));
+            String requested = take(args, "loader", null);
+            Loader loader = requested == null ? Loader.defaultLoader() : Loader.parse(requested);
             if (!loader.isRepository(root)) {
                 throw new IllegalArgumentException("Specify --repo-root pointing to mc-e2e");
             }

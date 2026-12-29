@@ -51,8 +51,12 @@ final class LegacyResize {
             result.addProperty("guiScale", window.getGuiScale());
             result.addProperty("guiScaledWidth", window.getGuiScaledWidth());
             result.addProperty("guiScaledHeight", window.getGuiScaledHeight());
-            result.addProperty("language", mc.getLanguageManager().getSelected());
+            result.addProperty("language", language(mc));
             return result;
         });
+    }
+
+    private static String language(Minecraft mc) {
+        return mc.getLanguageManager().getSelected();
     }
 }

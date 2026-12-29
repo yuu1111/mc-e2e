@@ -54,7 +54,7 @@ final class RecipeRead {
                 return Map.of("success", false, "reason", "unsupported_recipe");
             }
             if (standard(recipe)) {
-                ItemStack output = recipe.getResultItem(level.registryAccess());
+                ItemStack output = resultItem(recipe, level);
                 if (!output.isEmpty()) {
                     result(entry, output);
                 }
@@ -65,7 +65,7 @@ final class RecipeRead {
                     .sorted(Comparator.comparing(entry -> entry.id().toString()))
                     .forEach(candidate -> {
                         Recipe<?> recipe = candidate.recipe();
-                        ItemStack output = recipe.getResultItem(level.registryAccess());
+                        ItemStack output = resultItem(recipe, level);
                         if (output.isEmpty() || !id.equals(BuiltInRegistries.ITEM.getKey(output.getItem()))) {
                             return;
                         }
@@ -82,6 +82,10 @@ final class RecipeRead {
         state.addProperty("matches", recipes.size());
         state.add("recipes", recipes);
         return projection.success(projection.projectJson(state));
+    }
+
+    private static ItemStack resultItem(Recipe<?> recipe, ServerLevel level) {
+        return recipe.getResultItem(level.registryAccess());
     }
 
     private record Entry(ResourceLocation id, Recipe<?> recipe) {}

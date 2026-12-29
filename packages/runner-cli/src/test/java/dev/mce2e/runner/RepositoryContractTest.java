@@ -27,27 +27,25 @@ class RepositoryContractTest {
         try (var file = Files.newBufferedReader(ROOT.resolve("gradle.properties"))) {
             properties.load(file);
         }
-        String script = "scripts/prepare-production.py";
-        assertEquals(properties.getProperty("fabric_loader"), extract(script, "(?m)^FABRIC_LOADER = \"([^\"]+)\"$"));
-        var releases = Pattern.compile("(?s)(CURRENT|LEGACY|BRIDGE120) = Release[(](.*?)[)]").matcher(read(ROOT.resolve(script)));
+        Properties catalog = new Properties();
+        try (var file = Files.newBufferedReader(Path.of(System.getProperty("mce2e.catalog")))) {
+            catalog.load(file);
+        }
+        assertEquals(properties.getProperty("fabric_loader"), catalog.getProperty("fabric.loader"));
+        var releases = Pattern.compile("(?m)^(CURRENT|LEGACY|BRIDGE[0-9]+) = Release[(]\\s*\"([^\"]+)\"")
+                .matcher(read(ROOT.resolve("scripts/prepare-production.py")));
         var versions = new java.util.HashSet<String>();
         while (releases.find()) {
-            var values = Pattern.compile("\"([^\"]+)\"").matcher(releases.group(2)).results().map(m -> m.group(1)).toList();
-            String mc = values.get(0);
+            String mc = releases.group(2);
             if (releases.group(1).equals("CURRENT")) {
                 assertEquals(properties.getProperty("minecraft_version"), mc);
             }
-            assertEquals(System.getProperty("mce2e." + mc + ".neoforge"), values.get(2));
-            assertEquals(System.getProperty("mce2e." + mc + ".fabric"), values.get(5));
+            String loader = catalog.getProperty(mc + ".forgeLoader");
+            assertEquals(System.getProperty("mce2e." + mc + "." + loader), catalog.getProperty(mc + ".forgeModule").split(":")[2]);
+            assertEquals(System.getProperty("mce2e." + mc + ".fabric"), catalog.getProperty(mc + ".fabricApi"));
             versions.add(mc);
         }
-        assertEquals(java.util.Set.of(properties.getProperty("minecraft_version"), "1.21.1", "1.20.1"), versions);
-    }
-
-    private static String extract(String path, String regex) throws IOException {
-        var match = Pattern.compile(regex).matcher(read(ROOT.resolve(path)));
-        if (!match.find()) throw new IllegalStateException("Missing version: " + path);
-        return match.group(1);
+        assertEquals(java.util.Set.of(properties.getProperty("minecraft_version"), "1.21.1", "1.20.1", "1.19.2"), versions);
     }
 
     @Test

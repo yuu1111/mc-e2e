@@ -241,7 +241,7 @@ final class MenuInference {
             entry.put("enabled", node.enabled());
             entry.put("focused", node.focused());
             if (widget != null) {
-                entry.put("hovered", widget.isHovered());
+                entry.put("hovered", hovered(widget));
             }
             if (node.labelKey() != null) {
                 entry.put("labelKey", node.labelKey());
@@ -335,5 +335,9 @@ final class MenuInference {
     private static List<String> lore(ItemStack stack) {
         return stack.getOrDefault(net.minecraft.core.component.DataComponents.LORE,
                 net.minecraft.world.item.component.ItemLore.EMPTY).lines().stream().map(Component::getString).toList();
+    }
+
+    private static boolean hovered(AbstractWidget widget) {
+        return widget.isHovered();
     }
 }

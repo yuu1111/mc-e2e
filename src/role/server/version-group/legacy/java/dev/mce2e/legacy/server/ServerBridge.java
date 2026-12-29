@@ -139,17 +139,35 @@ public final class ServerBridge {
                     ),
                     overworld.getSeed(),
                     worldType(overworld),
-                    server.getWorldData().worldGenOptions().generateStructures(),
-                    server.getWorldData().worldGenOptions().generateBonusChest(),
-                    server.getWorldData().getDifficulty().getSerializedName(),
+                    generation(server.getWorldData()).generateStructures(),
+                    generation(server.getWorldData()).generateBonusChest(),
+                    server.getWorldData().getDifficulty().getKey(),
                     server.getWorldData().isAllowCommands(),
                     server.getWorldData().isHardcore(),
-                    server.getDefaultGameType().getSerializedName(),
+                    server.getDefaultGameType().getName(),
                     frozen(server),
                     Map.copyOf(gameRules),
                     new Api.SpawnPoint(spawnPos.getX(), spawnPos.getY(), spawnPos.getZ(), weather.getSpawnAngle(), 0.0F)
             );
         });
+    }
+
+    private static net.minecraft.world.level.levelgen.WorldOptions generation(WorldData data) {
+        return data.worldGenOptions();
+    }
+
+    private static BlockPos blockPosition(double x, double y, double z) {
+        return BlockPos.containing(x, y, z);
+    }
+
+    private static boolean movePlayer(ServerPlayer player, ServerLevel level, double x, double y, double z, float yaw, float pitch) {
+        return player.teleportTo(level, x, y, z, Set.of(), yaw, pitch);
+    }
+
+    private static void allowCommands(WorldData data, boolean allowCommands) {
+        LevelSettings old = data.getLevelSettings();
+        ((WorldSettingsAccess) data).mce2e$settings(new LevelSettings(old.levelName(), old.gameType(),
+                old.hardcore(), old.difficulty(), allowCommands, data.getGameRules(), old.getDataConfiguration()));
     }
 
     private static int gamePort(MinecraftServer server) {
@@ -205,7 +223,7 @@ public final class ServerBridge {
                 player.getZ(),
                 player.getYRot(),
                 player.getXRot(),
-                player.gameMode.getGameModeForPlayer().getSerializedName(),
+                player.gameMode.getGameModeForPlayer().getName(),
                 player.getHealth(),
                 player.getAttackStrengthScale(0.0F) >= 1.0F,
                 player.getFoodData().getFoodLevel(),
@@ -277,10 +295,10 @@ public final class ServerBridge {
         ServerLevel level = player.serverLevel();
         if (!Double.isFinite(x) || !Double.isFinite(y) || !Double.isFinite(z)
                 || !Float.isFinite(yaw) || !Float.isFinite(pitch) || Math.abs(pitch) > 90
-                || !level.isInWorldBounds(BlockPos.containing(x, y, z))) {
+                || !level.isInWorldBounds(blockPosition(x, y, z))) {
             return Map.of("success", false, "reason", "invalid_destination");
         }
-        if (!player.teleportTo(level, x, y, z, Set.of(), yaw, pitch)) {
+        if (!movePlayer(player, level, x, y, z, yaw, pitch)) {
             return Map.of("success", false, "reason", "teleport_failed");
         }
         return Map.of("success", true, "reason", "ok", "x", player.getX(), "y", player.getY(), "z", player.getZ(),
@@ -343,9 +361,7 @@ public final class ServerBridge {
         Boolean allowCommands = optionalBoolean(request, "allowCommands");
         if (allowCommands != null) {
             WorldData data = server.getWorldData();
-            LevelSettings old = data.getLevelSettings();
-            ((WorldSettingsAccess) data).mce2e$settings(new LevelSettings(old.levelName(), old.gameType(),
-                    old.hardcore(), old.difficulty(), allowCommands, data.getGameRules(), old.getDataConfiguration()));
+            allowCommands(data, allowCommands);
         }
         String defaultGameModeName = optionalString(request, "defaultGameMode");
         if (defaultGameModeName != null) {
@@ -446,7 +462,7 @@ public final class ServerBridge {
                 double targetZ = z == null ? player.getZ() : z;
                 float targetYaw = yaw == null ? player.getYRot() : yaw;
                 float targetPitch = pitch == null ? player.getXRot() : pitch;
-                player.teleportTo(server.overworld(), targetX, targetY, targetZ, Set.of(), targetYaw, targetPitch);
+                movePlayer(player, server.overworld(), targetX, targetY, targetZ, targetYaw, targetPitch);
             }
             if (gameType != null) {
                 player.setGameMode(gameType);

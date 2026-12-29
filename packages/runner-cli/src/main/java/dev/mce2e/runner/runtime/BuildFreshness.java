@@ -62,7 +62,8 @@ final class BuildFreshness {
             case "fabric" -> List.of("protocol", "agent-server", "agent-client", "fabric", "test-mod");
             case "server" -> List.of("protocol", "agent-server");
             case "runner" -> List.of("protocol", "scenario", "runner-cli");
-            case "1.20.1/neoforge", "1.20.1/fabric", "1.21.1/neoforge", "1.21.1/fabric" ->
+            case "1.19.2/forge", "1.19.2/fabric", "1.20.1/neoforge", "1.20.1/fabric",
+                    "1.21.1/neoforge", "1.21.1/fabric" ->
                     List.of("protocol", "agent-client", "test-mod");
             default -> throw new IllegalArgumentException("Unknown build target");
         };
@@ -90,7 +91,7 @@ final class BuildFreshness {
                 if (target.endsWith("/fabric")) {
                     include(digest, root, "packages/fabric/log4j2.xml");
                     include(digest, root, root.relativize(direct(root, target)).resolve("launch.cfg").toString());
-                } else if (target.equals("1.20.1/neoforge")) {
+                } else if (target.equals("1.20.1/neoforge") || target.equals("1.19.2/forge")) {
                     include(digest, root, root.relativize(direct(root, target)).resolve("mod-classes.txt").toString());
                 }
             }
