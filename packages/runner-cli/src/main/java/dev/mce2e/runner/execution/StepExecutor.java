@@ -125,10 +125,17 @@ public final class StepExecutor {
         if (step.server() != null) {
             ensureServer(step.timeoutMs());
         }
-        ConditionPoller.await("client/server state", step.timeoutMs(), () -> {
+        Map<String, Object> details = new LinkedHashMap<>();
+        ConditionPoller.await("client/server state", step.timeoutMs(), ConditionPoller.DEFAULT_INTERVAL_MS, () -> {
             try {
-                if (step.client() != null && !JsonMatcher.matches(step.client(), client.getState())) {
-                    return false;
+                if (step.client() != null) {
+                    JsonObject actual = client.getState();
+                    if (step.client().has("footingSectionRendered") && actual.has("footingRender")) {
+                        details.put("footingRender", actual.get("footingRender"));
+                    }
+                    if (!JsonMatcher.matches(step.client(), actual)) {
+                        return false;
+                    }
                 }
                 if (step.server() != null && !JsonMatcher.matches(step.server(), server.getState())) {
                     return false;
@@ -137,7 +144,7 @@ public final class StepExecutor {
             } catch (RuntimeException e) {
                 return false;
             }
-        });
+        }, details);
         return new Outcome("state matched", Map.of());
     }
 

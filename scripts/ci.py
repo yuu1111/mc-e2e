@@ -34,7 +34,7 @@ def check_gametest(command, log):
 
 
 def build_bridge120():
-    run(*GRADLE, ":packages:bridge120:neo:assemble", ":packages:bridge120:fabric:assemble",
+    run(*GRADLE, ":packages:1.20.1:neo:assemble", ":packages:1.20.1:fabric:assemble",
         ":packages:runner-cli:runnerJar")
     run(*GRADLE, "--max-workers=2", "-p", "packages/sample",
         "-Dorg.gradle.java.installations.fromEnv=JAVA_HOME_17_X64,JAVA_HOME_21_X64,JAVA_HOME",
@@ -43,13 +43,14 @@ def build_bridge120():
     Path("build").mkdir(exist_ok=True)
     for loader in ("neo", "fabric"):
         check_gametest([*GRADLE, "--no-configuration-cache",
-                        f":packages:bridge120:{loader}:runGameTestServer"], Path(f"build/gametest-{loader}.log"))
+                        f":packages:1.20.1:{loader}:runGameTestServer"], Path(f"build/gametest-{loader}.log"))
 
 
 def build_main():
+    run(PYTHON, "scripts/check-mojang.py", "--warn-on-revision")
     run(*GRADLE, "verifyAll", "build", "test", ":packages:runner-cli:runnerJar")
     run(PYTHON, "-m", "compileall", "-q", "scripts")
-    for test in ("trace", "prepare-production", "drive-jei-mekanism", "ci"):
+    for test in ("trace", "prepare-production", "check-mojang", "drive-jei-mekanism", "ci"):
         run(PYTHON, f"scripts/test-{test}.py")
     run(PYTHON, "scripts/generate-preset-suites.py", "--server", "dedicated")
 

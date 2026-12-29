@@ -20,17 +20,28 @@ rootProject.name = 'mc-e2e'
 include 'packages:protocol', 'packages:agent-client', 'packages:agent-server', 'packages:scenario', 'packages:runner-cli', 'packages:test-mod'
 include 'packages:sim-host', 'packages:fabric'
 
-include 'packages:bridge120:neo', 'packages:bridge120:fabric'
-include 'packages:bridge121:neo', 'packages:bridge121:fabric'
+def legacy = ['1.20.1', '1.21.1']
+legacy.each { version ->
+    def path = ":packages:${version}"
+    include path + ':neo', path + ':fabric'
+    [path, path + ':neo', path + ':fabric'].each { id ->
+        def directory = file(".multiver/legacy/" + id.substring(':packages:'.length()).replace(':', '/'))
+        directory.mkdirs()
+        project(id).projectDir = directory
+    }
+}
 
 nodes {
     def mc = providers.gradleProperty('minecraft_version').get()
-    node(mc, Loader.NEOFORGE, [':packages:agent-client', ':packages:agent-server', ':packages:test-mod'])
-    node(mc, Loader.FABRIC, [':packages:fabric'])
-    node('1.21.1', Loader.NEOFORGE, [':packages:bridge121:neo'])
-    node('1.21.1', Loader.FABRIC, [':packages:bridge121:fabric'])
-    node('1.20.1', Loader.NEOFORGE, [':packages:bridge120:neo'])
-    node('1.20.1', Loader.FABRIC, [':packages:bridge120:fabric'])
+    versionGroup('legacy', legacy)
+    node(mc, Loader.NEOFORGE, [':packages:agent-client': ['client'],
+                               ':packages:agent-server': ['server'],
+                               ':packages:test-mod': ['test-mod']])
+    node(mc, Loader.FABRIC, [':packages:fabric': ['client', 'server']])
+    legacy.each { version ->
+        node(version, Loader.NEOFORGE, [(":packages:${version}:neo".toString()): ['client', 'server', 'neoforge']])
+        node(version, Loader.FABRIC, [(":packages:${version}:fabric".toString()): ['client', 'server', 'fabric']])
+    }
     compat('dev.mce2e.shared.SectionVisibility') { api ->
         [Loader.NEOFORGE, Loader.FABRIC].each { loader ->
             api.bind(mc, loader, 'dev.mce2e.shared.VisibleSection')

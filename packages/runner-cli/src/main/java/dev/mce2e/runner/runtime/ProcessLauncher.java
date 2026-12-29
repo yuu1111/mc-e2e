@@ -28,7 +28,7 @@ public final class ProcessLauncher {
         installMods(options, profile.clientGameDir(), ModSide.CLIENT);
         ProcessBuilder builder;
         if (options.gradleLaunch()) {
-            if (GameRuntime.selected().bridge != null) {
+            if (GameRuntime.selected() != GameRuntime.CURRENT) {
                 configureEarlyWindow(options, profile.clientGameDir());
             }
             builder = new ProcessBuilder(clientCommand(options, profile, isWindows(), quickPlayWorld, quickPlayMultiplayer))
@@ -181,12 +181,12 @@ public final class ProcessLauncher {
     private static ProcessBuilder direct(RunnerOptions options, String side, Path directory) throws IOException {
         Path root = options.repoRoot();
         GameRuntime runtime = GameRuntime.selected();
-        if (runtime.bridge != null) {
+        if (runtime != GameRuntime.CURRENT) {
             Path args = runtime.bridgeArguments(root, options.loader(), side);
             if (side.equals("client")) {
                 configureEarlyWindow(options, directory);
             }
-            BuildFreshness.check(root, runtime.bridge + "/" + args.getParent().getFileName(), System.err);
+            BuildFreshness.check(root, runtime.minecraft + "/" + args.getParent().getFileName(), System.err);
             ProcessBuilder builder = javaProcess(args, directory);
             if (runtime == GameRuntime.MC120 && options.loader() == RunnerOptions.Loader.NEOFORGE) {
                 Path classes = args.resolveSibling("mod-classes.txt");
@@ -285,7 +285,7 @@ public final class ProcessLauncher {
 
     private static void addTask(List<String> command, RunnerOptions options, String side) {
         GameRuntime runtime = GameRuntime.selected();
-        if (runtime.bridge != null) {
+        if (runtime != GameRuntime.CURRENT) {
             command.add("-Dorg.gradle.java.installations.fromEnv=" + runtime.jdkVariable()
                     + "," + runtime.javaHomeVariable() + ",JAVA_HOME");
         }

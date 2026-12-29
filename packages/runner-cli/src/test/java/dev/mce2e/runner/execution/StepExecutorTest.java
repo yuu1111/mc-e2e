@@ -105,6 +105,18 @@ class StepExecutorTest {
     }
 
     @Test
+    void footingTimeoutKeepsTheObservationFromTheFailedPoll() {
+        state.set(json("""
+                {"footingSectionRendered":false,"footingRender":{"reason":"staleMesh","compileStartNanos":15,"updateNanos":20}}
+                """));
+        StepExecutor executor = new StepExecutor(client, null, tempDir.resolve("scenario.json"), profile, false);
+        var wait = new ScenarioStep.WaitForState(json("{\"footingSectionRendered\":true}"), null, 0);
+        StepFailure failure = assertThrows(StepFailure.class, () -> executor.execute(wait, 0));
+        assertTrue(failure.getMessage().contains("Timed out"));
+        assertEquals(state.get().get("footingRender"), failure.details().get("footingRender"));
+    }
+
+    @Test
     void executesClientSteps() {
         StepExecutor executor = new StepExecutor(client, null, tempDir.resolve("scenario.json"), profile, false);
         assertTrue(executor.execute(new ScenarioStep.WaitForScreen("TitleScreen", 1000), 0).success());

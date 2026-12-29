@@ -9,18 +9,16 @@ import java.util.Map;
 import java.util.Properties;
 
 public enum GameRuntime {
-    CURRENT("26.4.1", 25, null),
-    MC121("1.21.1", 21, "bridge121"),
-    MC120("1.20.1", 17, "bridge120");
+    CURRENT("26.4.1", 25),
+    MC121("1.21.1", 21),
+    MC120("1.20.1", 17);
 
-    private final String minecraft;
+    final String minecraft;
     private final int javaVersion;
-    final String bridge;
 
-    GameRuntime(String minecraft, int javaVersion, String bridge) {
+    GameRuntime(String minecraft, int javaVersion) {
         this.minecraft = minecraft;
         this.javaVersion = javaVersion;
-        this.bridge = bridge;
     }
 
     String jdkVariable() {
@@ -59,8 +57,8 @@ public enum GameRuntime {
     }
 
     String gradleTask(RunnerOptions.Loader loader, String side) {
-        if (bridge != null) {
-            return ":packages:" + bridge + ":" + module(loader) + ":runBridge" + side;
+        if (this != CURRENT) {
+            return ":packages:" + minecraft + ":" + module(loader) + ":runBridge" + side;
         }
         String project = loader == RunnerOptions.Loader.FABRIC ? "fabric" : "agent-" + side.toLowerCase(Locale.ROOT);
         return ":packages:" + project + ":run" + side;
@@ -68,13 +66,13 @@ public enum GameRuntime {
 
     Path bridgeJar(Path root, RunnerOptions.Loader loader, String version) {
         String module = module(loader);
-        return root.resolve("packages/" + bridge + "/" + module + "/build/libs/mce2e-" + minecraft + "-" + module + "-" + version + ".jar");
+        return root.resolve(".multiver/legacy/" + minecraft + "/" + module + "/build/libs/mce2e-" + minecraft + "-" + module + "-" + version + ".jar");
     }
 
     Path bridgeTestJar(Path root, RunnerOptions.Loader loader, boolean production) {
         String module = module(loader);
         String suffix = production && loader == RunnerOptions.Loader.FABRIC ? "-intermediary" : "";
-        return root.resolve("packages/" + bridge + "/" + module + "/build/libs/mce2e-test-" + minecraft + "-" + module + suffix + ".jar");
+        return root.resolve(".multiver/legacy/" + minecraft + "/" + module + "/build/libs/mce2e-test-" + minecraft + "-" + module + suffix + ".jar");
     }
 
     public Path javaExecutable(Map<String, String> env) throws IOException {
@@ -107,7 +105,7 @@ public enum GameRuntime {
     }
 
     Path bridgeDirect(Path root) {
-        return root.resolve("packages/" + bridge + "/build/direct");
+        return root.resolve(".multiver/legacy/" + minecraft + "/build/direct");
     }
 
     Path bridgeArguments(Path root, RunnerOptions.Loader loader, String side) throws IOException {

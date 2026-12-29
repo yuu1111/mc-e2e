@@ -1,5 +1,6 @@
 package dev.mce2e.client;
 
+import com.google.gson.Gson;
 import com.google.gson.JsonObject;
 import dev.mce2e.client.capture.ScreenshotService;
 import dev.mce2e.client.display.DisplayResize;
@@ -36,6 +37,8 @@ import net.minecraft.client.multiplayer.ClientChunkCache;
 import net.minecraft.client.player.FirstPersonHandsAndItems;
 
 final class ClientBridge {
+    private static final Gson GSON = new Gson();
+
     private ClientBridge() {}
 
     static void registerRoutes(BridgeHttpServer server, ScreenshotService screenshotService, FootingRender footing) {
@@ -114,7 +117,7 @@ final class ClientBridge {
         return screenshotService.capture(settleFrames, freezePanorama, options);
     }
 
-    private static Api.ClientState state(MainThreadExecutor mainThread, FootingRender footing) {
+    private static JsonObject state(MainThreadExecutor mainThread, FootingRender footing) {
         return mainThread.call(() -> {
             Minecraft minecraft = Minecraft.getInstance();
             Screen screen = ClientHud.INSTANCE.screen(minecraft);
@@ -129,7 +132,8 @@ final class ClientBridge {
             boolean chunksLoaded = loadedChunks >= expectedChunks;
             boolean sectionQueueEmpty = ClientWorld.sectionQueueEmpty(minecraft);
             boolean playerSectionCompiled = ClientWorld.playerSectionReady(minecraft);
-            return new Api.ClientState(
+            FootingRender.Diagnostics diagnostics = footing.diagnostics(minecraft);
+            Api.ClientState state = new Api.ClientState(
                     minecraft.level != null,
                     screen == null ? null : screen.getClass().getSimpleName(),
                     screen == null ? null : screen.getTitle().getString(),
@@ -149,7 +153,7 @@ final class ClientBridge {
                     chunksLoaded,
                     sectionQueueEmpty,
                     playerSectionCompiled,
-                    footing.rendered(minecraft),
+                    diagnostics.rendered(),
                     titleFadeComplete(screen),
                     firstPersonSettled(minecraft),
                     notificationsClear(minecraft),
@@ -159,6 +163,9 @@ final class ClientBridge {
                     HeadlessMode.windowMouseGrabbed(minecraft),
                     HeadlessMode.windowMouseRelativeMode(minecraft)
             );
+            JsonObject result = GSON.toJsonTree(state).getAsJsonObject();
+            result.add("footingRender", GSON.toJsonTree(diagnostics));
+            return result;
         });
     }
 

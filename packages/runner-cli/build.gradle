@@ -21,8 +21,8 @@ application {
 }
 
 def nodeVersions = [:]
-[neoforge: ['agent-client', 'bridge121:neo', 'bridge120:neo'],
- fabric: ['fabric', 'bridge121:fabric', 'bridge120:fabric']].each { loader, paths ->
+[neoforge: ['agent-client', '1.21.1:neo', '1.20.1:neo'],
+ fabric: ['fabric', '1.21.1:fabric', '1.20.1:fabric']].each { loader, paths ->
     paths.each { path ->
         def mod = project(":packages:${path}")
         nodeVersions["mce2e.${mod.nodeMinecraft}.${loader}".toString()] = mod.nodeDependency

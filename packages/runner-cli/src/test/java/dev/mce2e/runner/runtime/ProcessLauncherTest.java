@@ -31,19 +31,19 @@ class ProcessLauncherTest {
 
     @Test
     void legacyLaunchUsesCombinedAgentAndIntermediaryOnlyForProductionFabric() {
-        checkLegacyLaunch("1.21.1", "bridge121");
-        checkLegacyLaunch("1.20.1", "bridge120");
+        checkLegacyLaunch("1.21.1");
+        checkLegacyLaunch("1.20.1");
     }
 
-    private void checkLegacyLaunch(String minecraft, String bridge) {
+    private void checkLegacyLaunch(String minecraft) {
         var runtime = GameRuntime.fromEnvironment(Map.of("MCE2E_MINECRAFT", minecraft));
         for (var loader : RunnerOptions.Loader.values()) {
             boolean fabric = loader == RunnerOptions.Loader.FABRIC;
             String module = fabric ? "fabric" : "neo";
             for (String side : List.of("Client", "Server")) {
-                assertEquals(":packages:" + bridge + ":" + module + ":runBridge" + side, runtime.gradleTask(loader, side));
+                assertEquals(":packages:" + minecraft + ":" + module + ":runBridge" + side, runtime.gradleTask(loader, side));
             }
-            Path libs = tempDir.resolve("packages/" + bridge + "/" + module + "/build/libs");
+            Path libs = tempDir.resolve(".multiver/legacy/" + minecraft + "/" + module + "/build/libs");
             assertEquals(libs.resolve("mce2e-" + minecraft + "-" + module + "-4.5.6.jar"),
                     runtime.bridgeJar(tempDir, loader, "4.5.6"));
             Path dev = libs.resolve("mce2e-test-" + minecraft + "-" + module + ".jar");
@@ -72,7 +72,7 @@ class ProcessLauncherTest {
         Path current = Files.createDirectories(tempDir.resolve("packages/fabric/build/direct"));
         for (var loader : RunnerOptions.Loader.values()) {
             String folder = loader == RunnerOptions.Loader.FABRIC ? "fabric" : "neoforge";
-            Path dir = Files.createDirectories(tempDir.resolve("packages/bridge121/build/direct").resolve(folder));
+            Path dir = Files.createDirectories(tempDir.resolve(".multiver/legacy/1.21.1/build/direct").resolve(folder));
             for (String side : List.of("client", "server")) {
                 Files.writeString(current.resolve(side + ".args"), "current");
                 Path args = Files.createFile(dir.resolve(side + ".args"));

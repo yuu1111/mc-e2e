@@ -49,7 +49,7 @@ final class BuildFreshness {
     private static Path direct(Path root, String side) {
         int separator = side.indexOf('/');
         if (separator >= 0) {
-            return root.resolve("packages/" + side.substring(0, separator) + "/build/direct")
+            return root.resolve(".multiver/legacy/" + side.substring(0, separator) + "/build/direct")
                     .resolve(side.substring(separator + 1));
         }
         String module = side.equals("fabric") ? "fabric" : "agent-" + side;
@@ -62,8 +62,8 @@ final class BuildFreshness {
             case "fabric" -> List.of("protocol", "agent-server", "agent-client", "fabric", "test-mod");
             case "server" -> List.of("protocol", "agent-server");
             case "runner" -> List.of("protocol", "scenario", "runner-cli");
-            case "bridge120/neoforge", "bridge120/fabric" -> List.of("protocol", "agent-client", "bridge120");
-            case "bridge121/neoforge", "bridge121/fabric" -> List.of("protocol", "agent-client", "bridge121");
+            case "1.20.1/neoforge", "1.20.1/fabric", "1.21.1/neoforge", "1.21.1/fabric" ->
+                    List.of("protocol", "agent-client", "test-mod");
             default -> throw new IllegalArgumentException("Unknown build target");
         };
         MessageDigest digest = sha256();
@@ -83,25 +83,15 @@ final class BuildFreshness {
                 include(digest, root, "packages/fabric/src/testMod");
                 include(digest, root, "packages/fabric/log4j2.xml");
             }
-            boolean bridge = target.startsWith("bridge");
+            boolean bridge = target.contains("/");
             if (bridge) {
-                String base = "packages/" + target.substring(0, target.indexOf('/')) + "/";
-                String loader = target.endsWith("/fabric") ? "fabric" : "neo";
-                include(digest, root, base + "test-mod.gradle");
-                include(digest, root, base + "src/testMod");
-                include(digest, root, base + "src/" + (loader.equals("fabric") ? "testFabric" : "testNeo"));
-                include(digest, root, base + "src/" + loader);
-                include(digest, root, base + loader + "/build.gradle");
-                if (target.startsWith("bridge120/")) {
-                    include(digest, root, base + "src/client");
-                    include(digest, root, base + "src/server");
-                    include(digest, root, base + loader + "/src/main");
-                }
-                if (loader.equals("fabric")) {
+                include(digest, root, "packages/test-mod/src/version");
+                include(digest, root, "packages/test-mod/src/node");
+                if (target.endsWith("/fabric")) {
                     include(digest, root, "packages/fabric/log4j2.xml");
-                    include(digest, root, base + "build/direct/fabric/launch.cfg");
-                } else if (target.equals("bridge120/neoforge")) {
-                    include(digest, root, base + "build/direct/neoforge/mod-classes.txt");
+                    include(digest, root, root.relativize(direct(root, target)).resolve("launch.cfg").toString());
+                } else if (target.equals("1.20.1/neoforge")) {
+                    include(digest, root, root.relativize(direct(root, target)).resolve("mod-classes.txt").toString());
                 }
             }
             boolean pair = target.equals("fabric") || bridge;

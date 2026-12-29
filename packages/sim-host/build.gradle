@@ -10,7 +10,7 @@ dependencies {
 }
 
 sourceSets.test.java {
-    srcDir '../test-mod/src/main/java'
+    srcDir rootProject.file('src/role/test-mod/main/java')
     include 'dev/mce2e/sim/**', 'dev/mce2e/testmod/machine/MachineState.java'
 }
 

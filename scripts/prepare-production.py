@@ -130,8 +130,9 @@ def install(java: Path, release: Release, root: Path, side: str = "client") -> N
 
 
 def assets_root(index: dict, release: Release) -> Path:
-    project = {"1.20.1": "bridge120/neo", "1.21.1": "bridge121/neo"}.get(release.minecraft, "agent-client")
-    props = REPO / "packages" / project / "build/moddev/minecraft_assets.properties"
+    project = (REPO / "packages/agent-client" if release == CURRENT else
+               REPO / ".multiver/legacy" / release.minecraft / "neo")
+    props = project / "build/moddev/minecraft_assets.properties"
     for line in props.read_text(encoding="utf-8").splitlines():
         if line.startswith("assets_root="):
             value = line.split("=", 1)[1]
@@ -332,15 +333,19 @@ def write_args(output: Path, launch: list[str]) -> None:
     print(f"Prepared {output}")
 
 
+def releases() -> dict[str, Release]:
+    return {release.minecraft: release for release in (CURRENT, LEGACY, BRIDGE120)}
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Prepare a verified NeoForge or Fabric production client or server without launching Minecraft.")
     parser.add_argument("--loader", choices=("neoforge", "fabric"), default="neoforge")
-    releases = {release.minecraft: release for release in (CURRENT, LEGACY, BRIDGE120)}
-    parser.add_argument("--minecraft", choices=releases, default=CURRENT.minecraft)
+    supported = releases()
+    parser.add_argument("--minecraft", choices=supported, default=CURRENT.minecraft)
     parser.add_argument("--java", default="java", help="Java executable for the selected Minecraft release")
     parser.add_argument("--server", action="store_true", help="Prepare server.args instead of client.args")
     args = parser.parse_args()
-    release = releases[args.minecraft]
+    release = supported[args.minecraft]
     system = platform.system().lower()
     if system not in ("windows", "linux") or platform.machine().lower() not in ("amd64", "x86_64"):
         parser.error("Windows or Linux x64 is required")

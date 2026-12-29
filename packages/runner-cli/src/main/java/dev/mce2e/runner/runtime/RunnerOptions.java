@@ -51,9 +51,9 @@ public record RunnerOptions(
 
         public boolean isRepository(Path root) {
             GameRuntime runtime = GameRuntime.selected();
-            if (runtime.bridge != null) {
+            if (runtime != GameRuntime.CURRENT) {
                 return Files.isRegularFile(root.resolve("settings.gradle"))
-                        && Files.isDirectory(root.resolve("packages/" + runtime.bridge));
+                        && Files.isRegularFile(root.resolve("gradle/legacy.gradle"));
             }
             return Files.isRegularFile(root.resolve("settings.gradle"))
                     && Files.isDirectory(root.resolve(this == FABRIC ? "packages/fabric" : "packages/agent-client"));
@@ -226,7 +226,7 @@ public record RunnerOptions(
         }
         String version = modVersion();
         GameRuntime runtime = GameRuntime.selected();
-        if (runtime.bridge != null) {
+        if (runtime != GameRuntime.CURRENT) {
             return List.of(runtime.bridgeJar(repoRoot, loader, version));
         }
         if (loader == Loader.FABRIC) {
@@ -241,7 +241,7 @@ public record RunnerOptions(
             return null;
         }
         GameRuntime runtime = GameRuntime.selected();
-        if (runtime.bridge != null) {
+        if (runtime != GameRuntime.CURRENT) {
             return runtime.bridgeTestJar(repoRoot, loader, (client ? productionClient : productionServer) != null);
         }
         return repoRoot.resolve(loader == Loader.FABRIC
@@ -287,7 +287,7 @@ public record RunnerOptions(
             protectInput(testModJar(false));
         }
         GameRuntime runtime = GameRuntime.selected();
-        if (runtime.bridge != null) {
+        if (runtime != GameRuntime.CURRENT) {
             protectInput(runtime.bridgeDirect(repoRoot));
         } else if (loader == Loader.FABRIC) {
             protectInput(repoRoot.resolve("packages/fabric/build/direct"));

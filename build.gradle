@@ -15,11 +15,10 @@ repositories {
 
 def checkstyleMain = tasks.register('checkstyleMain', Checkstyle) {
     source fileTree('src') {
-        include 'main/java/**/*.java', 'version/*/java/**/*.java'
+        include 'role/**/java/**/*.java'
     }
     source fileTree('packages') {
-        include '*/src/main/java/**/*.java', 'bridge*/src/*/java/**/*.java', 'bridge*/*/src/main/java/**/*.java'
-        exclude 'bridge*/src/test*/**'
+        include '*/src/main/java/**/*.java'
     }
     classpath = files()
 }
@@ -31,4 +30,7 @@ tasks.named('check') {
 allprojects {
     group = 'dev.mce2e'
     version = findProperty('mod_version')
+    if (projectDir.toPath().startsWith(rootDir.toPath().resolve('.multiver/legacy')) && depth == 3) {
+        apply from: rootProject.file('gradle/legacy.gradle')
+    }
 }
