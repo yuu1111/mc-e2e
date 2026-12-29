@@ -1,0 +1,38 @@
+subprojects {
+    apply plugin: 'java'
+    base.archivesName = 'mce2e-' + nodeMinecraft + '-' + name
+    repositories { mavenCentral() }
+    def loader = name == 'neo' ? 'neoforge' : 'fabric'
+    def stamp = parent.layout.buildDirectory.file("direct/${loader}/inputs.sha256")
+    def freshnessSource = rootProject.file('packages/runner-cli/src/main/java/dev/mce2e/runner/BuildFreshness.java')
+    def toolchainLauncher = javaToolchains.launcherFor(java.toolchain)
+    def record = tasks.register('recordDirectInputs', JavaExec) {
+        dependsOn loader == 'fabric' ? ['prepareBridgeLaunch'] : ['directClient', 'directServer']
+        javaLauncher = toolchainLauncher
+        mainClass = freshnessSource.absolutePath
+        args rootProject.projectDir.absolutePath, 'bridge120/' + loader, stamp.get().asFile.absolutePath
+        outputs.file(stamp)
+        outputs.upToDateWhen { false }
+    }
+    assemble.dependsOn record
+    sourceSets.main {
+        java.srcDirs "../src/client/java", "../src/server/java", "../src/" + project.name + "/java", "../src/main/java"
+        resources.srcDirs "../src/main/resources", "../src/" + project.name + "/resources"
+    }
+    processResources {
+        from('../neo/src/main/resources/data/mce2e120/structures/mce2e120.empty.nbt') {
+            into (project.name == 'neo' ? 'data/mce2e120/structures' : 'data/minecraft/structures')
+            rename { 'mce2e120.sandfalls.nbt' }
+        }
+    }
+    compileJava {
+        source rootProject.fileTree('packages/protocol/src/main/java') {
+            exclude 'dev/mce2e/protocol/StreamThreads.java'
+        }
+        options.encoding = 'UTF-8'
+        source rootProject.fileTree('packages/agent-client/src/main/java') {
+            include 'dev/mce2e/client/Observation.java', 'dev/mce2e/client/ClientLogs.java',
+                'dev/mce2e/client/FrameControl.java', 'dev/mce2e/client/VideoRecorder.java', 'dev/mce2e/client/MjpegAvi.java'
+        }
+    }
+}

@@ -31,7 +31,9 @@ abstract class WindowMixin {
 
     @Inject(method = "<init>", at = @At("RETURN"))
     private void mce2e$hide(CallbackInfo ci) {
-        if (!HiddenWindow.requested()) return;
+        if (!HiddenWindow.requested()) {
+            return;
+        }
         long handle = ((Window) (Object) this).getWindow();
         GLFW.glfwHideWindow(handle);
         if (GLFW.glfwGetWindowAttrib(handle, GLFW.GLFW_VISIBLE) != GLFW.GLFW_FALSE) {
@@ -41,6 +43,8 @@ abstract class WindowMixin {
 
     @Inject(method = "toggleFullScreen", at = @At("HEAD"), cancellable = true)
     private void mce2e$preventFullscreen(CallbackInfo ci) {
-        if (HiddenWindow.requested()) ci.cancel();
+        if (HiddenWindow.requested()) {
+            ci.cancel();
+        }
     }
 }

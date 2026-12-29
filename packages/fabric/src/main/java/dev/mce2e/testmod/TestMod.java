@@ -22,7 +22,9 @@ public final class TestMod implements ModInitializer {
     public static final class Client implements ClientModInitializer {
         @Override
         public void onInitializeClient() {
-            if (LayerProbe.enabled()) HudElementRegistry.addLast(LayerProbe.ID, LayerProbe::draw);
+            if (LayerProbe.enabled()) {
+                HudElementRegistry.addLast(LayerProbe.ID, LayerProbe::draw);
+            }
         }
     }
 
@@ -34,10 +36,10 @@ public final class TestMod implements ModInitializer {
 
     @Override
     public void onInitialize() {
-        var machineId = Identifier.fromNamespaceAndPath(ID, "machine");
-        var machine = registerBlock(machineId, MachineBlock::new);
+        Identifier machineId = Identifier.fromNamespaceAndPath(ID, "machine");
+        Block machine = registerBlock(machineId, MachineBlock::new);
         registerBlock(Identifier.fromNamespaceAndPath(ID, "console"), ConsoleBlock::new);
-        var probe = ResourceKey.create(Registries.ITEM, Identifier.fromNamespaceAndPath(ID, "probe"));
+        ResourceKey<Item> probe = ResourceKey.create(Registries.ITEM, Identifier.fromNamespaceAndPath(ID, "probe"));
         Registry.register(BuiltInRegistries.ITEM, probe, new ProbeItem(new Item.Properties().setId(probe)));
         machineType = Registry.register(BuiltInRegistries.BLOCK_ENTITY_TYPE, machineId,
                 FabricBlockEntityTypeBuilder.create(MachineEntity::new, machine).build());
@@ -46,9 +48,9 @@ public final class TestMod implements ModInitializer {
     }
 
     private static Block registerBlock(Identifier id, Function<BlockBehaviour.Properties, Block> factory) {
-        var key = ResourceKey.create(Registries.BLOCK, id);
-        var block = Registry.register(BuiltInRegistries.BLOCK, key, factory.apply(BlockBehaviour.Properties.of().setId(key)));
-        var item = ResourceKey.create(Registries.ITEM, id);
+        ResourceKey<Block> key = ResourceKey.create(Registries.BLOCK, id);
+        Block block = Registry.register(BuiltInRegistries.BLOCK, key, factory.apply(BlockBehaviour.Properties.of().setId(key)));
+        ResourceKey<Item> item = ResourceKey.create(Registries.ITEM, id);
         Registry.register(BuiltInRegistries.ITEM, item,
                 new BlockItem(block, new Item.Properties().setId(item).useBlockDescriptionPrefix()));
         return block;

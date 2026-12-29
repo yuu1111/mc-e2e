@@ -27,14 +27,18 @@ final class Observation {
 
     static void frame() {
         synchronized (PENDING) {
-            if (PENDING.isEmpty()) return;
+            if (PENDING.isEmpty()) {
+                return;
+            }
             long now = System.nanoTime();
             PENDING.removeIf(sample -> sample.recordFrame(now));
         }
     }
 
     static JsonObject sample(JsonObject request, boolean bench) {
-        if (!request.has("frames")) throw BridgeException.badRequest(Protocol.INVALID_REQUEST, "frames is required");
+        if (!request.has("frames")) {
+            throw BridgeException.badRequest(Protocol.INVALID_REQUEST, "frames is required");
+        }
         int frames = positiveInt(request, "frames", 1, 10_000);
         int timeout = positiveInt(request, "timeoutMs", 10_000, 120_000);
         Sample sample = new Sample(frames, bench);
@@ -54,7 +58,9 @@ final class Observation {
         }
         JsonObject response = result(complete, complete ? "ok" : "frame timeout");
         response.addProperty("frames", sample.frames);
-        if (complete && bench) sample.statistics(response);
+        if (complete && bench) {
+            sample.statistics(response);
+        }
         return response;
     }
 
@@ -67,11 +73,15 @@ final class Observation {
 
     static int positiveInt(JsonObject request, String name, int fallback, int max) {
         JsonElement value = request.get(name);
-        if (value == null) return fallback;
+        if (value == null) {
+            return fallback;
+        }
         if (value.isJsonPrimitive() && value.getAsJsonPrimitive().isNumber()
                 && value.getAsString().matches("[1-9][0-9]{0,5}")) {
             int number = value.getAsInt();
-            if (number <= max) return number;
+            if (number <= max) {
+                return number;
+            }
         }
         throw BridgeException.badRequest(Protocol.INVALID_REQUEST, name + " must be an integer in 1.." + max);
     }
@@ -97,7 +107,9 @@ final class Observation {
                 intervals[frames] = now - previous;
                 previous = now;
             }
-            if (++frames < target) return false;
+            if (++frames < target) {
+                return false;
+            }
             done.countDown();
             return true;
         }

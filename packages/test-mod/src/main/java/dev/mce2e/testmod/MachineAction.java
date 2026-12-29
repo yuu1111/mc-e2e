@@ -6,6 +6,7 @@ import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 
 record MachineAction(BlockPos pos, String op, int value) implements CustomPacketPayload {
@@ -18,10 +19,14 @@ record MachineAction(BlockPos pos, String op, int value) implements CustomPacket
     public Type<MachineAction> type() { return TYPE; }
 
     void handle(ServerPlayer player) {
-        if (!player.isAlive() || player.isSpectator() || !player.mayBuild()) return;
-        var world = player.level();
+        if (!player.isAlive() || player.isSpectator() || !player.mayBuild()) {
+            return;
+        }
+        ServerLevel world = player.level();
         if (!player.isWithinBlockInteractionRange(pos, 0) || !world.isLoaded(pos)
-                || !player.mayInteract(world, pos)) return;
+                || !player.mayInteract(world, pos)) {
+            return;
+        }
         if (world.getBlockEntity(pos) instanceof MachineEntity machine) {
             machine.apply(player, op, value);
         }

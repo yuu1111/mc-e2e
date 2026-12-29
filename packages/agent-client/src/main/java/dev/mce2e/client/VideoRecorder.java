@@ -2,6 +2,7 @@ package dev.mce2e.client;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import dev.mce2e.protocol.BinaryResponse;
 import dev.mce2e.protocol.BridgeException;
 import dev.mce2e.protocol.BridgeHttpServer;
 import dev.mce2e.protocol.Protocol;
@@ -73,7 +74,9 @@ final class VideoRecorder {
             active = new Recording(target, temp, fps, new MjpegAvi(temp), new ArrayList<>());
             return active.result(false);
         } finally {
-            if (active == null) Files.deleteIfExists(temp);
+            if (active == null) {
+                Files.deleteIfExists(temp);
+            }
         }
     }
 
@@ -99,7 +102,7 @@ final class VideoRecorder {
         boolean complete = false;
         try {
             for (int i = 0; i < count; i++) {
-                var capture = screenshots.capture(settle, freeze != null && freeze.getAsBoolean());
+                BinaryResponse capture = screenshots.capture(settle, freeze != null && freeze.getAsBoolean());
                 recording.video.append(capture.data());
                 recording.hashes.add(capture.headers().get("X-Mce2e-Sha256"));
             }
@@ -139,7 +142,9 @@ final class VideoRecorder {
                 data.put("width", video.width());
                 data.put("height", video.height());
             }
-            if (finished) data.put("frameHashes", hashes);
+            if (finished) {
+                data.put("frameHashes", hashes);
+            }
             return data;
         }
 
@@ -166,7 +171,9 @@ final class VideoRecorder {
         if (value != null && value.isJsonPrimitive() && value.getAsJsonPrimitive().isNumber()) {
             try {
                 int number = Integer.parseInt(value.getAsString());
-                if (number >= min && number <= max) return number;
+                if (number >= min && number <= max) {
+                    return number;
+                }
             } catch (NumberFormatException ignored) {
             }
         }

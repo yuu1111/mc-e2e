@@ -14,7 +14,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 abstract class DeathMixin {
     @Inject(method = "die", at = @At("RETURN"))
     private void mce2e$death(DamageSource source, CallbackInfo ci) {
-        var entity = (LivingEntity) (Object) this;
-        if (entity.level() instanceof ServerLevel && entity.isDeadOrDying()) ServerEventSink.death(entity, source);
+        LivingEntity entity = (LivingEntity) (Object) this;
+        if (entity.level() instanceof ServerLevel && entity.isDeadOrDying()) {
+            ServerEventSink.death(entity, source);
+        }
     }
 }

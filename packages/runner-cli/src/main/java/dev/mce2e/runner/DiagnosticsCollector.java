@@ -126,7 +126,9 @@ public final class DiagnosticsCollector {
     }
 
     private static void recent(JsonObject events, String side, BridgeClient bridge) {
-        if (bridge == null) return;
+        if (bridge == null) {
+            return;
+        }
         JsonObject request = new JsonObject();
         request.addProperty("tail", true);
         request.addProperty("limit", 32);

@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.Stream;
 
 public final class ProcessLauncher {
     private ProcessLauncher() {}
@@ -26,7 +27,9 @@ public final class ProcessLauncher {
         installMods(options, profile.clientGameDir(), ModSide.CLIENT);
         ProcessBuilder builder;
         if (options.gradleLaunch()) {
-            if (GameRuntime.selected() == GameRuntime.MC121) configureEarlyWindow(options, profile.clientGameDir());
+            if (GameRuntime.selected().bridge != null) {
+                configureEarlyWindow(options, profile.clientGameDir());
+            }
             builder = new ProcessBuilder(clientCommand(options, profile, isWindows(), quickPlayWorld, quickPlayMultiplayer))
                     .directory(options.repoRoot().toFile());
         } else {
@@ -80,7 +83,9 @@ public final class ProcessLauncher {
                     ? direct(options, "server", profile.serverGameDir())
                     : javaProcess(options.productionServer(), profile.serverGameDir());
             builder.command().add("--nogui");
-            if (bonusChest) builder.command().add("--bonusChest");
+            if (bonusChest) {
+                builder.command().add("--bonusChest");
+            }
         }
         builder.redirectErrorStream(true);
         builder.redirectOutput(profile.serverGradleLog().toFile());
@@ -109,21 +114,33 @@ public final class ProcessLauncher {
                                     List<Path> agents) throws IOException {
         Map<Path, Path> jars = new LinkedHashMap<>();
         if (source != null) {
-            for (Path jar : jarsIn(source)) addJar(jars, jar);
+            for (Path jar : jarsIn(source)) {
+                addJar(jars, jar);
+            }
             boolean found = !jars.isEmpty();
             for (String group : List.of("both", "client", "server")) {
                 Path folder = source.resolve(group);
-                if (Files.notExists(folder)) continue;
+                if (Files.notExists(folder)) {
+                    continue;
+                }
                 List<Path> files = jarsIn(folder);
                 found |= !files.isEmpty();
                 if (group.equals("both") || side.name().equalsIgnoreCase(group)) {
-                    for (Path jar : files) addJar(jars, jar);
+                    for (Path jar : files) {
+                        addJar(jars, jar);
+                    }
                 }
             }
-            if (!found) throw new IOException("No mod jars in " + source);
+            if (!found) {
+                throw new IOException("No mod jars in " + source);
+            }
         }
-        if (testMod != null) addJar(jars, testMod);
-        for (Path jar : agents) addJar(jars, jar);
+        if (testMod != null) {
+            addJar(jars, testMod);
+        }
+        for (Path jar : agents) {
+            addJar(jars, jar);
+        }
         Path mods = gameDir.resolve("mods");
         if (Files.exists(mods)) {
             for (Path target : jarsIn(mods)) {
@@ -133,16 +150,20 @@ public final class ProcessLauncher {
                 }
             }
         }
-        if (jars.isEmpty()) return;
+        if (jars.isEmpty()) {
+            return;
+        }
         Files.createDirectories(mods);
         for (Path jar : jars.values()) {
             Path target = mods.resolve(jar.getFileName());
-            if (!Files.exists(target)) Files.copy(jar, target);
+            if (!Files.exists(target)) {
+                Files.copy(jar, target);
+            }
         }
     }
 
     private static List<Path> jarsIn(Path directory) throws IOException {
-        try (var files = Files.list(directory)) {
+        try (Stream<Path> files = Files.list(directory)) {
             return files.filter(Files::isRegularFile)
                     .filter(path -> path.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".jar"))
                     .sorted().toList();
@@ -158,17 +179,31 @@ public final class ProcessLauncher {
 
     private static ProcessBuilder direct(RunnerOptions options, String side, Path directory) throws IOException {
         Path root = options.repoRoot();
-        if (GameRuntime.selected() == GameRuntime.MC121) {
-            Path args = GameRuntime.bridgeArguments(root, options.loader(), side);
-            if (side.equals("client")) configureEarlyWindow(options, directory);
-            BuildFreshness.check(root, "bridge121/" + args.getParent().getFileName(), System.err);
-            return javaProcess(args, directory);
+        GameRuntime runtime = GameRuntime.selected();
+        if (runtime.bridge != null) {
+            Path args = runtime.bridgeArguments(root, options.loader(), side);
+            if (side.equals("client")) {
+                configureEarlyWindow(options, directory);
+            }
+            BuildFreshness.check(root, runtime.bridge + "/" + args.getParent().getFileName(), System.err);
+            ProcessBuilder builder = javaProcess(args, directory);
+            if (runtime == GameRuntime.MC120 && options.loader() == RunnerOptions.Loader.NEOFORGE) {
+                Path classes = args.resolveSibling("mod-classes.txt");
+                String paths = Files.readString(classes).strip();
+                if (paths.isEmpty()) {
+                    throw new IOException("Empty MOD_CLASSES: " + classes);
+                }
+                builder.environment().put("MOD_CLASSES", paths);
+            }
+            return builder;
         }
         boolean fabric = options.loader() == RunnerOptions.Loader.FABRIC;
         Path args = root.resolve(fabric ? "packages/fabric/build/direct/" + side + ".args"
                 : "packages/agent-" + side + "/build/direct/launch.args");
         if (!Files.isRegularFile(args) || Files.size(args) == 0) {
-            if (fabric) throw new IOException("Missing Fabric " + side + " launch arguments: " + root.relativize(args));
+            if (fabric) {
+                throw new IOException("Missing Fabric " + side + " launch arguments: " + root.relativize(args));
+            }
             throw new IOException("Missing " + side + " launch arguments. Run ./gradlew prepareDirectLaunch or use --gradle-launch");
         }
         BuildFreshness.check(root, fabric ? "fabric" : side, System.err);
@@ -248,9 +283,10 @@ public final class ProcessLauncher {
     }
 
     private static void addTask(List<String> command, RunnerOptions options, String side) {
-        var runtime = GameRuntime.selected();
-        if (runtime == GameRuntime.MC121) {
-            command.add("-Dorg.gradle.java.installations.fromEnv=JDK21,JAVA_HOME_21_X64,JAVA_HOME");
+        GameRuntime runtime = GameRuntime.selected();
+        if (runtime.bridge != null) {
+            command.add("-Dorg.gradle.java.installations.fromEnv=" + runtime.jdkVariable()
+                    + "," + runtime.javaHomeVariable() + ",JAVA_HOME");
         }
         command.add(runtime.gradleTask(options.loader(), side));
     }

@@ -14,7 +14,9 @@ public final class SemanticUi {
 
     public record Info(String id, String role, String name, Map<String, ?> state, String value, boolean actionable) {
         public Info {
-            if (id.isBlank() || role.isBlank() || name.isBlank()) throw new IllegalArgumentException("Missing semantic identity");
+            if (id.isBlank() || role.isBlank() || name.isBlank()) {
+                throw new IllegalArgumentException("Missing semantic identity");
+            }
             state = Map.copyOf(state);
         }
     }
@@ -31,8 +33,12 @@ public final class SemanticUi {
     public record Region(Info info, int x, int y, int width, int height, Action handler) {
         public Region {
             Objects.requireNonNull(info);
-            if (width <= 0 || height <= 0) throw new IllegalArgumentException("Empty region");
-            if (info.actionable()) Objects.requireNonNull(handler);
+            if (width <= 0 || height <= 0) {
+                throw new IllegalArgumentException("Empty region");
+            }
+            if (info.actionable()) {
+                Objects.requireNonNull(handler);
+            }
         }
     }
 

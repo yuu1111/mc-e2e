@@ -24,14 +24,18 @@ final class ServerActions {
 
     static JsonObject navigate(JsonObject body, MainThreadExecutor mainThread) {
         JsonObject result = Navigation.go(body);
-        if (!result.get("success").getAsBoolean()) return result;
+        if (!result.get("success").getAsBoolean()) {
+            return result;
+        }
         JsonObject query = new JsonObject();
         query.addProperty("action", "position");
         long deadline = System.nanoTime() + 1_000_000_000L;
         do {
             JsonObject pos = send(query, mainThread);
             result.add("server", pos);
-            if (!pos.get("success").getAsBoolean()) break;
+            if (!pos.get("success").getAsBoolean()) {
+                break;
+            }
             if (pos.get("grounded").getAsBoolean()
                     && Math.floor(pos.get("x").getAsDouble()) == body.get("x").getAsInt()
                     && Math.floor(pos.get("y").getAsDouble()) == body.get("y").getAsInt()
@@ -55,17 +59,23 @@ final class ServerActions {
     static JsonObject send(JsonObject body, MainThreadExecutor mainThread) {
         String blocked = mainThread.call(() -> {
             Minecraft mc = Minecraft.getInstance();
-            if (mc.level == null || mc.player == null) return "not_in_world";
-            if (mc.screen != null) return "screen_open";
+            if (mc.level == null || mc.player == null) {
+                return "not_in_world";
+            }
+            if (mc.screen != null) {
+                return "screen_open";
+            }
             return null;
         });
-        if (blocked != null) return failure(blocked);
+        if (blocked != null) {
+            return failure(blocked);
+        }
         String token = System.getenv(Protocol.ENV_SERVER_PREFIX + "_TOKEN");
         int port;
         try {
             port = Integer.parseInt(System.getenv(Protocol.ENV_SERVER_PREFIX + "_PORT"));
             if (port == 0 && token != null && !token.isBlank()) {
-                var data = JsonParser.parseString(Files.readString(Path.of(Protocol.SERVER_DISCOVERY_FILE))).getAsJsonObject();
+                JsonObject data = JsonParser.parseString(Files.readString(Path.of(Protocol.SERVER_DISCOVERY_FILE))).getAsJsonObject();
                 if (data.get("pid").getAsLong() != ProcessHandle.current().pid()
                         || !Protocol.VERSION.equals(data.get("protocolVersion").getAsString())
                         || !Protocol.HOST.equals(data.get("host").getAsString())
@@ -89,8 +99,12 @@ final class ServerActions {
         try {
             HttpResponse<String> response = HTTP.send(request, HttpResponse.BodyHandlers.ofString());
             JsonObject envelope = JsonParser.parseString(response.body()).getAsJsonObject();
-            if (response.statusCode() == 200 && envelope.has("data")) return envelope.getAsJsonObject("data");
-            if (envelope.has("error")) return failure(envelope.getAsJsonObject("error").get("message").getAsString());
+            if (response.statusCode() == 200 && envelope.has("data")) {
+                return envelope.getAsJsonObject("data");
+            }
+            if (envelope.has("error")) {
+                return failure(envelope.getAsJsonObject("error").get("message").getAsString());
+            }
             return failure("server_http_" + response.statusCode());
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();

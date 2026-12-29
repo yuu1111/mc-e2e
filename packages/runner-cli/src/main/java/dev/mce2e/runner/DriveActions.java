@@ -1,13 +1,17 @@
 package dev.mce2e.runner;
 
+import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import dev.mce2e.protocol.Protocol;
 import dev.mce2e.protocol.ShotOptions;
+import dev.mce2e.protocol.snapshot.SnapshotDiff.Rect;
+import dev.mce2e.runner.BridgeClient.Screenshot;
 import dev.mce2e.scenario.ElementSelector;
 import dev.mce2e.scenario.FixtureFormatException;
 import dev.mce2e.scenario.ScenarioFormatException;
 import dev.mce2e.scenario.ScenarioParser;
+import dev.mce2e.scenario.WorldFixture;
 import dev.mce2e.scenario.WorldFixtureParser;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -95,8 +99,11 @@ final class DriveActions {
             case "read", "infer" -> {
                 boolean read = verb.equals("read");
                 try {
-                    if (read) ScenarioParser.validateRead(body, "drive read");
-                    else ScenarioParser.validateInfer(body, "drive infer");
+                    if (read) {
+                        ScenarioParser.validateRead(body, "drive read");
+                    } else {
+                        ScenarioParser.validateInfer(body, "drive infer");
+                    }
                 } catch (ScenarioFormatException e) {
                     throw new IllegalArgumentException(e.getMessage(), e);
                 }
@@ -104,7 +111,9 @@ final class DriveActions {
             }
             case "inspect" -> {
                 only(body, "x", "y", "z");
-                for (String axis : List.of("x", "y", "z")) integer(body, axis, Integer.MIN_VALUE, Integer.MAX_VALUE);
+                for (String axis : List.of("x", "y", "z")) {
+                    integer(body, axis, Integer.MIN_VALUE, Integer.MAX_VALUE);
+                }
                 return require(server, "server").postData("/inspect", body, timeout);
             }
             case "operate" -> {
@@ -132,8 +141,12 @@ final class DriveActions {
                 switch (string(body, "mode")) {
                     case "start" -> {
                         only(body, "mode", "name", "fps");
-                        if (!string(body, "name").matches("[a-zA-Z0-9_-]{1,64}")) throw new IllegalArgumentException("Invalid recording name");
-                        if (body.has("fps")) integer(body, "fps", 1, 60);
+                        if (!string(body, "name").matches("[a-zA-Z0-9_-]{1,64}")) {
+                            throw new IllegalArgumentException("Invalid recording name");
+                        }
+                        if (body.has("fps")) {
+                            integer(body, "fps", 1, 60);
+                        }
                     }
                     case "frames" -> {
                         only(body, "mode", "frames", "settleFrames", "freezePanorama");
@@ -143,9 +156,13 @@ final class DriveActions {
                         only(body, "mode", "frames", "x", "y", "z", "field", "id", "settleFrames");
                         string(body, "field");
                         string(body, "id");
-                        for (String axis : List.of("x", "y", "z")) integer(body, axis, Integer.MIN_VALUE, Integer.MAX_VALUE);
+                        for (String axis : List.of("x", "y", "z")) {
+                            integer(body, axis, Integer.MIN_VALUE, Integer.MAX_VALUE);
+                        }
                         integer(body, "frames", 1, 120);
-                        if (body.has("settleFrames")) integer(body, "settleFrames", 0, Protocol.MAX_SETTLE_FRAMES);
+                        if (body.has("settleFrames")) {
+                            integer(body, "settleFrames", 0, Protocol.MAX_SETTLE_FRAMES);
+                        }
                         return TickRecording.capture(require(client, "client"), require(server, "server"), body, timeout);
                     }
                     case "stop" -> only(body, "mode");
@@ -157,21 +174,29 @@ final class DriveActions {
                 only(body, "side", "after", "type", "limit", "tail");
                 String side = body.has("side") ? body.remove("side").getAsString() : client == null ? "server" : "client";
                 choice("side", side, "client", "server");
-                if (body.has("limit")) integer(body, "limit", 1, 512);
+                if (body.has("limit")) {
+                    integer(body, "limit", 1, 512);
+                }
                 if (body.has("after")) {
                     number(body, "after");
                     try {
-                        if (body.get("after").getAsBigDecimal().longValueExact() < 0) throw new IllegalArgumentException("Negative --after");
+                        if (body.get("after").getAsBigDecimal().longValueExact() < 0) {
+                            throw new IllegalArgumentException("Negative --after");
+                        }
                     } catch (ArithmeticException e) {
                         throw new IllegalArgumentException("Expected a 64-bit integer for --after", e);
                     }
                 }
-                if (body.has("tail") && (body.has("type") || body.has("after"))) throw new IllegalArgumentException("--tail excludes --type and --after");
+                if (body.has("tail") && (body.has("type") || body.has("after"))) {
+                    throw new IllegalArgumentException("--tail excludes --type and --after");
+                }
                 return require(side.equals("server") ? server : client, side).postData("/events", body, timeout);
             }
             case "goto" -> {
                 only(body, "x", "y", "z");
-                for (String axis : List.of("x", "y", "z")) integer(body, axis, Integer.MIN_VALUE, Integer.MAX_VALUE);
+                for (String axis : List.of("x", "y", "z")) {
+                    integer(body, axis, Integer.MIN_VALUE, Integer.MAX_VALUE);
+                }
                 body.addProperty("timeoutMs", timeout);
                 return require(client, "client").postData("/goto", body, timeout + 12000L);
             }
@@ -190,14 +215,16 @@ final class DriveActions {
             }
             case "shot" -> {
                 only(body, "out", "settleFrames", "freezePanorama", "stage", "region");
-                var options = ShotOptions.parse(body);
+                ShotOptions options = ShotOptions.parse(body);
                 Path output = root.resolve(string(body, "out")).toAbsolutePath().normalize();
                 if (output.getFileName() == null || !output.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".png")) {
                     throw new IllegalArgumentException("--out requires a .png file");
                 }
                 body.remove("out");
-                if (body.has("settleFrames")) integer(body, "settleFrames", 0, Protocol.MAX_SETTLE_FRAMES);
-                var screenshot = require(client, "client").postScreenshot(body, timeout);
+                if (body.has("settleFrames")) {
+                    integer(body, "settleFrames", 0, Protocol.MAX_SETTLE_FRAMES);
+                }
+                Screenshot screenshot = require(client, "client").postScreenshot(body, timeout);
                 String stage = screenshot.header("x-mce2e-stage");
                 boolean needsStage = body.has("stage") || body.has("region");
                 if (stage == null ? needsStage : !stage.equals(options.stage())) {
@@ -210,7 +237,7 @@ final class DriveActions {
                     result.addProperty("stage", stage);
                     int width = Integer.parseInt(screenshot.header("x-mce2e-width"));
                     int height = Integer.parseInt(screenshot.header("x-mce2e-height"));
-                    var box = options.region();
+                    Rect box = options.region();
                     if (box != null && (box.width() != width || box.height() != height
                             || box.x() != Integer.parseInt(screenshot.header("x-mce2e-region-x"))
                             || box.y() != Integer.parseInt(screenshot.header("x-mce2e-region-y")))) {
@@ -218,23 +245,30 @@ final class DriveActions {
                     }
                     result.addProperty("width", width);
                     result.addProperty("height", height);
-                    if (box != null) result.add("region", body.get("region"));
+                    if (box != null) {
+                        result.add("region", body.get("region"));
+                    }
                 }
                 Files.createDirectories(output.getParent());
-                if ("all".equals(stage)) ShotBundle.save(output, screenshot.png(), result);
-                else Files.write(output, screenshot.png(), java.nio.file.StandardOpenOption.CREATE_NEW);
+                if ("all".equals(stage)) {
+                    ShotBundle.save(output, screenshot.png(), result);
+                } else {
+                    Files.write(output, screenshot.png(), java.nio.file.StandardOpenOption.CREATE_NEW);
+                }
                 return result;
             }
             case "fixture" -> {
                 only(body, "file");
                 try {
-                    var fixture = WorldFixtureParser.parse(root.resolve(string(body, "file")));
+                    WorldFixture fixture = WorldFixtureParser.parse(root.resolve(string(body, "file")));
                     if (fixture.runtime() != null && (!fixture.runtime().dataPacks().isEmpty()
                             || !fixture.runtime().resourcePacks().isEmpty())) {
                         throw new IllegalArgumentException("Packs require drive start --fixture");
                     }
                     JsonObject request = FixtureSetup.buildApplyRequest(fixture.runtime(), null);
-                    if (request.isEmpty()) throw new IllegalArgumentException("No applicable fixture runtime settings");
+                    if (request.isEmpty()) {
+                        throw new IllegalArgumentException("No applicable fixture runtime settings");
+                    }
                     return require(server, "server").postData("/fixture/apply", request, timeout);
                 } catch (FixtureFormatException e) {
                     throw new IllegalArgumentException(e.getMessage(), e);
@@ -246,7 +280,9 @@ final class DriveActions {
                 return require(server, "server").postData("/command", body, timeout);
             }
             case "wait", "bench" -> {
-                if (verb.equals("wait") && !body.has("frames")) return waitForState(body, client, server, timeout);
+                if (verb.equals("wait") && !body.has("frames")) {
+                    return waitForState(body, client, server, timeout);
+                }
                 only(body, "frames");
                 integer(body, "frames", 1, 10_000);
                 body.addProperty("timeoutMs", timeout);
@@ -258,9 +294,13 @@ final class DriveActions {
                 if (body.has("raw") && (!body.get("raw").isJsonPrimitive() || !body.getAsJsonPrimitive("raw").isBoolean())) {
                     throw new IllegalArgumentException("Expected boolean --raw");
                 }
-                if (body.has("level")) choice("level", string(body, "level").toUpperCase(Locale.ROOT),
-                        "TRACE", "DEBUG", "INFO", "WARN", "ERROR", "FATAL");
-                if (body.has("limit")) integer(body, "limit", 1, 4096);
+                if (body.has("level")) {
+                    choice("level", string(body, "level").toUpperCase(Locale.ROOT),
+                            "TRACE", "DEBUG", "INFO", "WARN", "ERROR", "FATAL");
+                }
+                if (body.has("limit")) {
+                    integer(body, "limit", 1, 4096);
+                }
             }
             case "click", "text" -> {
                 if (verb.equals("click") && body.has("id")) {
@@ -270,7 +310,9 @@ final class DriveActions {
                 }
                 if (verb.equals("text")) {
                     only(body, "path", "label", "labelKey", "text");
-                    if (!body.has("text")) throw new IllegalArgumentException("Missing --text");
+                    if (!body.has("text")) {
+                        throw new IllegalArgumentException("Missing --text");
+                    }
                 } else {
                     only(body, "path", "label", "labelKey");
                 }
@@ -301,10 +343,14 @@ final class DriveActions {
 
     private static JsonObject waitForState(JsonObject expected, BridgeClient client, BridgeClient server, int timeout) {
         only(expected, "client", "server");
-        if (expected.isEmpty()) throw new IllegalArgumentException("wait requires --client, --server or --frames");
+        if (expected.isEmpty()) {
+            throw new IllegalArgumentException("wait requires --client, --server or --frames");
+        }
         Map<String, BridgeClient> bridges = new LinkedHashMap<>();
         for (String side : expected.keySet()) {
-            if (!expected.get(side).isJsonObject()) throw new IllegalArgumentException("--" + side + " requires a JSON object");
+            if (!expected.get(side).isJsonObject()) {
+                throw new IllegalArgumentException("--" + side + " requires a JSON object");
+            }
             bridges.put(side, require(side.equals("client") ? client : server, side));
         }
         JsonObject actual = new JsonObject();
@@ -320,9 +366,15 @@ final class DriveActions {
         String mode = optional(body, "mode");
         if (mouse) {
             only(body, "button", "x", "y", "mode", "ticks", "modifiers", "points");
-            if (body.has("points") && !"drag".equals(mode)) throw new IllegalArgumentException("--points requires --mode drag");
-            if (body.has("button")) choice("button", string(body, "button"), "left", "middle", "right");
-            if (body.has("x") || body.has("y") || "drag".equals(mode)) validatePosition(body);
+            if (body.has("points") && !"drag".equals(mode)) {
+                throw new IllegalArgumentException("--points requires --mode drag");
+            }
+            if (body.has("button")) {
+                choice("button", string(body, "button"), "left", "middle", "right");
+            }
+            if (body.has("x") || body.has("y") || "drag".equals(mode)) {
+                validatePosition(body);
+            }
         } else {
             only(body, "key", "text", "repeat", "mode", "ticks", "modifiers");
             try {
@@ -332,34 +384,48 @@ final class DriveActions {
             }
         }
         if (body.has("modifiers")) {
-            if (!body.get("modifiers").isJsonArray()) throw new IllegalArgumentException("--modifiers requires an array");
+            if (!body.get("modifiers").isJsonArray()) {
+                throw new IllegalArgumentException("--modifiers requires an array");
+            }
             for (JsonElement item : body.getAsJsonArray("modifiers")) {
-                if (!item.isJsonPrimitive()) throw new IllegalArgumentException("Invalid modifier");
+                if (!item.isJsonPrimitive()) {
+                    throw new IllegalArgumentException("Invalid modifier");
+                }
                 choice("modifier", item.getAsString().toLowerCase(Locale.ROOT), "shift", "ctrl", "control", "alt", "super", "meta");
             }
         }
         if (mouse && "drag".equals(mode)) {
-            if (!body.has("points") || !body.get("points").isJsonArray()) throw new IllegalArgumentException("Expected --points array");
-            var points = body.getAsJsonArray("points");
+            if (!body.has("points") || !body.get("points").isJsonArray()) {
+                throw new IllegalArgumentException("Expected --points array");
+            }
+            JsonArray points = body.getAsJsonArray("points");
             int ticks = body.has("ticks") ? integer(body, "ticks", 1, MAX_INPUT_TICKS) : 1;
             if (points.size() < 1 || points.size() > MAX_INPUT_TICKS / ticks) {
                 throw new IllegalArgumentException("Expected 1.." + MAX_INPUT_TICKS + " ticks across all points");
             }
             for (JsonElement point : points) {
-                if (!point.isJsonObject()) throw new IllegalArgumentException("Expected a point with x and y");
+                if (!point.isJsonObject()) {
+                    throw new IllegalArgumentException("Expected a point with x and y");
+                }
                 only(point.getAsJsonObject(), "x", "y");
                 validatePosition(point.getAsJsonObject());
             }
         } else if ("hold".equals(mode)) {
             integer(body, "ticks", 1, MAX_INPUT_TICKS);
         } else {
-            if (body.has("ticks")) throw new IllegalArgumentException("--ticks requires --mode hold or drag");
-            if (mode != null && !(mouse && mode.equals("click"))) choice("mode", mode, "press", "release");
+            if (body.has("ticks")) {
+                throw new IllegalArgumentException("--ticks requires --mode hold or drag");
+            }
+            if (mode != null && !(mouse && mode.equals("click"))) {
+                choice("mode", mode, "press", "release");
+            }
         }
     }
 
     private static void validatePosition(JsonObject point) {
-        if (number(point, "x") < 0 || number(point, "y") < 0) throw new IllegalArgumentException("Negative mouse position");
+        if (number(point, "x") < 0 || number(point, "y") < 0) {
+            throw new IllegalArgumentException("Negative mouse position");
+        }
     }
 
     private static void validateGameplay(String verb, JsonObject body) {
@@ -370,7 +436,9 @@ final class DriveActions {
                     only(body, "yaw", "pitch");
                 } else {
                     only(body, "x", "y", "z", "yaw", "pitch");
-                    for (String axis : List.of("x", "y", "z")) number(body, axis);
+                    for (String axis : List.of("x", "y", "z")) {
+                        number(body, axis);
+                    }
                 }
                 if ((look || body.has("yaw")) && !Float.isFinite((float) number(body, "yaw"))) {
                     throw new IllegalArgumentException("Invalid yaw");
@@ -382,17 +450,25 @@ final class DriveActions {
             case "move" -> {
                 only(body, "direction", "distance", "ticks");
                 choice("direction", string(body, "direction"), "forward", "back", "left", "right");
-                if (body.has("ticks") || !body.has("distance")) integer(body, "ticks", 1, MAX_INPUT_TICKS);
+                if (body.has("ticks") || !body.has("distance")) {
+                    integer(body, "ticks", 1, MAX_INPUT_TICKS);
+                }
                 if (body.has("distance")) {
                     double distance = number(body, "distance");
-                    if (distance <= 0) throw new IllegalArgumentException("Expected positive distance");
+                    if (distance <= 0) {
+                        throw new IllegalArgumentException("Expected positive distance");
+                    }
                 }
             }
             case "give" -> {
                 only(body, "item", "count", "slot");
                 string(body, "item");
-                if (body.has("count")) integer(body, "count", 1, Integer.MAX_VALUE);
-                if (body.has("slot")) integer(body, "slot", 0, 35);
+                if (body.has("count")) {
+                    integer(body, "count", 1, Integer.MAX_VALUE);
+                }
+                if (body.has("slot")) {
+                    integer(body, "slot", 0, 35);
+                }
             }
             default -> validateTarget(verb, body);
         }
@@ -406,14 +482,23 @@ final class DriveActions {
         };
         switch (target) {
             case "hand" -> {
-                if (!verb.equals("observe")) throw new IllegalArgumentException("hand requires observe");
+                if (!verb.equals("observe")) {
+                    throw new IllegalArgumentException("hand requires observe");
+                }
                 only(body, "target");
             }
             case "entity" -> {
-                if (verb.equals("attack")) only(body, "entity", "entityId");
-                else only(body, "target", "entity", "entityId");
-                if (body.has("entity") || !body.has("entityId")) string(body, "entity");
-                if (body.has("entityId")) integer(body, "entityId", Integer.MIN_VALUE, Integer.MAX_VALUE);
+                if (verb.equals("attack")) {
+                    only(body, "entity", "entityId");
+                } else {
+                    only(body, "target", "entity", "entityId");
+                }
+                if (body.has("entity") || !body.has("entityId")) {
+                    string(body, "entity");
+                }
+                if (body.has("entityId")) {
+                    integer(body, "entityId", Integer.MIN_VALUE, Integer.MAX_VALUE);
+                }
             }
             case "block" -> {
                 switch (verb) {
@@ -422,27 +507,37 @@ final class DriveActions {
                     case "interact" -> only(body, "target", "x", "y", "z", "face");
                     default -> only(body, "target", "x", "y", "z");
                 }
-                for (String axis : List.of("x", "y", "z")) integer(body, axis, Integer.MIN_VALUE, Integer.MAX_VALUE);
-                if (body.has("face")) choice("face", string(body, "face"), "up", "down", "north", "south", "east", "west");
+                for (String axis : List.of("x", "y", "z")) {
+                    integer(body, axis, Integer.MIN_VALUE, Integer.MAX_VALUE);
+                }
+                if (body.has("face")) {
+                    choice("face", string(body, "face"), "up", "down", "north", "south", "east", "west");
+                }
             }
             default -> throw new IllegalArgumentException("Invalid target: " + target);
         }
     }
 
     private static BridgeClient require(BridgeClient bridge, String side) {
-        if (bridge == null) throw new StepFailure(side + " bridge is unavailable", null, null, null);
+        if (bridge == null) {
+            throw new StepFailure(side + " bridge is unavailable", null, null, null);
+        }
         return bridge;
     }
 
     private static void only(JsonObject body, String... names) {
         List<String> allowed = List.of(names);
         for (String key : body.keySet()) {
-            if (!allowed.contains(key)) throw new IllegalArgumentException("Unexpected argument: " + key);
+            if (!allowed.contains(key)) {
+                throw new IllegalArgumentException("Unexpected argument: " + key);
+            }
         }
     }
 
     private static void choice(String key, String value, String... options) {
-        if (!List.of(options).contains(value)) throw new IllegalArgumentException("Invalid " + key + ": " + value);
+        if (!List.of(options).contains(value)) {
+            throw new IllegalArgumentException("Invalid " + key + ": " + value);
+        }
     }
 
     private static String optional(JsonObject body, String name) {

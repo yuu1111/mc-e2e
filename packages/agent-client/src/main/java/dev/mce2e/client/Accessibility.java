@@ -9,16 +9,22 @@ final class Accessibility {
     private Accessibility() {}
 
     static void append(AbstractWidget widget, Map<String, Object> entry) {
-        if (widget == null) return;
+        if (widget == null) {
+            return;
+        }
         String narration;
         try {
-            if (!widget.isVisible()) return;
-            var collector = new ScreenNarrationCollector();
+            if (!widget.isVisible()) {
+                return;
+            }
+            ScreenNarrationCollector collector = new ScreenNarrationCollector();
             collector.update(widget::updateNarration, NarrationTrigger.SYSTEM);
             narration = collector.collectNarrationText(true);
         } catch (RuntimeException ignored) {
             return;
         }
-        if (!narration.isBlank()) entry.put("narration", narration);
+        if (!narration.isBlank()) {
+            entry.put("narration", narration);
+        }
     }
 }

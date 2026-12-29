@@ -15,12 +15,16 @@ abstract class PanoramaMixin {
 
     @Inject(method = "render", at = @At("HEAD"), cancellable = true)
     private void mce2e$skipBackground(CallbackInfo ci) {
-        if (ScreenshotService.replaying()) ci.cancel();
+        if (ScreenshotService.replaying()) {
+            ci.cancel();
+        }
     }
 
     @ModifyVariable(method = "render", at = @At("HEAD"), argsOnly = true, ordinal = 1)
     private float mce2e$freeze(float delta) {
-        if (!ScreenshotService.freeze()) return delta;
+        if (!ScreenshotService.freeze()) {
+            return delta;
+        }
         spin = 0;
         return 0;
     }

@@ -9,6 +9,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 
@@ -43,13 +44,15 @@ final class MachineScreen extends Screen {
     }
 
     private MachineEntity machine() {
-        var level = Minecraft.getInstance().level;
+        ClientLevel level = Minecraft.getInstance().level;
         return level != null && level.getBlockEntity(pos) instanceof MachineEntity entity ? entity : null;
     }
 
     private List<Region> regions() {
         MachineEntity m = machine();
-        if (m == null) return List.of();
+        if (m == null) {
+            return List.of();
+        }
         int x = width / 2 - 100;
         int y = height / 2 - 56;
         return List.of(
@@ -65,17 +68,27 @@ final class MachineScreen extends Screen {
                         x + 104, y + 36, 96, 22, null),
                 new Region(new Info("slider", "slider", "Level", Map.of("min", 0, "max", 10), Integer.toString(m.level()), true),
                         x, y + 64, 200, 22, (action, amount, target) -> {
-                            if (!action.equals("set")) return "unsupported_action";
-                            if (amount < 0 || amount > 10) return "out_of_range";
+                            if (!action.equals("set")) {
+                                return "unsupported_action";
+                            }
+                            if (amount < 0 || amount > 10) {
+                                return "out_of_range";
+                            }
                             return send("slider", amount);
                         }),
                 new Region(new Info("list", "list", "Page", Map.of("page", m.page()), Integer.toString(m.page()), true),
                         x, y + 92, 96, 22, (action, amount, target) -> {
-                            if (!action.equals("scroll")) return "unsupported_action";
+                            if (!action.equals("scroll")) {
+                                return "unsupported_action";
+                            }
                             MachineEntity current = machine();
-                            if (current == null) return "unavailable";
+                            if (current == null) {
+                                return "unavailable";
+                            }
                             long page = (long) current.page() + amount;
-                            if (page < 0 || page > 3) return "out_of_range";
+                            if (page < 0 || page > 3) {
+                                return "out_of_range";
+                            }
                             return send("scroll", (int) page);
                         }),
                 new Region(new Info("power", "button", "Power", Map.of(),
@@ -85,7 +98,9 @@ final class MachineScreen extends Screen {
     }
 
     private String send(String op, int value) {
-        if (machine() == null) return "unavailable";
+        if (machine() == null) {
+            return "unavailable";
+        }
         MachineProtocol.send(pos, op, value);
         return null;
     }
@@ -129,7 +144,9 @@ final class MachineScreen extends Screen {
 
     private Region hit(double x, double y) {
         for (Region r : regions()) {
-            if (x >= r.x() && x < r.x() + r.width() && y >= r.y() && y < r.y() + r.height()) return r;
+            if (x >= r.x() && x < r.x() + r.width() && y >= r.y() && y < r.y() + r.height()) {
+                return r;
+            }
         }
         return null;
     }
@@ -141,9 +158,13 @@ final class MachineScreen extends Screen {
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-        if (!event.isLeftMouse()) return false;
+        if (!event.isLeftMouse()) {
+            return false;
+        }
         Region r = hit(event.x(), event.y());
-        if (r == null || !r.info().actionable()) return false;
+        if (r == null || !r.info().actionable()) {
+            return false;
+        }
         switch (r.info().id()) {
             case "slider", "slot" -> {
                 pressed = r;
@@ -155,18 +176,26 @@ final class MachineScreen extends Screen {
 
     @Override
     public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
-        if (!event.isLeftMouse() || pressed == null) return false;
+        if (!event.isLeftMouse() || pressed == null) {
+            return false;
+        }
         return pressed.info().id().equals("slot") || slide(pressed, event.x());
     }
 
     @Override
     public boolean mouseReleased(MouseButtonEvent event) {
-        if (!event.isLeftMouse() || pressed == null) return false;
+        if (!event.isLeftMouse() || pressed == null) {
+            return false;
+        }
         Region source = pressed;
         pressed = null;
-        if (source.info().id().equals("slider")) return true;
+        if (source.info().id().equals("slider")) {
+            return true;
+        }
         Region target = hit(event.x(), event.y());
-        if (target == null) return false;
+        if (target == null) {
+            return false;
+        }
         String id = target.info().id();
         return source.handler().apply(id.equals("slot") ? "click" : "drag", 0, id) == null;
     }

@@ -57,7 +57,9 @@ final class MjpegAvi implements AutoCloseable {
             }
             write(buffer(8).put(tag("00dc")).putInt(jpeg.length).flip());
             write(ByteBuffer.wrap(jpeg));
-            if (padding != 0) write(ByteBuffer.allocate(1));
+            if (padding != 0) {
+                write(ByteBuffer.allocate(1));
+            }
             sizes.add(jpeg.length);
             largest = Math.max(largest, jpeg.length);
         } finally {
@@ -67,7 +69,7 @@ final class MjpegAvi implements AutoCloseable {
 
     private static BufferedImage decode(byte[] png) throws IOException {
         ImageReader reader = ImageIO.getImageReadersByFormatName("png").next();
-        try (var input = new MemoryCacheImageInputStream(new ByteArrayInputStream(png))) {
+        try (MemoryCacheImageInputStream input = new MemoryCacheImageInputStream(new ByteArrayInputStream(png))) {
             reader.setInput(input, true, true);
             return reader.read(0);
         } finally {
@@ -84,9 +86,11 @@ final class MjpegAvi implements AutoCloseable {
             } finally {
                 graphics.dispose();
             }
-            var bytes = new ByteArrayOutputStream();
-            try (var stream = new MemoryCacheImageOutputStream(bytes)) {
-                if (!ImageIO.write(rgb, "jpeg", stream)) throw new IOException("No JPEG writer");
+            ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+            try (MemoryCacheImageOutputStream stream = new MemoryCacheImageOutputStream(bytes)) {
+                if (!ImageIO.write(rgb, "jpeg", stream)) {
+                    throw new IOException("No JPEG writer");
+                }
             }
             return bytes.toByteArray();
         } finally {
@@ -137,7 +141,9 @@ final class MjpegAvi implements AutoCloseable {
     }
 
     private void write(ByteBuffer bytes) throws IOException {
-        while (bytes.hasRemaining()) output.write(bytes);
+        while (bytes.hasRemaining()) {
+            output.write(bytes);
+        }
     }
 
     @Override

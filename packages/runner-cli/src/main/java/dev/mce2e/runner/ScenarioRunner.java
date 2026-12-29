@@ -279,7 +279,9 @@ public final class ScenarioRunner {
     }
 
     static void stopClient(BridgeClient client, Process process) {
-        if (process != null && !process.isAlive()) return;
+        if (process != null && !process.isAlive()) {
+            return;
+        }
         boolean requested = false;
         if (client != null) {
             try {

@@ -18,15 +18,23 @@ public final class SimHost<S> {
     public long ticks() { return ticks; }
 
     public S advance(int count) {
-        if (count < 0) throw new IllegalArgumentException("count must be nonnegative");
-        for (int i = 0; i < count; i++) step();
+        if (count < 0) {
+            throw new IllegalArgumentException("count must be nonnegative");
+        }
+        for (int i = 0; i < count; i++) {
+            step();
+        }
         return state;
     }
 
     public S advanceUntil(Predicate<? super S> condition, int maxTicks) {
-        if (maxTicks < 0) throw new IllegalArgumentException("maxTicks must be nonnegative");
+        if (maxTicks < 0) {
+            throw new IllegalArgumentException("maxTicks must be nonnegative");
+        }
         for (int remaining = maxTicks; !condition.test(state); remaining--) {
-            if (remaining == 0) throw new IllegalStateException("Condition not met after " + maxTicks + " ticks");
+            if (remaining == 0) {
+                throw new IllegalStateException("Condition not met after " + maxTicks + " ticks");
+            }
             step();
         }
         return state;

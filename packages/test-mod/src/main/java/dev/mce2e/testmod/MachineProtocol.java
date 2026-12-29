@@ -14,7 +14,9 @@ final class MachineProtocol {
 
     static void register(RegisterPayloadHandlersEvent event) {
         event.registrar("1").playToServer(MachineAction.TYPE, MachineAction.CODEC, (action, context) -> {
-            if (context.player() instanceof ServerPlayer player) action.handle(player);
+            if (context.player() instanceof ServerPlayer player) {
+                action.handle(player);
+            }
         });
     }
 }

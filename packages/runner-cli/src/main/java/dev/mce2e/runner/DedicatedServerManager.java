@@ -65,7 +65,9 @@ final class DedicatedServerManager {
 
     static int gamePort(BridgeClient server) throws IOException {
         int port = server.getState().get("minecraftServerPort").getAsInt();
-        if (port < 1 || port > 65535) throw new IOException("Dedicated server has no TCP listener");
+        if (port < 1 || port > 65535) {
+            throw new IOException("Dedicated server has no TCP listener");
+        }
         return port;
     }
 

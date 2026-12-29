@@ -84,10 +84,14 @@ public final class ScenarioParser {
                 } else if ((mode.equals("frames") || mode.equals("ticks")) && recorded >= 0) {
                     if (mode.equals("ticks")) {
                         int settle = optionalInt(input, "settleFrames", 2, context);
-                        if (settle < 0 || settle > 120) throw new ScenarioFormatException(context + ": invalid settleFrames");
+                        if (settle < 0 || settle > 120) {
+                            throw new ScenarioFormatException(context + ": invalid settleFrames");
+                        }
                         requiredString(input, "id", context);
                         requiredString(input, "field", context);
-                        for (String axis : List.of("x", "y", "z")) requiredInt(input, axis, context);
+                        for (String axis : List.of("x", "y", "z")) {
+                            requiredInt(input, axis, context);
+                        }
                     }
                     int frames = requiredInt(input, "frames", context);
                     if (frames < 1 || frames > 120 || recorded + frames > 600) {
@@ -96,11 +100,15 @@ public final class ScenarioParser {
                     recorded += frames;
                 } else if (mode.equals("stop") && recorded > 0) {
                     recorded = -1;
-                } else throw new ScenarioFormatException(context + ": expected record start, frames, stop in order");
+                } else {
+                    throw new ScenarioFormatException(context + ": expected record start, frames, stop in order");
+                }
             }
             steps.add(parsed);
         }
-        if (recorded >= 0) throw new ScenarioFormatException("Missing record stop");
+        if (recorded >= 0) {
+            throw new ScenarioFormatException("Missing record stop");
+        }
         return new Scenario(name, description, fixture, steps, serverMode);
     }
 
@@ -134,7 +142,9 @@ public final class ScenarioParser {
                     timeout(step, DEFAULT_ACTION_TIMEOUT_MS, context));
             case "key" -> {
                 String key = validateKey(step, context);
-                if (key.equals("type")) yield operation(step, action, context);
+                if (key.equals("type")) {
+                    yield operation(step, action, context);
+                }
                 List<String> modifiers = stringArray(step, "modifiers", context);
                 boolean repeat = optionalBoolean(step, "repeat", false, context);
                 if (step.has("mode") || step.has("ticks") || step.has("expect")) {
@@ -145,7 +155,9 @@ public final class ScenarioParser {
             case "waitForInferred", "assertInferred", "clickInferred", "hover", "assertServer" ->
                     operation(step, action, context);
             case "inspect" -> {
-                for (String axis : List.of("x", "y", "z")) requiredInt(step, axis, context);
+                for (String axis : List.of("x", "y", "z")) {
+                    requiredInt(step, axis, context);
+                }
                 yield operation(step, action, context);
             }
             case "operate" -> {
@@ -164,7 +176,9 @@ public final class ScenarioParser {
                 yield operation(step, action, context);
             }
             case "goto" -> {
-                for (String axis : List.of("x", "y", "z")) requiredInt(step, axis, context);
+                for (String axis : List.of("x", "y", "z")) {
+                    requiredInt(step, axis, context);
+                }
                 yield operation(step, action, context);
             }
             case "markEvents", "waitForEvent", "assertEvent" -> {
@@ -172,7 +186,9 @@ public final class ScenarioParser {
                 if (side != null && !List.of("client", "server").contains(side)) {
                     throw new ScenarioFormatException(context + ": invalid event side");
                 }
-                if (!action.equals("markEvents")) requiredString(step, "type", context);
+                if (!action.equals("markEvents")) {
+                    requiredString(step, "type", context);
+                }
                 if (step.has("after") && optionalLong(step, "after", -1, context) < 0) {
                     throw new ScenarioFormatException(context + ": negative after");
                 }
@@ -224,17 +240,27 @@ public final class ScenarioParser {
             if (action.equals("assertServer")) {
                 validateRead(request, context);
             } else {
-                if (request.has("op")) throw new ScenarioFormatException(context + ": op is determined by action");
-                if (action.equals("clickInferred")) request.addProperty("op", "click");
-                if (action.equals("hover")) request.addProperty("op", "hover");
+                if (request.has("op")) {
+                    throw new ScenarioFormatException(context + ": op is determined by action");
+                }
+                if (action.equals("clickInferred")) {
+                    request.addProperty("op", "click");
+                }
+                if (action.equals("hover")) {
+                    request.addProperty("op", "hover");
+                }
                 validateInfer(request, context);
             }
         } else {
             request.addProperty("timeoutMs", timeout);
         }
         JsonObject expected = optionalObject(step, "expect", context);
-        if (expected == null) expected = new JsonObject();
-        if (!action.endsWith("Event") && !action.endsWith("Semantic") && !expected.has("success")) expected.addProperty("success", true);
+        if (expected == null) {
+            expected = new JsonObject();
+        }
+        if (!action.endsWith("Event") && !action.endsWith("Semantic") && !expected.has("success")) {
+            expected.addProperty("success", true);
+        }
         return new ScenarioStep.Operation(action, request, expected, timeout);
     }
 
@@ -272,7 +298,9 @@ public final class ScenarioParser {
             throw new ScenarioFormatException(context + ": " + op + " requires a selector");
         }
         for (String key : List.of("kind", "sprite", "item", "narration", "type", "inventory", "accepts", "material", "fluid", "background", "labelKey", "text", "id", "path")) {
-            if (body.has(key)) requiredString(body, key, context);
+            if (body.has(key)) {
+                requiredString(body, key, context);
+            }
         }
         if (body.has("inventory") && !List.of("menu", "player").contains(body.get("inventory").getAsString())) {
             throw new ScenarioFormatException(context + ": invalid inventory");
@@ -295,7 +323,9 @@ public final class ScenarioParser {
         if (action.equals("resize")) {
             only(body, context, "width", "height", "guiScale");
             for (String key : List.of("width", "height", "guiScale")) {
-                if (requiredInt(body, key, context) < 1) throw new ScenarioFormatException(context + ": invalid " + key);
+                if (requiredInt(body, key, context) < 1) {
+                    throw new ScenarioFormatException(context + ": invalid " + key);
+                }
             }
         } else {
             String op = requiredString(body, "op", context);
@@ -303,11 +333,15 @@ public final class ScenarioParser {
                 only(body, context, "op", "autoResumeMs");
                 if (body.has("autoResumeMs")) {
                     int ms = requiredInt(body, "autoResumeMs", context);
-                    if (ms < 1 || ms > 120000) throw new ScenarioFormatException(context + ": autoResumeMs must be 1..120000");
+                    if (ms < 1 || ms > 120000) {
+                        throw new ScenarioFormatException(context + ": autoResumeMs must be 1..120000");
+                    }
                 }
             } else {
                 only(body, context, "op");
-                if (!List.of("step", "resume", "status").contains(op)) throw new ScenarioFormatException(context + ": unknown frame operation");
+                if (!List.of("step", "resume", "status").contains(op)) {
+                    throw new ScenarioFormatException(context + ": unknown frame operation");
+                }
             }
         }
     }
@@ -319,8 +353,12 @@ public final class ScenarioParser {
         readLimit(body, context, "maxBytes", 256, 67_108_864);
         readLimit(body, context, "maxDepth", 1, 256);
         readLimit(body, context, "maxNodes", 1, 1_000_000);
-        if (body.has("player")) requiredString(body, "player", context);
-        if (body.has("dimension")) requiredString(body, "dimension", context);
+        if (body.has("player")) {
+            requiredString(body, "player", context);
+        }
+        if (body.has("dimension")) {
+            requiredString(body, "dimension", context);
+        }
         switch (requiredString(body, "target", context)) {
             case "gametest" -> only(body, context, "target", "maxBytes", "maxDepth", "maxNodes");
             case "recipe" -> {
@@ -337,22 +375,29 @@ public final class ScenarioParser {
             case "world" -> only(body, context, "target", "fields", "maxBytes", "maxDepth", "maxNodes", "player", "dimension");
             case "blockEntity" -> {
                 only(body, context, "target", "fields", "maxBytes", "maxDepth", "maxNodes", "player", "dimension", "x", "y", "z");
-                for (String axis : List.of("x", "y", "z")) requiredInt(body, axis, context);
+                for (String axis : List.of("x", "y", "z")) {
+                    requiredInt(body, axis, context);
+                }
             }
             case "entity" -> {
                 only(body, context, "target", "fields", "maxBytes", "maxDepth", "maxNodes", "player", "dimension", "entity", "entityId");
                 if (body.has("entity") == body.has("entityId")) {
                     throw new ScenarioFormatException(context + ": specify exactly one of entity and entityId");
                 }
-                if (body.has("entity")) requiredString(body, "entity", context);
-                else requiredInt(body, "entityId", context);
+                if (body.has("entity")) {
+                    requiredString(body, "entity", context);
+                } else {
+                    requiredInt(body, "entityId", context);
+                }
             }
             default -> throw new ScenarioFormatException(context + ": unknown server read target");
         }
     }
 
     private static void readLimit(JsonObject body, String context, String key, int min, int max) {
-        if (!body.has(key)) return;
+        if (!body.has(key)) {
+            return;
+        }
         int value = requiredInt(body, key, context);
         if (value < min || value > max) {
             throw new ScenarioFormatException(context + ": " + key + " must be " + min + ".." + max);
@@ -362,12 +407,16 @@ public final class ScenarioParser {
     private static void only(JsonObject body, String context, String... keys) {
         List<String> allowed = List.of(keys);
         for (String key : body.keySet()) {
-            if (!allowed.contains(key)) throw new ScenarioFormatException(context + ": unexpected argument " + key);
+            if (!allowed.contains(key)) {
+                throw new ScenarioFormatException(context + ": unexpected argument " + key);
+            }
         }
     }
 
     private static SnapshotDiff.Rect rectangle(JsonElement value, String context) {
-        if (!value.isJsonObject()) throw new ScenarioFormatException(context + " must be a rectangle");
+        if (!value.isJsonObject()) {
+            throw new ScenarioFormatException(context + " must be a rectangle");
+        }
         JsonObject rect = value.getAsJsonObject();
         return new SnapshotDiff.Rect(requiredInt(rect, "x", context), requiredInt(rect, "y", context),
                 requiredInt(rect, "width", context), requiredInt(rect, "height", context));
@@ -389,7 +438,9 @@ public final class ScenarioParser {
             SnapshotDiff.Rect region = step.has("region") ? rectangle(step.get("region"), context + ".region") : null;
             List<SnapshotDiff.Rect> masks = new ArrayList<>();
             if (step.has("masks")) {
-                if (!step.get("masks").isJsonArray()) throw new ScenarioFormatException(context + ".masks must be an array");
+                if (!step.get("masks").isJsonArray()) {
+                    throw new ScenarioFormatException(context + ".masks must be an array");
+                }
                 for (JsonElement value : step.getAsJsonArray("masks")) {
                     masks.add(rectangle(value, context + ".masks[" + masks.size() + "]"));
                 }

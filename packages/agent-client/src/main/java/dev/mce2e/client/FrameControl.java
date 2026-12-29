@@ -1,5 +1,6 @@
 package dev.mce2e.client;
 
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import dev.mce2e.protocol.BridgeException;
 import dev.mce2e.protocol.BridgeHttpServer;
@@ -25,7 +26,7 @@ public final class FrameControl {
 
     static void register(BridgeHttpServer server, MainThreadExecutor mainThread) {
         server.register("POST", "/frame", request -> {
-            var reply = mainThread.call(() -> submit(request));
+            CompletableFuture<Map<String, Object>> reply = mainThread.call(() -> submit(request));
             try {
                 return reply.get(Protocol.CLIENT_TIMEOUT_MS, TimeUnit.MILLISECONDS);
             } catch (TimeoutException e) {
@@ -42,7 +43,7 @@ public final class FrameControl {
     }
 
     private static CompletableFuture<Map<String, Object>> submit(JsonObject request) {
-        var op = request.get("op");
+        JsonElement op = request.get("op");
         if (op == null || !op.isJsonPrimitive() || !op.getAsJsonPrimitive().isString()
                 || !Set.of("op", "autoResumeMs").containsAll(request.keySet())
                 || (request.has("autoResumeMs") && !op.getAsString().equals("pause"))) {
@@ -54,13 +55,19 @@ public final class FrameControl {
             case "resume" -> resume();
             case "pause" -> {
                 int millis = Observation.positiveInt(request, "autoResumeMs", 30_000, 120_000);
-                if (pending != null) return CompletableFuture.completedFuture(result(false, "step_pending"));
+                if (pending != null) {
+                    return CompletableFuture.completedFuture(result(false, "step_pending"));
+                }
                 paused = true;
                 deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(millis);
             }
             case "step" -> {
-                if (!paused) return CompletableFuture.completedFuture(result(false, "not_paused"));
-                if (pending != null) return CompletableFuture.completedFuture(result(false, "step_pending"));
+                if (!paused) {
+                    return CompletableFuture.completedFuture(result(false, "not_paused"));
+                }
+                if (pending != null) {
+                    return CompletableFuture.completedFuture(result(false, "step_pending"));
+                }
                 pending = new CompletableFuture<>();
                 return pending;
             }
@@ -88,15 +95,23 @@ public final class FrameControl {
             firstFrame = false;
             ClientRuntime.logStartup("first-frame");
         }
-        if (!paused) return false;
-        if (!normalTick) resume();
+        if (!paused) {
+            return false;
+        }
+        if (!normalTick) {
+            resume();
+        }
         expire();
         return paused && pending == null;
     }
 
     private static void expire() {
-        if (pending != null && pending.isCancelled()) pending = null;
-        if (paused && deadline - System.nanoTime() <= 0) resume();
+        if (pending != null && pending.isCancelled()) {
+            pending = null;
+        }
+        if (paused && deadline - System.nanoTime() <= 0) {
+            resume();
+        }
     }
 
     private static void resume() {

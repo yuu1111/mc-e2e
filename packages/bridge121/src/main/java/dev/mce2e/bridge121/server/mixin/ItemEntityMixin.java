@@ -17,15 +17,21 @@ abstract class ItemEntityMixin {
 
     @Inject(method = "playerTouch", at = @At("HEAD"))
     private void mce2e$before(Player player, CallbackInfo ci) {
-        if (player instanceof ServerPlayer) mce2e$original = ((ItemEntity) (Object) this).getItem().copy();
+        if (player instanceof ServerPlayer) {
+            mce2e$original = ((ItemEntity) (Object) this).getItem().copy();
+        }
     }
 
     @Inject(method = "playerTouch", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/world/entity/player/Player;take(Lnet/minecraft/world/entity/Entity;I)V"))
     private void mce2e$pickup(Player player, CallbackInfo ci) {
-        if (!(player instanceof ServerPlayer)) return;
+        if (!(player instanceof ServerPlayer)) {
+            return;
+        }
         int count = mce2e$original.getCount() - ((ItemEntity) (Object) this).getItem().getCount();
-        if (count > 0) ServerEventSink.pickup(player, mce2e$original.getItem(), count);
+        if (count > 0) {
+            ServerEventSink.pickup(player, mce2e$original.getItem(), count);
+        }
     }
 
 }

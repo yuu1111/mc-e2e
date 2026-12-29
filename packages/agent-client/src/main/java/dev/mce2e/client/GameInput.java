@@ -3,6 +3,7 @@ package dev.mce2e.client;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.mojang.blaze3d.platform.InputConstants;
+import com.mojang.blaze3d.platform.Window;
 import dev.mce2e.protocol.BridgeException;
 import dev.mce2e.protocol.Protocol;
 import java.util.Locale;
@@ -32,9 +33,13 @@ final class GameInput {
     private record Pending(long deadline, BooleanSupplier release, JsonObject result, CompletableFuture<JsonObject> done) {}
 
     static long timeoutMs(JsonObject body) {
-        if (!body.has("timeoutMs")) return 30_000L;
+        if (!body.has("timeoutMs")) {
+            return 30_000L;
+        }
         double timeout = number(body, "timeoutMs");
-        if (timeout < 1 || timeout > 120_000 || timeout != (int) timeout) throw invalid("Expected 1..120000 ms");
+        if (timeout < 1 || timeout > 120_000 || timeout != (int) timeout) {
+            throw invalid("Expected 1..120000 ms");
+        }
         return (long) timeout;
     }
 
@@ -43,7 +48,9 @@ final class GameInput {
         Minecraft mc = Minecraft.getInstance();
         CompletableFuture<JsonObject> done = new CompletableFuture<>();
         mc.execute(() -> {
-            if (done.isDone()) return;
+            if (done.isDone()) {
+                return;
+            }
             try {
                 dispatch(mc, body, done);
             } catch (RuntimeException ex) {
@@ -60,7 +67,9 @@ final class GameInput {
             Thread.currentThread().interrupt();
             throw BridgeException.internal("Interrupted while waiting for client input");
         } catch (ExecutionException e) {
-            if (e.getCause() instanceof RuntimeException ex) throw ex;
+            if (e.getCause() instanceof RuntimeException ex) {
+                throw ex;
+            }
             throw BridgeException.internal("Client input failed");
         }
     }
@@ -68,7 +77,7 @@ final class GameInput {
     static void tick(Minecraft mc) {
         tick++;
         if (drag != null) {
-            var active = drag;
+            Drag active = drag;
             try {
                 active.advance(mc);
             } catch (RuntimeException ex) {
@@ -78,7 +87,9 @@ final class GameInput {
             return;
         }
         Pending current = pending;
-        if (current == null || (tick < current.deadline && !current.done.isCancelled())) return;
+        if (current == null || (tick < current.deadline && !current.done.isCancelled())) {
+            return;
+        }
         pending = null;
         try {
             current.release.getAsBoolean();
@@ -93,7 +104,9 @@ final class GameInput {
     }
 
     private static void dispatch(Minecraft mc, JsonObject body, CompletableFuture<JsonObject> done) {
-        if (busy() || Navigation.busy()) throw BridgeException.conflict("INPUT_BUSY", "Another input is active");
+        if (busy() || Navigation.busy()) {
+            throw BridgeException.conflict("INPUT_BUSY", "Another input is active");
+        }
         boolean mouse = switch (string(body, "action", "key")) {
             case "key" -> false;
             case "mouse" -> true;
@@ -101,26 +114,36 @@ final class GameInput {
         };
         String mode = string(body, "mode", mouse ? "click" : "press");
         boolean typing = !mouse && "type".equals(string(body, "key", null));
-        if (body.has("text") && !typing) throw invalid("text requires key type");
+        if (body.has("text") && !typing) {
+            throw invalid("text requires key type");
+        }
         if (mouse && mode.equals("drag")) {
             startDrag(mc, body, done);
             return;
         }
-        if (body.has("points")) throw invalid("points requires mouse drag");
+        if (body.has("points")) {
+            throw invalid("points requires mouse drag");
+        }
         int ticks = switch (mode) {
             case "press", "release" -> 0;
             case "click" -> {
-                if (!mouse) throw invalid("click requires mouse");
+                if (!mouse) {
+                    throw invalid("click requires mouse");
+                }
                 yield 0;
             }
             case "hold" -> {
                 double value = number(body, "ticks");
-                if (value < 1 || value > MAX_TICKS || value != (int) value) throw invalid("Expected 1 to " + MAX_TICKS + " whole ticks");
+                if (value < 1 || value > MAX_TICKS || value != (int) value) {
+                    throw invalid("Expected 1 to " + MAX_TICKS + " whole ticks");
+                }
                 yield (int) value;
             }
             default -> throw invalid("Unsupported input mode");
         };
-        if (ticks == 0 && body.has("ticks")) throw invalid("ticks requires hold");
+        if (ticks == 0 && body.has("ticks")) {
+            throw invalid("ticks requires hold");
+        }
 
         JsonObject result = new JsonObject();
         result.addProperty("mode", mode);
@@ -130,8 +153,12 @@ final class GameInput {
                 throw invalid("key type requires press without modifiers or repeat");
             }
             String text = string(body, "text", null);
-            if (text.isEmpty()) throw invalid("Expected non-empty text");
-            if (screen == null) throw BridgeException.conflict(Protocol.NO_SCREEN, "Typing requires a GUI");
+            if (text.isEmpty()) {
+                throw invalid("Expected non-empty text");
+            }
+            if (screen == null) {
+                throw BridgeException.conflict(Protocol.NO_SCREEN, "Typing requires a GUI");
+            }
             mc.keyboardHandler.textInput(mc.getWindow().handle(), text);
             result.addProperty("key", "type");
             result.addProperty("ticks", 0);
@@ -146,7 +173,9 @@ final class GameInput {
             if (mc.player == null || mc.level == null) {
                 throw BridgeException.conflict(Protocol.NO_SCREEN, "No screen or player is available");
             }
-            if (!mode.equals("release")) ticks = Math.max(1, ticks);
+            if (!mode.equals("release")) {
+                ticks = Math.max(1, ticks);
+            }
         }
         result.addProperty("ticks", ticks);
         boolean handled = mode.equals("release") ? input.release.getAsBoolean() : input.press.getAsBoolean();
@@ -154,7 +183,9 @@ final class GameInput {
         if (ticks > 0) {
             pending = new Pending(tick + ticks, input.release, result, done);
         } else {
-            if (mode.equals("click")) input.release.getAsBoolean();
+            if (mode.equals("click")) {
+                input.release.getAsBoolean();
+            }
             finish(mc, result, done);
         }
     }
@@ -162,7 +193,7 @@ final class GameInput {
     private record Input(BooleanSupplier press, BooleanSupplier release) {}
 
     static void moveCursor(Minecraft mc, Screen screen, double x, double y) {
-        var window = mc.getWindow();
+        Window window = mc.getWindow();
         mc.setLastInputType(InputType.MOUSE);
         mc.mouseHandler.setIgnoreFirstMove();
         mc.mouseHandler.onMove(window.handle(), x * window.getScreenWidth() / window.getGuiScaledWidth(),
@@ -174,14 +205,18 @@ final class GameInput {
     private static MouseButtonEvent point(Screen screen, JsonObject p, MouseButtonInfo info) {
         double x = number(p, "x");
         double y = number(p, "y");
-        if (x < 0 || y < 0 || x >= screen.width || y >= screen.height) throw invalid("Outside GUI bounds");
+        if (x < 0 || y < 0 || x >= screen.width || y >= screen.height) {
+            throw invalid("Outside GUI bounds");
+        }
         return new MouseButtonEvent(x, y, info);
     }
 
     private static void startDrag(Minecraft mc, JsonObject body, CompletableFuture<JsonObject> done) {
         Screen screen = mc.gui.screen();
-        if (screen == null) throw BridgeException.conflict(Protocol.NO_SCREEN, "Drag requires a GUI");
-        var points = body.get("points");
+        if (screen == null) {
+            throw BridgeException.conflict(Protocol.NO_SCREEN, "Drag requires a GUI");
+        }
+        JsonElement points = body.get("points");
         if (points == null || !points.isJsonArray() || points.getAsJsonArray().isEmpty()) {
             throw invalid("Expected drag points");
         }
@@ -191,18 +226,24 @@ final class GameInput {
             throw invalid("Expected whole ticks per point and at most " + MAX_TICKS + " ticks total");
         }
         String name = string(body, "button", "left");
-        var info = new MouseButtonInfo(button(name), ClientBridge.parseModifiers(body));
-        var path = new MouseButtonEvent[count + 1];
+        MouseButtonInfo info = new MouseButtonInfo(button(name), ClientBridge.parseModifiers(body));
+        MouseButtonEvent[] path = new MouseButtonEvent[count + 1];
         path[0] = point(screen, body, info);
         for (int i = 0; i < count; i++) {
-            var p = points.getAsJsonArray().get(i);
-            if (!p.isJsonObject()) throw invalid("Expected drag point {x,y}");
+            JsonElement p = points.getAsJsonArray().get(i);
+            if (!p.isJsonObject()) {
+                throw invalid("Expected drag point {x,y}");
+            }
             path[i + 1] = point(screen, p.getAsJsonObject(), info);
         }
         moveCursor(mc, screen, path[0].x(), path[0].y());
-        if (mc.gui.screen() != screen) throw BridgeException.conflict("DRAG_CANCELLED", "Screen changed before drag");
+        if (mc.gui.screen() != screen) {
+            throw BridgeException.conflict("DRAG_CANCELLED", "Screen changed before drag");
+        }
         if (!mouseClicked(screen, path[0])) {
-            if (mc.gui.screen() == screen) mouseReleased(screen, path[0]);
+            if (mc.gui.screen() == screen) {
+                mouseReleased(screen, path[0]);
+            }
             throw BridgeException.unprocessable(Protocol.NOT_CLICKABLE, "Drag start not handled");
         }
         drag = new Drag(screen, path, (int) interval, tick, done);
@@ -216,21 +257,29 @@ final class GameInput {
             if (done.isCancelled() || mc.gui.screen() != screen) {
                 drag = null;
                 done.completeExceptionally(BridgeException.conflict("DRAG_CANCELLED", "Screen changed during drag"));
-                if (mc.gui.screen() == screen) mouseReleased(screen, path[(elapsed - 1) / interval]);
+                if (mc.gui.screen() == screen) {
+                    mouseReleased(screen, path[(elapsed - 1) / interval]);
+                }
                 return;
             }
-            if (elapsed % interval != 0) return;
-            var current = path[index];
-            var previous = path[index - 1];
+            if (elapsed % interval != 0) {
+                return;
+            }
+            MouseButtonEvent current = path[index];
+            MouseButtonEvent previous = path[index - 1];
             try {
                 moveCursor(mc, screen, current.x(), current.y());
                 if (mc.gui.screen() == screen) {
                     ScreenInput.mouseDragged(screen, current, current.x() - previous.x(), current.y() - previous.y());
                 }
-                if (mc.gui.screen() != screen) throw BridgeException.conflict("DRAG_CANCELLED", "Screen changed during drag");
-                if (index < path.length - 1) return;
+                if (mc.gui.screen() != screen) {
+                    throw BridgeException.conflict("DRAG_CANCELLED", "Screen changed during drag");
+                }
+                if (index < path.length - 1) {
+                    return;
+                }
                 drag = null;
-                var result = new JsonObject();
+                JsonObject result = new JsonObject();
                 result.addProperty("mode", "drag");
                 result.addProperty("points", index);
                 result.addProperty("ticks", elapsed);
@@ -240,7 +289,9 @@ final class GameInput {
                 done.completeExceptionally(ex);
                 if (drag != null) {
                     drag = null;
-                    if (mc.gui.screen() == screen) mouseReleased(screen, current);
+                    if (mc.gui.screen() == screen) {
+                        mouseReleased(screen, current);
+                    }
                 }
             }
         }
@@ -273,14 +324,20 @@ final class GameInput {
         if (screen != null) {
             double x = number(body, "x");
             double y = number(body, "y");
-            if (x < 0 || y < 0 || x >= screen.width || y >= screen.height) throw invalid("Outside GUI bounds");
+            if (x < 0 || y < 0 || x >= screen.width || y >= screen.height) {
+                throw invalid("Outside GUI bounds");
+            }
             MouseButtonEvent event = new MouseButtonEvent(x, y, new MouseButtonInfo(button, modifiers));
             moveCursor(mc, screen, x, y);
-            if (mc.gui.screen() != screen) throw BridgeException.conflict("SCREEN_CHANGED", "Screen changed before mouse input");
+            if (mc.gui.screen() != screen) {
+                throw BridgeException.conflict("SCREEN_CHANGED", "Screen changed before mouse input");
+            }
             press = () -> mouseClicked(screen, event);
             release = () -> mc.gui.screen() == screen && mouseReleased(screen, event);
         } else {
-            if (body.has("x") || body.has("y")) throw invalid("HUD mouse input uses the crosshair");
+            if (body.has("x") || body.has("y")) {
+                throw invalid("HUD mouse input uses the crosshair");
+            }
             InputConstants.Key key = InputConstants.Type.MOUSE.getOrCreate(button);
             press = () -> {
                 KeyMapping.set(key, true);
@@ -328,8 +385,11 @@ final class GameInput {
                 return true;
             };
             release = () -> {
-                if (mc.gui.screen() == null) mc.keyboardHandler.keyPress(window, InputConstants.RELEASE, up);
-                else KeyMapping.set(InputConstants.getKey(up), false);
+                if (mc.gui.screen() == null) {
+                    mc.keyboardHandler.keyPress(window, InputConstants.RELEASE, up);
+                } else {
+                    KeyMapping.set(InputConstants.getKey(up), false);
+                }
                 return true;
             };
         }
@@ -346,7 +406,9 @@ final class GameInput {
 
     private static String string(JsonObject body, String field, String fallback) {
         JsonElement value = body.get(field);
-        if (value == null && fallback != null) return fallback;
+        if (value == null && fallback != null) {
+            return fallback;
+        }
         if (value == null || !value.isJsonPrimitive() || !value.getAsJsonPrimitive().isString()) {
             throw invalid("Expected string: " + field);
         }
@@ -356,7 +418,9 @@ final class GameInput {
     private static double number(JsonObject body, String field) {
         JsonElement value = body.get(field);
         if (value == null || !value.isJsonPrimitive() || !value.getAsJsonPrimitive().isNumber()
-                || !Double.isFinite(value.getAsDouble())) throw invalid("Expected number: " + field);
+                || !Double.isFinite(value.getAsDouble())) {
+            throw invalid("Expected number: " + field);
+        }
         return value.getAsDouble();
     }
 

@@ -16,6 +16,7 @@ import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 
 final class BuildFreshness {
     private static final String REBUILD = "Run ./gradlew build :packages:runner-cli:runnerJar";
@@ -46,7 +47,11 @@ final class BuildFreshness {
     }
 
     private static Path direct(Path root, String side) {
-        if (side.startsWith("bridge121/")) return root.resolve("packages/bridge121/build/direct").resolve(side.substring(10));
+        int separator = side.indexOf('/');
+        if (separator >= 0) {
+            return root.resolve("packages/" + side.substring(0, separator) + "/build/direct")
+                    .resolve(side.substring(separator + 1));
+        }
         String module = side.equals("fabric") ? "fabric" : "agent-" + side;
         return root.resolve("packages/" + module + "/build/direct");
     }
@@ -57,6 +62,7 @@ final class BuildFreshness {
             case "fabric" -> List.of("protocol", "agent-server", "agent-client", "fabric", "test-mod");
             case "server" -> List.of("protocol", "agent-server");
             case "runner" -> List.of("protocol", "scenario", "runner-cli");
+            case "bridge120/neoforge", "bridge120/fabric" -> List.of("protocol", "agent-client", "bridge120");
             case "bridge121/neoforge", "bridge121/fabric" -> List.of("protocol", "agent-client", "bridge121");
             default -> throw new IllegalArgumentException("Unknown build target");
         };
@@ -77,20 +83,29 @@ final class BuildFreshness {
                 include(digest, root, "packages/fabric/src/testMod");
                 include(digest, root, "packages/fabric/log4j2.xml");
             }
-            if (target.startsWith("bridge121/")) {
-                String loader = target.equals("bridge121/fabric") ? "fabric" : "neo";
+            boolean bridge = target.startsWith("bridge");
+            if (bridge) {
+                String base = "packages/" + target.substring(0, target.indexOf('/')) + "/";
+                String loader = target.endsWith("/fabric") ? "fabric" : "neo";
                 include(digest, root, "packages/bridge121/launch.gradle");
-                include(digest, root, "packages/bridge121/test-mod.gradle");
-                include(digest, root, "packages/bridge121/src/testMod");
-                include(digest, root, "packages/bridge121/src/" + (loader.equals("fabric") ? "testFabric" : "testNeo"));
-                include(digest, root, "packages/bridge121/src/" + loader);
-                include(digest, root, "packages/bridge121/" + loader + "/build.gradle");
+                include(digest, root, base + "test-mod.gradle");
+                include(digest, root, base + "src/testMod");
+                include(digest, root, base + "src/" + (loader.equals("fabric") ? "testFabric" : "testNeo"));
+                include(digest, root, base + "src/" + loader);
+                include(digest, root, base + loader + "/build.gradle");
+                if (target.startsWith("bridge120/")) {
+                    include(digest, root, base + "src/client");
+                    include(digest, root, base + "src/server");
+                    include(digest, root, base + loader + "/src/main");
+                }
                 if (loader.equals("fabric")) {
                     include(digest, root, "packages/fabric/log4j2.xml");
-                    include(digest, root, "packages/bridge121/build/direct/fabric/launch.cfg");
+                    include(digest, root, base + "build/direct/fabric/launch.cfg");
+                } else if (target.equals("bridge120/neoforge")) {
+                    include(digest, root, base + "build/direct/neoforge/mod-classes.txt");
                 }
             }
-            boolean pair = target.equals("fabric") || target.startsWith("bridge121/");
+            boolean pair = target.equals("fabric") || bridge;
             for (String file : pair ? List.of("client.args", "server.args") : List.of("launch.args")) {
                 Path args = direct(root, target).resolve(file);
                 digest.update(Files.readAllBytes(args));
@@ -102,8 +117,10 @@ final class BuildFreshness {
 
     private static void include(MessageDigest digest, Path root, String relative) throws IOException {
         Path input = root.resolve(relative);
-        if (Files.notExists(input)) return;
-        try (var files = Files.walk(input)) {
+        if (Files.notExists(input)) {
+            return;
+        }
+        try (Stream<Path> files = Files.walk(input)) {
             for (Path path : files.filter(Files::isRegularFile).sorted().toList()) {
                 digest.update(root.relativize(path).toString().replace(File.separatorChar, '/').getBytes(UTF_8));
                 digest.update((byte) 0);
@@ -114,7 +131,9 @@ final class BuildFreshness {
 
     private static void includeClasspath(MessageDigest digest, List<String> args) throws IOException {
         int index = args.indexOf("-classpath");
-        if (index < 0 || index + 1 >= args.size()) throw new IOException("Missing classpath");
+        if (index < 0 || index + 1 >= args.size()) {
+            throw new IOException("Missing classpath");
+        }
         String quoted = args.get(index + 1);
         if (quoted.length() < 2 || !quoted.startsWith("\"") || !quoted.endsWith("\"")) {
             throw new IOException("Unquoted classpath");
@@ -127,8 +146,10 @@ final class BuildFreshness {
             }
         }
         for (String entry : classpath.split(Pattern.quote(File.pathSeparator))) {
-            if (!entry.endsWith(".jar")) continue;
-            var attrs = Files.readAttributes(Path.of(entry), BasicFileAttributes.class);
+            if (!entry.endsWith(".jar")) {
+                continue;
+            }
+            BasicFileAttributes attrs = Files.readAttributes(Path.of(entry), BasicFileAttributes.class);
             digest.update((attrs.size() + ":" + attrs.lastModifiedTime() + "\n").getBytes(UTF_8));
         }
     }

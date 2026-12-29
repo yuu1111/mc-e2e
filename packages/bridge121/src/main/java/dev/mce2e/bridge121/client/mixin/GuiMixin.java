@@ -11,6 +11,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 abstract class GuiMixin {
     @Inject(method = "renderVignette", at = @At("HEAD"), cancellable = true)
     private void mce2e$skipWorldTint(CallbackInfo ci) {
-        if (ScreenshotService.replaying()) ci.cancel();
+        if (ScreenshotService.replaying()) {
+            ci.cancel();
+        }
     }
 }

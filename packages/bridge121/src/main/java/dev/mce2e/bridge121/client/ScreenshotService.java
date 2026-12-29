@@ -3,11 +3,13 @@ package dev.mce2e.bridge121.client;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.pipeline.TextureTarget;
 import com.mojang.blaze3d.platform.NativeImage;
+import com.mojang.blaze3d.platform.Window;
 import com.mojang.blaze3d.systems.RenderSystem;
 import dev.mce2e.protocol.BinaryResponse;
 import dev.mce2e.protocol.BridgeException;
 import dev.mce2e.protocol.Protocol;
 import dev.mce2e.protocol.ShotOptions;
+import dev.mce2e.protocol.snapshot.SnapshotDiff.Rect;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.security.MessageDigest;
@@ -98,9 +100,11 @@ public final class ScreenshotService {
     }
 
     public static void world() {
-        var request = pending;
-        if (!wants(request, "world")) return;
-        try (var image = Screenshot.takeScreenshot(Minecraft.getInstance().getMainRenderTarget())) {
+        Pending request = pending;
+        if (!wants(request, "world")) {
+            return;
+        }
+        try (NativeImage image = Screenshot.takeScreenshot(Minecraft.getInstance().getMainRenderTarget())) {
             save(request, "world", image);
         } catch (Exception e) {
             fail(request, e);
@@ -108,10 +112,12 @@ public final class ScreenshotService {
     }
 
     public static void ui(DeltaTracker timer, boolean normal) {
-        var request = pending;
-        if (!wants(request, "ui")) return;
-        var mc = Minecraft.getInstance();
-        var main = mc.getMainRenderTarget();
+        Pending request = pending;
+        if (!wants(request, "ui")) {
+            return;
+        }
+        Minecraft mc = Minecraft.getInstance();
+        RenderTarget main = mc.getMainRenderTarget();
         TextureTarget target = null;
         try {
             target = new TextureTarget(main.width, main.height, true, Minecraft.ON_OSX);
@@ -119,17 +125,22 @@ public final class ScreenshotService {
             target.clear(Minecraft.ON_OSX);
             target.bindWrite(true);
             uiTarget = target;
-            var gui = new GuiGraphics(mc, mc.renderBuffers().bufferSource());
-            var window = mc.getWindow();
+            GuiGraphics gui = new GuiGraphics(mc, mc.renderBuffers().bufferSource());
+            Window window = mc.getWindow();
             int x = (int) (mc.mouseHandler.xpos() * window.getGuiScaledWidth() / window.getScreenWidth());
             int y = (int) (mc.mouseHandler.ypos() * window.getGuiScaledHeight() / window.getScreenHeight());
-            if (normal && mc.level != null) mc.gui.render(gui, timer);
+            if (normal && mc.level != null) {
+                mc.gui.render(gui, timer);
+            }
             RenderSystem.clear(org.lwjgl.opengl.GL11.GL_DEPTH_BUFFER_BIT, Minecraft.ON_OSX);
             float delta = timer.getGameTimeDeltaTicks();
-            if (mc.getOverlay() != null) mc.getOverlay().render(gui, x, y, delta);
-            else if (mc.screen != null) LayerScreen.render(mc.screen, gui, x, y, delta);
+            if (mc.getOverlay() != null) {
+                mc.getOverlay().render(gui, x, y, delta);
+            } else if (mc.screen != null) {
+                LayerScreen.render(mc.screen, gui, x, y, delta);
+            }
             gui.flush();
-            try (var image = new NativeImage(main.width, main.height, false)) {
+            try (NativeImage image = new NativeImage(main.width, main.height, false)) {
                 RenderSystem.bindTexture(target.getColorTextureId());
                 image.downloadTexture(0, false);
                 image.flipY();
@@ -139,7 +150,9 @@ public final class ScreenshotService {
             fail(request, e);
         } finally {
             uiTarget = null;
-            if (target != null) target.destroyBuffers();
+            if (target != null) {
+                target.destroyBuffers();
+            }
             main.bindWrite(true);
         }
     }
@@ -150,14 +163,16 @@ public final class ScreenshotService {
     }
 
     private static void save(Pending request, String layer, NativeImage image) throws IOException {
-        var region = ScreenshotRegion.resolve(request.options.region(), image.getWidth(), image.getHeight());
+        Rect region = ScreenshotRegion.resolve(request.options.region(), image.getWidth(), image.getHeight());
         request.layers.put(layer, ScreenshotRegion.encode(image, region));
     }
 
     private static byte[] payload(Pending request) throws IOException {
-        if (!request.options.stage().equals("all")) return request.layers.get(request.options.stage());
-        var bytes = new ByteArrayOutputStream();
-        try (var zip = new ZipOutputStream(bytes)) {
+        if (!request.options.stage().equals("all")) {
+            return request.layers.get(request.options.stage());
+        }
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        try (ZipOutputStream zip = new ZipOutputStream(bytes)) {
             zip.setLevel(Deflater.NO_COMPRESSION);
             for (String layer : ShotOptions.LAYERS) {
                 zip.putNextEntry(new ZipEntry(layer + ".png"));
@@ -170,7 +185,9 @@ public final class ScreenshotService {
 
     void frame() {
         Pending current = pending;
-        if (current == null) return;
+        if (current == null) {
+            return;
+        }
         if (current.future.isDone()) {
             pending = null;
             return;
@@ -187,17 +204,17 @@ public final class ScreenshotService {
                     throw BridgeException.unprocessable(Protocol.SCREENSHOT_FAILED, "No " + layer + " render pass in this frame");
                 }
             }
-            var target = minecraft.getMainRenderTarget();
+            RenderTarget target = minecraft.getMainRenderTarget();
             int width = target.width;
             int height = target.height;
-            var region = ScreenshotRegion.resolve(current.options.region(), width, height);
+            Rect region = ScreenshotRegion.resolve(current.options.region(), width, height);
             if (wants(current, "final")) {
-                try (var image = Screenshot.takeScreenshot(target)) {
+                try (NativeImage image = Screenshot.takeScreenshot(target)) {
                     save(current, "final", image);
                 }
             }
             byte[] payload = payload(current);
-            var window = minecraft.getWindow();
+            Window window = minecraft.getWindow();
             int windowWidth = window.getWidth();
             int windowHeight = window.getHeight();
             int guiScale = (int) window.getGuiScale();

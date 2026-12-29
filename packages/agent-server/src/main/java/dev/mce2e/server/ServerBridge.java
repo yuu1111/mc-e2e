@@ -8,6 +8,7 @@ import dev.mce2e.protocol.BridgeException;
 import dev.mce2e.protocol.BridgeHttpServer;
 import dev.mce2e.protocol.MainThreadExecutor;
 import dev.mce2e.protocol.Protocol;
+import io.netty.channel.ChannelFuture;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -31,6 +32,7 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.levelgen.FlatLevelSource;
 import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
 import net.minecraft.world.level.levelgen.NoiseGeneratorSettings;
@@ -97,9 +99,9 @@ final class ServerBridge {
     }
 
     private static int gamePort(MinecraftServer server) {
-        var channels = ((dev.mce2e.server.mixin.ConnectionAccess) server.getConnection()).mce2e$channels();
+        List<ChannelFuture> channels = ((dev.mce2e.server.mixin.ConnectionAccess) server.getConnection()).mce2e$channels();
         synchronized (channels) {
-            for (var binding : channels) {
+            for (ChannelFuture binding : channels) {
                 if (binding.channel().localAddress() instanceof java.net.InetSocketAddress address) {
                     return address.getPort();
                 }
@@ -109,14 +111,20 @@ final class ServerBridge {
     }
 
     private static String worldType(ServerLevel level) {
-        var generator = level.getChunkSource().getGenerator();
+        ChunkGenerator generator = level.getChunkSource().getGenerator();
         if (generator instanceof FlatLevelSource flat) {
             return flat.settings().getBiome().is(net.minecraft.world.level.biome.Biomes.THE_VOID) ? "void" : "flat";
         }
         if (generator instanceof NoiseBasedChunkGenerator noise) {
-            if (noise.stable(NoiseGeneratorSettings.OVERWORLD)) return "normal";
-            if (noise.stable(NoiseGeneratorSettings.LARGE_BIOMES)) return "large_biomes";
-            if (noise.stable(NoiseGeneratorSettings.AMPLIFIED)) return "amplified";
+            if (noise.stable(NoiseGeneratorSettings.OVERWORLD)) {
+                return "normal";
+            }
+            if (noise.stable(NoiseGeneratorSettings.LARGE_BIOMES)) {
+                return "large_biomes";
+            }
+            if (noise.stable(NoiseGeneratorSettings.AMPLIFIED)) {
+                return "amplified";
+            }
         }
         return "custom";
     }
@@ -254,7 +262,7 @@ final class ServerBridge {
         }
         JsonObject gamerules = optionalObject(request, "gamerules");
         if (gamerules != null) {
-            var values = new LinkedHashMap<String, String>();
+            LinkedHashMap<String, String> values = new LinkedHashMap<String, String>();
             for (Map.Entry<String, JsonElement> entry : gamerules.entrySet()) {
                 Identifier id = Identifier.tryParse(entry.getKey());
                 if (id == null || id.getPath().isEmpty() || entry.getKey().startsWith(":")) {

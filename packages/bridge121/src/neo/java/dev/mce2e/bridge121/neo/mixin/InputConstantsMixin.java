@@ -11,6 +11,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 abstract class InputConstantsMixin {
     @Inject(method = "grabOrReleaseMouse", at = @At("HEAD"), cancellable = true)
     private static void mce2e$skipCursorChange(CallbackInfo ci) {
-        if (HiddenWindow.requested()) ci.cancel();
+        if (HiddenWindow.requested()) {
+            ci.cancel();
+        }
     }
 }

@@ -18,7 +18,9 @@ public record MachineState(int energy, int phase, int level, int page, boolean r
     }
 
     public MachineState tick() {
-        if (!running) return this;
+        if (!running) {
+            return this;
+        }
         return new MachineState(energy + level, phase + 1, level, page, phase + 1 < 10);
     }
 }

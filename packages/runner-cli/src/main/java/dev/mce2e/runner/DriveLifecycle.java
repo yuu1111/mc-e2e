@@ -4,6 +4,8 @@ import com.google.gson.JsonNull;
 import com.google.gson.JsonObject;
 import dev.mce2e.protocol.BridgeSettings;
 import dev.mce2e.protocol.Protocol;
+import dev.mce2e.runner.FixtureManager.PreparedFixture;
+import dev.mce2e.runner.ProfileManager.PreparedProfile;
 import dev.mce2e.scenario.Scenario;
 import dev.mce2e.scenario.WorldFixture;
 import dev.mce2e.scenario.WorldFixtureParser;
@@ -13,6 +15,7 @@ import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.util.LinkedHashMap;
+import java.util.stream.Stream;
 
 final class DriveLifecycle {
     private DriveLifecycle() {}
@@ -27,7 +30,7 @@ final class DriveLifecycle {
                                      RunnerOptions.Loader loader, boolean gradle, Path production, Path serverArgs, boolean testMod, String previous) throws IOException {
         Path profileDir = root.resolve("profile/drive").resolve(id);
         Path artifacts = root.resolve("artifacts/drive").resolve(id);
-        var options = new RunnerOptions(root, null, profileDir, artifacts, id, null, false,
+        RunnerOptions options = new RunnerOptions(root, null, profileDir, artifacts, id, null, false,
                 RunnerOptions.DEFAULT_STARTUP_TIMEOUT_MS, headless, null, false, gradle, production, serverArgs, testMod, loader);
         options.requireServerMode(dedicated);
         if (Files.exists(profileDir, LinkOption.NOFOLLOW_LINKS) || Files.exists(artifacts, LinkOption.NOFOLLOW_LINKS)) {
@@ -45,21 +48,21 @@ final class DriveLifecycle {
         Files.createDirectories(profileDir.getParent());
         Files.createDirectory(artifacts);
         Files.createDirectory(profileDir);
-        var profile = ProfileManager.prepare(profileDir);
+        PreparedProfile profile = ProfileManager.prepare(profileDir);
         if (previous != null) {
             Path source = root.resolve("profile/drive").resolve(previous).resolve("client/config");
             inheritConfig(source, profile.clientGameDir().resolve("config"));
         }
-        var mode = dedicated ? Scenario.ServerMode.DEDICATED : Scenario.ServerMode.INTEGRATED;
-        var prepared = fixture == null ? null : FixtureManager.prepare(fixture, options, profile, mode);
+        Scenario.ServerMode mode = dedicated ? Scenario.ServerMode.DEDICATED : Scenario.ServerMode.INTEGRATED;
+        PreparedFixture prepared = fixture == null ? null : FixtureManager.prepare(fixture, options, profile, mode);
         int clientPort = 0;
         int serverPort = 0;
         String clientToken = BridgeSettings.generateToken();
         String serverToken = BridgeSettings.generateToken();
-        var client = new BridgeClient(profile.clientGameDir().resolve(Protocol.CLIENT_DISCOVERY_FILE),
+        BridgeClient client = new BridgeClient(profile.clientGameDir().resolve(Protocol.CLIENT_DISCOVERY_FILE),
                 "client", clientPort, clientToken);
         Path serverDir = dedicated ? profile.serverGameDir() : profile.clientGameDir();
-        var server = new BridgeClient(serverDir.resolve(Protocol.SERVER_DISCOVERY_FILE), "server", serverPort, serverToken);
+        BridgeClient server = new BridgeClient(serverDir.resolve(Protocol.SERVER_DISCOVERY_FILE), "server", serverPort, serverToken);
         Process clientProcess = null;
         Process serverProcess = null;
         try {
@@ -70,7 +73,9 @@ final class DriveLifecycle {
                         DedicatedServerManager.bonusChest(fixture));
                 server.waitReady(options.startupTimeoutMs(), serverProcess,
                         serverDir.resolve("logs/latest.log"), profile.serverGradleLog());
-                if (!gradle) DriveOwnership.save(serverDir, "server", serverProcess, server.port(), serverToken);
+                if (!gradle) {
+                    DriveOwnership.save(serverDir, "server", serverProcess, server.port(), serverToken);
+                }
                 serverPort = server.port();
                 multiplayer = Protocol.HOST + ":" + DedicatedServerManager.gamePort(server);
             }
@@ -78,7 +83,9 @@ final class DriveLifecycle {
                     prepared == null ? null : prepared.quickPlayWorld(), multiplayer);
             client.waitReady(options.startupTimeoutMs(), clientProcess,
                     profile.clientGameDir().resolve("logs/latest.log"), profile.clientGradleLog());
-            if (!gradle) DriveOwnership.save(profile.clientGameDir(), "client", clientProcess, client.port(), clientToken);
+            if (!gradle) {
+                DriveOwnership.save(profile.clientGameDir(), "client", clientProcess, client.port(), clientToken);
+            }
             ProcessDiagnostics.phase(fixture == null ? "title" : "fixture");
             if (fixture == null) {
                 JsonObject title = new JsonObject();
@@ -89,7 +96,9 @@ final class DriveLifecycle {
                     try {
                         return JsonMatcher.matches(title, client.getState());
                     } catch (BridgeClient.BridgeCallException e) {
-                        if (!process.isAlive() || Thread.currentThread().isInterrupted()) throw e;
+                        if (!process.isAlive() || Thread.currentThread().isInterrupted()) {
+                            throw e;
+                        }
                         return false;
                     }
                 });
@@ -104,7 +113,9 @@ final class DriveLifecycle {
             result.addProperty("serverMode", dedicated ? "dedicated" : "integrated");
             result.addProperty("headless", headless);
             result.addProperty(gradle ? "clientLauncherPid" : "clientPid", clientProcess.pid());
-            if (dedicated) result.addProperty(gradle ? "serverLauncherPid" : "serverPid", serverProcess.pid());
+            if (dedicated) {
+                result.addProperty(gradle ? "serverLauncherPid" : "serverPid", serverProcess.pid());
+            }
             result.addProperty("profileDir", profileDir.toString());
             result.addProperty("artifactsDir", artifacts.toString());
             ProcessDiagnostics.check();
@@ -128,9 +139,11 @@ final class DriveLifecycle {
         if (!Files.isDirectory(source, LinkOption.NOFOLLOW_LINKS)) {
             throw new IOException("No client config directory: " + source);
         }
-        try (var paths = Files.walk(source)) {
+        try (Stream<Path> paths = Files.walk(source)) {
             for (Path file : paths.toList()) {
-                if (!Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)) continue;
+                if (!Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)) {
+                    continue;
+                }
                 Path target = destination.resolve(source.relativize(file));
                 Files.createDirectories(target.getParent());
                 Files.copy(file, target);
@@ -141,7 +154,9 @@ final class DriveLifecycle {
     static JsonObject stop(BridgeClient client, BridgeClient server, boolean dedicated) {
         boolean stopServer = dedicated && server != null;
         try {
-            if (client != null) client.postData("/quit", new JsonObject(), 10_000L);
+            if (client != null) {
+                client.postData("/quit", new JsonObject(), 10_000L);
+            }
         } finally {
             if (stopServer) {
                 JsonObject command = new JsonObject();

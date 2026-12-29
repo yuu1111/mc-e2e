@@ -12,11 +12,15 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 abstract class ScreenMixin {
     @Inject(method = "renderWithTooltip", at = @At("HEAD"))
     private void mce2e$begin(CallbackInfo ci) {
-        if (!ScreenshotService.replaying()) DrawCapture.begin((Screen) (Object) this);
+        if (!ScreenshotService.replaying()) {
+            DrawCapture.begin((Screen) (Object) this);
+        }
     }
 
     @Inject(method = "renderBlurredBackground", at = @At("HEAD"), cancellable = true)
     private void mce2e$blur(CallbackInfo ci) {
-        if (ScreenshotService.replaying()) ci.cancel();
+        if (ScreenshotService.replaying()) {
+            ci.cancel();
+        }
     }
 }

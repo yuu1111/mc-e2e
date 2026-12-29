@@ -52,12 +52,16 @@ final class ClientKeys {
 
     static KeyInput resolve(String name) {
         KeyInput key = KEYS.get(name.toLowerCase(Locale.ROOT));
-        if (key != null) return key;
+        if (key != null) {
+            return key;
+        }
         if (!name.isBlank() && name.indexOf(0) < 0) {
             int scan = SDLKeyboard.SDL_GetScancodeFromName(name);
             if (scan != 0) {
                 int code = SDLKeyboard.SDL_GetKeyFromScancode(scan, (short) 0, false);
-                if (code != 0) return new KeyInput(scan, code);
+                if (code != 0) {
+                    return new KeyInput(scan, code);
+                }
             }
         }
         throw BridgeException.badRequest(Protocol.UNKNOWN_KEY, "Unsupported key: " + name);

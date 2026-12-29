@@ -214,13 +214,17 @@ public final class StepExecutor {
             long end = -1;
             do {
                 JsonObject page = bridge.postData("/events", query, step.timeoutMs());
-                if (end < 0) end = page.get("latest").getAsLong();
+                if (end < 0) {
+                    end = page.get("latest").getAsLong();
+                }
                 if (page.get("dropped").getAsLong() > 0) {
                     throw new StepFailure("Event history lost: " + page.get("dropped"), null, null, details);
                 }
-                for (var entry : page.getAsJsonArray("events")) {
+                for (JsonElement entry : page.getAsJsonArray("events")) {
                     JsonObject event = entry.getAsJsonObject();
-                    if (event.get("seq").getAsLong() > end) break;
+                    if (event.get("seq").getAsLong() > end) {
+                        break;
+                    }
                     if (JsonMatcher.matches(step.expect(), event.get("data"))) {
                         details.put("event", event);
                         return true;
@@ -230,8 +234,11 @@ public final class StepExecutor {
             } while (query.get("after").getAsLong() < end);
             return false;
         };
-        if (step.action().equals("waitForEvent")) ConditionPoller.await(description, step.timeoutMs(), match);
-        else if (!match.getAsBoolean()) throw new StepFailure("Missing " + description, null, null, details);
+        if (step.action().equals("waitForEvent")) {
+            ConditionPoller.await(description, step.timeoutMs(), match);
+        } else if (!match.getAsBoolean()) {
+            throw new StepFailure("Missing " + description, null, null, details);
+        }
         return new Outcome(description, details);
     }
 
@@ -261,8 +268,12 @@ public final class StepExecutor {
     }
 
     private Outcome operation(ScenarioStep.Operation step) {
-        if (step.action().endsWith("Semantic")) return semantic(step);
-        if (step.action().equals("markEvents") || step.action().endsWith("Event")) return event(step);
+        if (step.action().endsWith("Semantic")) {
+            return semantic(step);
+        }
+        if (step.action().equals("markEvents") || step.action().endsWith("Event")) {
+            return event(step);
+        }
         String path = switch (step.action()) {
             case "waitForInferred", "assertInferred", "clickInferred", "hover" -> "/infer";
             case "assertServer" -> "/read";
@@ -276,7 +287,9 @@ public final class StepExecutor {
         };
         Map<String, Object> details = new LinkedHashMap<>();
         boolean serverQuery = step.action().equals("inspect") || step.action().equals("assertServer");
-        if (serverQuery) ensureServer(step.timeoutMs());
+        if (serverQuery) {
+            ensureServer(step.timeoutMs());
+        }
         if (serverQuery || step.action().equals("observe") || step.action().equals("waitForInferred")) {
             try {
                 ConditionPoller.await("observation " + step.expect(), step.timeoutMs(), () -> {
@@ -295,10 +308,14 @@ public final class StepExecutor {
                 request.remove("timeoutMs");
             }
             boolean ticks = path.equals("/record") && request.get("mode").getAsString().equals("ticks");
-            if (ticks) ensureServer(step.timeoutMs());
+            if (ticks) {
+                ensureServer(step.timeoutMs());
+            }
             JsonObject result = ticks ? TickRecording.capture(client, server, request, step.timeoutMs())
                     : client.postData(path, request, step.timeoutMs() + grace);
-            if (step.action().equals("record")) recording = !request.get("mode").getAsString().equals("stop");
+            if (step.action().equals("record")) {
+                recording = !request.get("mode").getAsString().equals("stop");
+            }
             details.put("result", result);
             if (!JsonMatcher.matches(step.expect(), result)) {
                 throw new StepFailure(step.action() + " expected=" + step.expect() + " reason=" + string(result, "reason"),
@@ -371,8 +388,12 @@ public final class StepExecutor {
         details.put("language", screenshot.header("x-mce2e-language"));
         SnapshotDiff.Options options = new SnapshotDiff.Options(step.channelThreshold(), step.maxDiffPixelRatio(),
                 step.region(), step.masks());
-        if (step.region() != null) details.put("region", step.region());
-        if (!step.masks().isEmpty()) details.put("masks", step.masks());
+        if (step.region() != null) {
+            details.put("region", step.region());
+        }
+        if (!step.masks().isEmpty()) {
+            details.put("masks", step.masks());
+        }
         try {
             options.validateDimensions(intHeader(screenshot, "x-mce2e-width"), intHeader(screenshot, "x-mce2e-height"));
         } catch (IllegalArgumentException e) {

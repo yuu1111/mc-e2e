@@ -7,6 +7,7 @@ import dev.mce2e.protocol.BinaryResponse;
 import dev.mce2e.protocol.BridgeException;
 import dev.mce2e.protocol.Protocol;
 import dev.mce2e.protocol.ShotOptions;
+import dev.mce2e.protocol.snapshot.SnapshotDiff.Rect;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.security.MessageDigest;
@@ -92,14 +93,18 @@ public final class ScreenshotService {
         Pending current = pending;
         if (current != null && !current.worldRequested && current.ready("world")) {
             current.worldRequested = true;
-            if (!current.all()) pending = null;
+            if (!current.all()) {
+                pending = null;
+            }
             readback(current, "world", minecraft.gameRenderer.mainRenderTarget());
         }
     }
 
     public static void beginUi() {
         Pending current = pending;
-        if (current == null || current.ui != null || !current.ready("ui")) return;
+        if (current == null || current.ui != null || !current.ready("ui")) {
+            return;
+        }
         try {
             RenderTarget main = Minecraft.getInstance().gameRenderer.mainRenderTarget();
             current.ui = new TextureTarget("mc-e2e UI", main.width, main.height, main.getColorTexture().getFormat(), null);
@@ -121,23 +126,33 @@ public final class ScreenshotService {
 
     void onRenderFramePost() {
         Pending current = pending;
-        if (current == null) return;
+        if (current == null) {
+            return;
+        }
         if (!current.future.isDone() && current.framesRemaining > 0) {
             current.framesRemaining--;
             return;
         }
         pending = null;
         try {
-            if (current.future.isDone()) return;
+            if (current.future.isDone()) {
+                return;
+            }
             if ((current.ready("world") && !current.worldRequested) || (current.ready("ui") && current.ui == null)) {
                 current.future.completeExceptionally(BridgeException.unprocessable(Protocol.SCREENSHOT_FAILED,
                         "No " + (current.ready("world") && !current.worldRequested ? "world" : "ui") + " render pass in this frame"));
                 return;
             }
-            if (current.ready("ui")) readback(current, "ui", current.ui);
-            if (current.ready("final")) readback(current, "final", minecraft.gameRenderer.mainRenderTarget());
+            if (current.ready("ui")) {
+                readback(current, "ui", current.ui);
+            }
+            if (current.ready("final")) {
+                readback(current, "final", minecraft.gameRenderer.mainRenderTarget());
+            }
         } finally {
-            if (current.ui != null) RenderSystem.queueFencedTask(current.ui::destroyBuffers);
+            if (current.ui != null) {
+                RenderSystem.queueFencedTask(current.ui::destroyBuffers);
+            }
         }
     }
 
@@ -154,17 +169,21 @@ public final class ScreenshotService {
         int width = target.width;
         int height = target.height;
         try {
-            var region = ScreenshotRegion.resolve(current.options.region(), width, height);
+            Rect region = ScreenshotRegion.resolve(current.options.region(), width, height);
             CompletableFuture<byte[]> png = new CompletableFuture<>();
             png.whenComplete((bytes, error) -> {
                 if (error != null) {
                     current.future.completeExceptionally(error);
                     return;
                 }
-                if (current.future.isDone()) return;
+                if (current.future.isDone()) {
+                    return;
+                }
                 try {
                     byte[] payload = current.accept(stage, bytes);
-                    if (payload == null) return;
+                    if (payload == null) {
+                        return;
+                    }
                     Map<String, String> headers = new LinkedHashMap<>();
                     headers.put("X-Mce2e-Protocol-Version", Protocol.VERSION);
                     headers.put("X-Mce2e-Stage", current.options.stage());
@@ -227,11 +246,15 @@ public final class ScreenshotService {
         }
 
         private synchronized byte[] accept(String stage, byte[] png) throws IOException {
-            if (!all()) return png;
+            if (!all()) {
+                return png;
+            }
             layers.put(stage, png);
-            if (layers.size() < ShotOptions.LAYERS.size()) return null;
-            var output = new ByteArrayOutputStream();
-            try (var zip = new ZipOutputStream(output)) {
+            if (layers.size() < ShotOptions.LAYERS.size()) {
+                return null;
+            }
+            ByteArrayOutputStream output = new ByteArrayOutputStream();
+            try (ZipOutputStream zip = new ZipOutputStream(output)) {
                 zip.setLevel(Deflater.NO_COMPRESSION);
                 for (String layer : ShotOptions.LAYERS) {
                     zip.putNextEntry(new ZipEntry(layer + ".png"));

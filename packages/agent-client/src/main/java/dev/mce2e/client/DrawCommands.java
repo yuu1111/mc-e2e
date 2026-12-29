@@ -44,7 +44,9 @@ final class DrawCommands {
     }
 
     void sprite(Identifier id) {
-        if (nextSprite == null) nextSprite = id;
+        if (nextSprite == null) {
+            nextSprite = id;
+        }
     }
 
     void fluid(Identifier id, Identifier sprite) {
@@ -58,9 +60,13 @@ final class DrawCommands {
         Identifier candidate = sprite != null && sprite.equals(stillSprite) ? fluid : null;
         fluid = null;
         stillSprite = null;
-        if (truncated || state.bounds() == null) return;
-        var entry = entry(state.bounds());
-        if (entry == null) return;
+        if (truncated || state.bounds() == null) {
+            return;
+        }
+        Map<String, Object> entry = entry(state.bounds());
+        if (entry == null) {
+            return;
+        }
         if (state instanceof ColoredRectangleRenderState rect) {
             entry.put("kind", "rect");
             entry.put("color", rect.col1());
@@ -71,14 +77,16 @@ final class DrawCommands {
             blit(entry, sprite, tile.color(), tile.u0(), tile.u1(), tile.v0(), tile.v1());
             entry.put("tileWidth", tile.tileWidth());
             entry.put("tileHeight", tile.tileHeight());
-            if (sprite != null) material(entry, sprite, candidate);
+            if (sprite != null) {
+                material(entry, sprite, candidate);
+            }
         } else {
             entry.put("kind", "gpu");
             entry.put("type", state.getClass().getName());
         }
         if (sprite != null) {
-            var previous = rows.get(sprite);
-            var bounds = state.bounds();
+            Row previous = rows.get(sprite);
+            ScreenRectangle bounds = state.bounds();
             boolean adjacent = previous != null && previous.continuesAt(bounds);
             boolean consecutive = background != null && sprite.toString().equals(background.get("sprite"));
             cell = adjacent ? previous.index + 1 : consecutive ? cell + 1 : 0;
@@ -91,9 +99,13 @@ final class DrawCommands {
     void picture(String type, ScreenRectangle bounds) {
         fluid = null;
         stillSprite = null;
-        if (truncated || bounds == null) return;
-        var entry = entry(bounds);
-        if (entry == null) return;
+        if (truncated || bounds == null) {
+            return;
+        }
+        Map<String, Object> entry = entry(bounds);
+        if (entry == null) {
+            return;
+        }
         entry.put("kind", "gpu");
         entry.put("type", type);
     }
@@ -109,15 +121,21 @@ final class DrawCommands {
                 || path.equals("mek_liquid/liquid") || path.equals("mek_liquid/steam")) {
             entry.put("material", "chemical");
         }
-        if (entry.containsKey("material")) attachBackground(entry);
+        if (entry.containsKey("material")) {
+            attachBackground(entry);
+        }
     }
 
     void item(Identifier item, int count, int x, int y, Matrix3x2fc pose, ScreenRectangle scissor) {
         fluid = null;
         stillSprite = null;
-        if (count <= 0) return;
-        var entry = transformed(new ScreenRectangle(x, y, 16, 16), pose, scissor);
-        if (entry == null) return;
+        if (count <= 0) {
+            return;
+        }
+        Map<String, Object> entry = transformed(new ScreenRectangle(x, y, 16, 16), pose, scissor);
+        if (entry == null) {
+            return;
+        }
         entry.put("kind", "item");
         entry.put("item", item.toString());
         entry.put("count", count);
@@ -138,28 +156,36 @@ final class DrawCommands {
     }
 
     void edit(String type, boolean focused, ScreenRectangle area, Matrix3x2fc pose, ScreenRectangle scissor) {
-        var entry = transformed(area, pose, scissor);
-        if (entry == null) return;
+        Map<String, Object> entry = transformed(area, pose, scissor);
+        if (entry == null) {
+            return;
+        }
         entry.put("kind", "edit");
         entry.put("type", type);
         entry.put("focused", focused);
     }
 
     private Map<String, Object> transformed(ScreenRectangle area, Matrix3x2fc pose, ScreenRectangle scissor) {
-        if (truncated) return null;
+        if (truncated) {
+            return null;
+        }
         ScreenRectangle bounds = area.transformMaxBounds(pose);
         return entry(scissor == null ? bounds : scissor.intersection(bounds));
     }
 
     private Map<String, Object> entry(ScreenRectangle area) {
-        if (area == null) return null;
+        if (area == null) {
+            return null;
+        }
         ScreenRectangle bounds = viewport.intersection(area);
-        if (bounds == null) return null;
+        if (bounds == null) {
+            return null;
+        }
         if (entries.size() >= LIMIT) {
             truncated = true;
             return null;
         }
-        var entry = new LinkedHashMap<String, Object>();
+        LinkedHashMap<String, Object> entry = new LinkedHashMap<String, Object>();
         entry.put("source", "inferred");
         entry.put("path", "draw/" + entries.size());
         entry.put("x", bounds.left());
@@ -174,7 +200,9 @@ final class DrawCommands {
                              float u0, float u1, float v0, float v1) {
         entry.put("kind", "sprite");
         entry.put("color", color);
-        if (sprite != null) entry.put("sprite", sprite.toString());
+        if (sprite != null) {
+            entry.put("sprite", sprite.toString());
+        }
         if (Float.isFinite(u0) && Float.isFinite(u1) && Float.isFinite(v0) && Float.isFinite(v1)) {
             entry.put("u0", u0);
             entry.put("u1", u1);

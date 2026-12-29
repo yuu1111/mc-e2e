@@ -31,20 +31,25 @@ class ProcessLauncherTest {
 
     @Test
     void legacyLaunchUsesCombinedAgentAndIntermediaryOnlyForProductionFabric() {
-        var runtime = GameRuntime.fromEnvironment(Map.of("MCE2E_MINECRAFT", "1.21.1"));
+        checkLegacyLaunch("1.21.1", "bridge121");
+        checkLegacyLaunch("1.20.1", "bridge120");
+    }
+
+    private void checkLegacyLaunch(String minecraft, String bridge) {
+        var runtime = GameRuntime.fromEnvironment(Map.of("MCE2E_MINECRAFT", minecraft));
         for (var loader : RunnerOptions.Loader.values()) {
             boolean fabric = loader == RunnerOptions.Loader.FABRIC;
             String module = fabric ? "fabric" : "neo";
             for (String side : List.of("Client", "Server")) {
-                assertEquals(":packages:bridge121:" + module + ":runBridge" + side, runtime.gradleTask(loader, side));
+                assertEquals(":packages:" + bridge + ":" + module + ":runBridge" + side, runtime.gradleTask(loader, side));
             }
-            Path libs = tempDir.resolve("packages/bridge121/" + module + "/build/libs");
-            assertEquals(libs.resolve("mce2e-1.21.1-" + module + "-4.5.6.jar"),
-                    GameRuntime.bridgeJar(tempDir, loader, "4.5.6"));
-            Path dev = libs.resolve("mce2e-test-1.21.1-" + module + ".jar");
-            assertEquals(dev, GameRuntime.bridgeTestJar(tempDir, loader, false));
-            assertEquals(fabric ? libs.resolve("mce2e-test-1.21.1-fabric-intermediary.jar") : dev,
-                    GameRuntime.bridgeTestJar(tempDir, loader, true));
+            Path libs = tempDir.resolve("packages/" + bridge + "/" + module + "/build/libs");
+            assertEquals(libs.resolve("mce2e-" + minecraft + "-" + module + "-4.5.6.jar"),
+                    runtime.bridgeJar(tempDir, loader, "4.5.6"));
+            Path dev = libs.resolve("mce2e-test-" + minecraft + "-" + module + ".jar");
+            assertEquals(dev, runtime.bridgeTestJar(tempDir, loader, false));
+            assertEquals(fabric ? libs.resolve("mce2e-test-" + minecraft + "-fabric-intermediary.jar") : dev,
+                    runtime.bridgeTestJar(tempDir, loader, true));
         }
     }
 
@@ -71,9 +76,9 @@ class ProcessLauncherTest {
             for (String side : List.of("client", "server")) {
                 Files.writeString(current.resolve(side + ".args"), "current");
                 Path args = Files.createFile(dir.resolve(side + ".args"));
-                assertThrows(IOException.class, () -> GameRuntime.bridgeArguments(tempDir, loader, side));
+                assertThrows(IOException.class, () -> GameRuntime.MC121.bridgeArguments(tempDir, loader, side));
                 Files.writeString(args, "legacy");
-                assertEquals(args, GameRuntime.bridgeArguments(tempDir, loader, side));
+                assertEquals(args, GameRuntime.MC121.bridgeArguments(tempDir, loader, side));
             }
         }
     }

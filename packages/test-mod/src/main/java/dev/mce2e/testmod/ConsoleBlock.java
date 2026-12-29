@@ -16,7 +16,9 @@ final class ConsoleBlock extends Block {
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos,
                                                Player player, BlockHitResult hit) {
-        if (level.isClientSide()) ConsoleScreen.open();
+        if (level.isClientSide()) {
+            ConsoleScreen.open();
+        }
         return InteractionResult.SUCCESS;
     }
 }

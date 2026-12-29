@@ -30,24 +30,32 @@ public final class BlockPlacement {
                 || !(context.getItemInHand().getItem() instanceof BlockItem item) || ACTIVE.isBound()) {
             return action.get();
         }
-        var placement = new BlockPlacement(level, context.getClickedPos(), item);
-        var result = ScopedValue.where(ACTIVE, placement).call(action::get);
-        if (result.consumesAction()) placement.before.forEach(placement::confirm);
+        BlockPlacement placement = new BlockPlacement(level, context.getClickedPos(), item);
+        InteractionResult result = ScopedValue.where(ACTIVE, placement).call(action::get);
+        if (result.consumesAction()) {
+            placement.before.forEach(placement::confirm);
+        }
         return result;
     }
 
     public static void beforeWrite(Level level, BlockPos pos) {
-        if (!ACTIVE.isBound()) return;
-        var placement = ACTIVE.get();
+        if (!ACTIVE.isBound()) {
+            return;
+        }
+        BlockPlacement placement = ACTIVE.get();
         if (placement.level == level) {
             placement.before.computeIfAbsent(pos.immutable(), level::getBlockState);
         }
     }
 
     private void confirm(BlockPos pos, BlockState original) {
-        if (!level.hasChunkAt(pos)) return;
-        var current = level.getBlockState(pos);
-        if (current == original || current.isAir()) return;
+        if (!level.hasChunkAt(pos)) {
+            return;
+        }
+        BlockState current = level.getBlockState(pos);
+        if (current == original || current.isAir()) {
+            return;
+        }
         if (original.isAir() || original.canBeReplaced()
                 || (clicked.equals(pos) && original.is(item.getBlock()) && current.is(item.getBlock()))) {
             ServerEventSink.placed(pos, current);

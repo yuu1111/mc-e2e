@@ -11,10 +11,10 @@ final class GameTestRead {
     private GameTestRead() {}
 
     static Map<String, ?> list(MinecraftServer server, NbtProjection projection) {
-        var tests = new ListTag();
+        ListTag tests = new ListTag();
         GameTestRegistry.getAllTestFunctions().stream()
                 .map(test -> test.testName()).sorted().forEach(id -> tests.add(StringTag.valueOf(id)));
-        var state = new CompoundTag();
+        CompoundTag state = new CompoundTag();
         state.putInt("matches", tests.size());
         state.put("tests", tests);
         return projection.success(projection.project(state));

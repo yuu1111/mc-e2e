@@ -23,7 +23,8 @@ application {
 def multiverBuild = new File(gradle.includedBuild('mc-multiver').projectDir, 'packages/plugin/build.gradle.kts')
 
 def nodeVersions = [:]
-[neoforge: ['agent-client', 'bridge121:neo'], fabric: ['fabric', 'bridge121:fabric']].each { loader, paths ->
+[neoforge: ['agent-client', 'bridge121:neo', 'bridge120:neo'],
+ fabric: ['fabric', 'bridge121:fabric', 'bridge120:fabric']].each { loader, paths ->
     paths.each { path ->
         def mod = project(":packages:${path}")
         nodeVersions["mce2e.${mod.nodeMinecraft}.${loader}".toString()] = mod.nodeDependency

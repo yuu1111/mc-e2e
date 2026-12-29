@@ -3,6 +3,7 @@ package dev.mce2e.server;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.google.gson.JsonPrimitive;
 import dev.mce2e.protocol.Api;
 import dev.mce2e.protocol.BridgeException;
 import dev.mce2e.protocol.Protocol;
@@ -45,12 +46,16 @@ final class NbtProjection {
     }
 
     private static int limit(JsonObject request, String key, int fallback, int min, int max) {
-        if (!request.has(key)) return fallback;
-        var value = request.get(key);
+        if (!request.has(key)) {
+            return fallback;
+        }
+        JsonElement value = request.get(key);
         if (value.isJsonPrimitive() && value.getAsJsonPrimitive().isNumber()) {
             try {
                 int n = value.getAsBigDecimal().intValueExact();
-                if (n >= min && n <= max) return n;
+                if (n >= min && n <= max) {
+                    return n;
+                }
             } catch (ArithmeticException | NumberFormatException ignored) {
             }
         }
@@ -72,31 +77,45 @@ final class NbtProjection {
     }
 
     private void jsonObject(JsonObject object, Map<String, Object> output, int depth) {
-        for (var entry : object.entrySet()) {
-            if (!visit(depth) || !key(entry.getKey(), output.isEmpty())) break;
+        for (Map.Entry<String, JsonElement> entry : object.entrySet()) {
+            if (!visit(depth) || !key(entry.getKey(), output.isEmpty())) {
+                break;
+            }
             Object value = jsonValue(entry.getValue(), depth + 1);
-            if (value != null) output.put(entry.getKey(), value);
+            if (value != null) {
+                output.put(entry.getKey(), value);
+            }
         }
     }
 
     private Object jsonValue(JsonElement element, int depth) {
-        if (element.isJsonNull()) return spend(4) ? element : null;
+        if (element.isJsonNull()) {
+            return spend(4) ? element : null;
+        }
         if (element.isJsonPrimitive()) {
-            var primitive = element.getAsJsonPrimitive();
-            if (primitive.isBoolean()) return scalar(primitive.getAsBoolean());
+            JsonPrimitive primitive = element.getAsJsonPrimitive();
+            if (primitive.isBoolean()) {
+                return scalar(primitive.getAsBoolean());
+            }
             return primitive.isNumber() ? scalar(primitive.getAsNumber()) : scalar(primitive.getAsString());
         }
-        if (!spend(2)) return null;
+        if (!spend(2)) {
+            return null;
+        }
         if (element.isJsonObject()) {
-            var child = new LinkedHashMap<String, Object>();
+            LinkedHashMap<String, Object> child = new LinkedHashMap<String, Object>();
             jsonObject(element.getAsJsonObject(), child, depth);
             return child;
         }
-        var list = new ArrayList<>();
-        for (var item : element.getAsJsonArray()) {
-            if (!visit(depth) || (!list.isEmpty() && !spend(1))) break;
+        ArrayList<Object> list = new ArrayList<>();
+        for (JsonElement item : element.getAsJsonArray()) {
+            if (!visit(depth) || (!list.isEmpty() && !spend(1))) {
+                break;
+            }
             Object value = jsonValue(item, depth + 1);
-            if (value == null && !spend(4)) break;
+            if (value == null && !spend(4)) {
+                break;
+            }
             list.add(value);
         }
         return list;
@@ -104,22 +123,30 @@ final class NbtProjection {
 
     Map<String, ?> inspection(CompoundTag root) {
         bytes -= ",\"source\":\"nbt\"".length();
-        var result = new LinkedHashMap<String, Object>(success(project(root)));
+        LinkedHashMap<String, Object> result = new LinkedHashMap<String, Object>(success(project(root)));
         result.put("source", "nbt");
         return result;
     }
 
     Map<String, ?> success(Map<String, ?> state) {
-        if (state == projected) return response(state, List.copyOf(reasons));
-        var output = new LinkedHashMap<String, Object>();
+        if (state == projected) {
+            return response(state, List.copyOf(reasons));
+        }
+        LinkedHashMap<String, Object> output = new LinkedHashMap<String, Object>();
         if (projected != null && state.get("nbt") == projected) {
             output.put("nbt", projected);
         }
-        for (var entry : state.entrySet()) {
-            if (entry.getValue() == projected) continue;
-            if (!key(entry.getKey(), output.isEmpty())) break;
+        for (Map.Entry<String, ?> entry : state.entrySet()) {
+            if (entry.getValue() == projected) {
+                continue;
+            }
+            if (!key(entry.getKey(), output.isEmpty())) {
+                break;
+            }
             Object value = scalar(entry.getValue());
-            if (value == null) break;
+            if (value == null) {
+                break;
+            }
             output.put(entry.getKey(), value);
         }
         return response(output, List.copyOf(reasons));
@@ -130,15 +157,21 @@ final class NbtProjection {
     }
 
     private void compound(CompoundTag tag, Map<String, Object> output, int depth) {
-        for (var entry : tag.entrySet()) {
-            if (!visit(depth) || !key(entry.getKey(), output.isEmpty())) break;
+        for (Map.Entry<String, Tag> entry : tag.entrySet()) {
+            if (!visit(depth) || !key(entry.getKey(), output.isEmpty())) {
+                break;
+            }
             Object value = value(entry.getValue(), depth + 1);
-            if (value != null) output.put(entry.getKey(), value);
+            if (value != null) {
+                output.put(entry.getKey(), value);
+            }
         }
     }
 
     private boolean visit(int depth) {
-        if (reasons.contains(BYTES)) return false;
+        if (reasons.contains(BYTES)) {
+            return false;
+        }
         if (nodes == 0) {
             reasons.add(NODES);
             return false;
@@ -152,26 +185,38 @@ final class NbtProjection {
     }
 
     private Object value(Tag tag, int depth) {
-        if (tag instanceof NumericTag numeric) return scalar(numeric.box());
-        if (tag instanceof StringTag text) return scalar(text.value());
-        if (tag instanceof EndTag) return scalar("END");
+        if (tag instanceof NumericTag numeric) {
+            return scalar(numeric.box());
+        }
+        if (tag instanceof StringTag text) {
+            return scalar(text.value());
+        }
+        if (tag instanceof EndTag) {
+            return scalar("END");
+        }
         if (!active.add(tag)) {
             reasons.add(CYCLE);
             return null;
         }
         try {
-            if (!spend(2)) return null;
+            if (!spend(2)) {
+                return null;
+            }
             if (tag instanceof CompoundTag child) {
-                var result = new LinkedHashMap<String, Object>();
+                LinkedHashMap<String, Object> result = new LinkedHashMap<String, Object>();
                 compound(child, result, depth);
                 return result;
             }
             CollectionTag list = (CollectionTag) tag;
-            var values = new ArrayList<>();
+            ArrayList<Object> values = new ArrayList<>();
             for (int i = 0; i < list.size(); i++) {
-                if (!visit(depth) || (i > 0 && !spend(1))) break;
+                if (!visit(depth) || (i > 0 && !spend(1))) {
+                    break;
+                }
                 Object next = value(list.get(i), depth + 1);
-                if (next == null && !spend(4)) break;
+                if (next == null && !spend(4)) {
+                    break;
+                }
                 values.add(next);
             }
             return values;
@@ -185,13 +230,17 @@ final class NbtProjection {
     }
 
     private Object scalar(Object value) {
-        if (value instanceof Number number && !Double.isFinite(number.doubleValue())) value = number.toString();
+        if (value instanceof Number number && !Double.isFinite(number.doubleValue())) {
+            value = number.toString();
+        }
         boolean fits = value instanceof String text ? quoted(text) : spend(value.toString().length());
         return fits ? value : null;
     }
 
     private boolean quoted(String text) {
-        if (!spend(2)) return false;
+        if (!spend(2)) {
+            return false;
+        }
         for (int i = 0; i < text.length();) {
             int c = text.codePointAt(i);
             i += Character.charCount(c);
@@ -200,7 +249,9 @@ final class NbtProjection {
                 case 0x2028, 0x2029 -> 6;
                 default -> c < 32 ? 6 : c < 128 ? 1 : c < 2048 ? 2 : c < 65536 ? 3 : 4;
             };
-            if (!spend(width)) return false;
+            if (!spend(width)) {
+                return false;
+            }
         }
         return true;
     }

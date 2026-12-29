@@ -9,6 +9,7 @@ import dev.mce2e.protocol.Protocol;
 import dev.mce2e.scenario.ObservationJson;
 import java.io.BufferedReader;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -99,7 +100,9 @@ public final class BridgeClient {
                 && (expectedPort == 0 || port == expectedPort)
                 && discovery.has("token")
                 && token.equals(discovery.get("token").getAsString());
-        if (valid) expectedPort = port;
+        if (valid) {
+            expectedPort = port;
+        }
         return valid;
     }
 
@@ -134,12 +137,12 @@ public final class BridgeClient {
     }
 
     BufferedReader openStream(JsonObject request, long timeoutMs) throws IOException, InterruptedException {
-        var post = requestBuilder("/stream", timeoutMs)
+        HttpRequest post = requestBuilder("/stream", timeoutMs)
                 .setHeader("Accept", "application/x-ndjson")
                 .header("Content-Type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofString(GSON.toJson(request), StandardCharsets.UTF_8)).build();
-        var response = http.send(post, HttpResponse.BodyHandlers.ofInputStream());
-        var body = response.body();
+        HttpResponse<InputStream> response = http.send(post, HttpResponse.BodyHandlers.ofInputStream());
+        InputStream body = response.body();
         if (response.statusCode() != 200) {
             try (body) {
                 throw errorFromBody(response.statusCode(), new String(body.readAllBytes(), StandardCharsets.UTF_8));

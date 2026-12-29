@@ -5,6 +5,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonPrimitive;
 import dev.mce2e.protocol.Api;
+import dev.mce2e.protocol.SemanticUi.Region;
 import dev.mce2e.shared.ClientHud;
 import dev.mce2e.shared.ClientWorld;
 import dev.mce2e.protocol.BinaryResponse;
@@ -13,6 +14,7 @@ import dev.mce2e.protocol.BridgeHttpServer;
 import dev.mce2e.protocol.MainThreadExecutor;
 import dev.mce2e.protocol.Protocol;
 import dev.mce2e.protocol.ShotOptions;
+import java.nio.file.Path;
 import java.util.Collection;
 import java.util.Locale;
 import java.util.Map;
@@ -48,12 +50,14 @@ public final class ClientBridge {
     }
 
     public static void tick() {
-        if (!requested) return;
+        if (!requested) {
+            return;
+        }
         Minecraft mc = Minecraft.getInstance();
         if (bridge == null) {
             mc.options.pauseOnLostFocus = false;
-            var discovery = mc.gameDirectory.toPath().resolve(Protocol.CLIENT_DISCOVERY_FILE);
-            var settings = BridgeSettings.fromEnvironment("client", Protocol.ENV_CLIENT_PREFIX, discovery);
+            Path discovery = mc.gameDirectory.toPath().resolve(Protocol.CLIENT_DISCOVERY_FILE);
+            BridgeSettings settings = BridgeSettings.fromEnvironment("client", Protocol.ENV_CLIENT_PREFIX, discovery);
             bridge = new BridgeHttpServer(settings, "mce2e121", "0.2.0");
             screenshots = new ScreenshotService(mc);
             try {
@@ -68,9 +72,12 @@ public final class ClientBridge {
         boolean playing = mc.level != null && mc.player != null;
         if (playing != connected) {
             connected = playing;
-            if (playing) dev.mce2e.protocol.GameEvents.emitClient("world_enter",
-                    Map.of("dimension", ClientWorld.dimension(mc)));
-            else dev.mce2e.protocol.GameEvents.emitClient("world_leave", Map.of());
+            if (playing) {
+                dev.mce2e.protocol.GameEvents.emitClient("world_enter",
+                        Map.of("dimension", ClientWorld.dimension(mc)));
+            } else {
+                dev.mce2e.protocol.GameEvents.emitClient("world_leave", Map.of());
+            }
         }
         if (mc.screen != previousScreen) {
             dev.mce2e.protocol.GameEvents.emitClient("screen", Map.of(
@@ -81,17 +88,23 @@ public final class ClientBridge {
         GameInput.tick(mc);
         Gameplay.tick(mc);
         Navigation.tick(mc);
-        if (mc.mouseHandler.isMouseGrabbed()) mc.mouseHandler.releaseMouse();
+        if (mc.mouseHandler.isMouseGrabbed()) {
+            mc.mouseHandler.releaseMouse();
+        }
     }
 
     public static void frame() {
         dev.mce2e.client.LegacyObservation.frame();
-        if (screenshots != null) screenshots.frame();
+        if (screenshots != null) {
+            screenshots.frame();
+        }
     }
 
     public static void stop() {
         requested = false;
-        if (bridge != null) bridge.stop();
+        if (bridge != null) {
+            bridge.stop();
+        }
         bridge = null;
         screenshots = null;
     }
@@ -107,15 +120,17 @@ public final class ClientBridge {
         server.register("POST", "/semantic", request -> mainThread.call(() -> {
             String id = requiredString(request, "id");
             Screen screen = ClientHud.INSTANCE.screen(minecraft);
-            var node = screen == null ? null : ClientUiTree.semantic(screen, id);
-            if (request.has("op")) return operate(screen, node, request);
+            Api.UiNode node = screen == null ? null : ClientUiTree.semantic(screen, id);
+            if (request.has("op")) {
+                return operate(screen, node, request);
+            }
             return node == null ? Map.of("success", false, "reason", "not_found")
                     : Map.of("success", true, "semantic", node.semantic(), "path", node.path());
         }));
         server.register("POST", "/click", request -> mainThread.call(() -> {
             if (request.has("id") && request.size() == 1) {
-                var screen = currentScreen();
-                var node = ClientUiTree.semantic(screen, requiredString(request, "id"));
+                Screen screen = currentScreen();
+                Api.UiNode node = ClientUiTree.semantic(screen, requiredString(request, "id"));
                 if (node != null && node.path().startsWith("virtual/")) {
                     request.addProperty("op", "click");
                     return operate(screen, node, request);
@@ -203,7 +218,7 @@ public final class ClientBridge {
             boolean playerSectionCompiled = ClientWorld.playerSectionReady(minecraft);
             long window = minecraft.getWindow().getWindow();
             String headless = System.getenv().getOrDefault("MCE2E_HEADLESS", System.getProperty("mce2e.headless", ""));
-            var toasts = (ToastAccess) minecraft.getToasts();
+            ToastAccess toasts = (ToastAccess) minecraft.getToasts();
             return new Api.ClientState(
                     minecraft.level != null,
                     screen == null ? null : ClientUiTree.screenName(screen),
@@ -238,8 +253,10 @@ public final class ClientBridge {
     }
 
     private static boolean firstPersonSettled(Minecraft mc) {
-        if (mc.player == null) return true;
-        var hands = (HandsAccess) mc.gameRenderer.itemInHandRenderer;
+        if (mc.player == null) {
+            return true;
+        }
+        HandsAccess hands = (HandsAccess) mc.gameRenderer.itemInHandRenderer;
         return hands.mce2e$mainHandHeight() >= 0.999F && hands.mce2e$oMainHandHeight() >= 0.999F
                 && hands.mce2e$offHandHeight() >= 0.999F && hands.mce2e$oOffHandHeight() >= 0.999F
                 && !mc.player.swinging && mc.player.getAttackStrengthScale(1.0F) >= 0.999F
@@ -254,15 +271,21 @@ public final class ClientBridge {
     }
 
     static Map<String, ?> operate(Screen screen, Api.UiNode node, JsonObject request) {
-        if (node == null) return rejected("not_found");
-        if (!node.semantic().actionable()) return rejected("not_actionable");
+        if (node == null) {
+            return rejected("not_found");
+        }
+        if (!node.semantic().actionable()) {
+            return rejected("not_actionable");
+        }
         String op = requiredString(request, "op");
         int amount = 0;
         String target = "";
         switch (op) {
             case "set", "scroll" -> {
-                var n = request.get("amount");
-                if (n == null || !n.isJsonPrimitive() || !n.getAsJsonPrimitive().isNumber()) return rejected("invalid_amount");
+                JsonElement n = request.get("amount");
+                if (n == null || !n.isJsonPrimitive() || !n.getAsJsonPrimitive().isNumber()) {
+                    return rejected("invalid_amount");
+                }
                 try {
                     amount = n.getAsBigDecimal().intValueExact();
                 } catch (ArithmeticException | NumberFormatException e) {
@@ -271,21 +294,29 @@ public final class ClientBridge {
             }
             case "drag" -> {
                 target = requiredString(request, "target");
-                if (ClientUiTree.semantic(screen, target) == null) return rejected("target_not_found");
+                if (ClientUiTree.semantic(screen, target) == null) {
+                    return rejected("target_not_found");
+                }
             }
             case "click" -> {}
             default -> { return rejected("unsupported_action"); }
         }
         if (node.kind().equals("virtual")) {
-            for (var region : dev.mce2e.protocol.SemanticUi.regions(screen)) {
-                if (!region.info().id().equals(node.semantic().id())) continue;
-                if (!region.info().actionable()) return rejected("not_actionable");
+            for (Region region : dev.mce2e.protocol.SemanticUi.regions(screen)) {
+                if (!region.info().id().equals(node.semantic().id())) {
+                    continue;
+                }
+                if (!region.info().actionable()) {
+                    return rejected("not_actionable");
+                }
                 String reason = region.handler().apply(op, amount, target);
                 return reason == null ? Map.of("success", true, "id", node.semantic().id(), "op", op) : rejected(reason);
             }
             return rejected("not_found");
         }
-        if (!op.equals("click")) return rejected("unsupported_action");
+        if (!op.equals("click")) {
+            return rejected("unsupported_action");
+        }
         JsonObject selector = new JsonObject();
         selector.addProperty("path", node.path());
         return Map.of("success", true, "click", click(selector));
@@ -303,22 +334,26 @@ public final class ClientBridge {
             if (request.has("path") || request.has("label") || request.has("labelKey")) {
                 throw BridgeException.badRequest(Protocol.INVALID_REQUEST, "Choose only one selector");
             }
-            var node = ClientUiTree.semantic(screen, requiredString(request, "id"));
-            if (node == null) throw BridgeException.notFound(Protocol.ELEMENT_NOT_FOUND, "Semantic element not found");
-            if (!node.semantic().actionable()) throw BridgeException.unprocessable(Protocol.ELEMENT_DISABLED, "Not actionable");
+            Api.UiNode node = ClientUiTree.semantic(screen, requiredString(request, "id"));
+            if (node == null) {
+                throw BridgeException.notFound(Protocol.ELEMENT_NOT_FOUND, "Semantic element not found");
+            }
+            if (!node.semantic().actionable()) {
+                throw BridgeException.unprocessable(Protocol.ELEMENT_DISABLED, "Not actionable");
+            }
             selector = new TargetSelector(node.path(), null, null);
         } else {
             selector = TargetSelector.parse(request);
         }
         if (selector.path() != null && selector.path().startsWith("virtual/")) {
             String id = selector.path().substring("virtual/".length());
-            var node = ClientUiTree.semantic(screen, id);
+            Api.UiNode node = ClientUiTree.semantic(screen, id);
             if (node == null || !node.path().equals(selector.path())) {
                 throw BridgeException.notFound(Protocol.ELEMENT_NOT_FOUND, "Virtual element not found");
             }
-            var action = new JsonObject();
+            JsonObject action = new JsonObject();
             action.addProperty("op", "click");
-            var result = operate(screen, node, action);
+            Map<String, ?> result = operate(screen, node, action);
             if (!Boolean.TRUE.equals(result.get("success"))) {
                 throw BridgeException.unprocessable(Protocol.NOT_CLICKABLE, "Virtual click rejected: " + result.get("reason"));
             }

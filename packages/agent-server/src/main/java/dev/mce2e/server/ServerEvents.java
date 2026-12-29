@@ -4,6 +4,7 @@ import java.util.ArrayDeque;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestTicker;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.bus.api.EventPriority;
@@ -33,7 +34,9 @@ final class ServerEvents {
         // The enableGameTest property cannot turn on the vanilla ticker in production.
         if (!GameTestHooks.isGametestEnabled()) {
             NeoForge.EVENT_BUS.addListener((ServerTickEvent.Post event) -> {
-                if (event.getServer().tickRateManager().runsNormally()) GameTestTicker.SINGLETON.tick();
+                if (event.getServer().tickRateManager().runsNormally()) {
+                    GameTestTicker.SINGLETON.tick();
+                }
             });
         }
         NeoForge.EVENT_BUS.addListener((ServerStoppingEvent e) -> pending.clear());
@@ -46,14 +49,14 @@ final class ServerEvents {
     }
 
     private static void damage(LivingDamageEvent.Post event) {
-        var entity = event.getEntity();
+        LivingEntity entity = event.getEntity();
         if (entity.level() instanceof ServerLevel) {
             ServerEventSink.damage(entity, event.getSource(), event.getHealthDamage());
         }
     }
 
     private static void death(LivingDeathEvent event) {
-        var entity = event.getEntity();
+        LivingEntity entity = event.getEntity();
         if (entity.level() instanceof ServerLevel) {
             ServerEventSink.death(entity, event.getSource());
         }

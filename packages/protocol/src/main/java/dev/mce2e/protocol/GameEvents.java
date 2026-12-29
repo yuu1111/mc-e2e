@@ -2,6 +2,7 @@ package dev.mce2e.protocol;
 
 import com.google.gson.Gson;
 import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import java.io.BufferedWriter;
 import java.io.IOException;
@@ -39,11 +40,15 @@ public final class GameEvents {
                     throw Buffer.invalid(field);
                 }
             }
-            if (!body.has("source") || !body.get("source").isJsonPrimitive()) throw Buffer.invalid("source");
+            if (!body.has("source") || !body.get("source").isJsonPrimitive()) {
+                throw Buffer.invalid("source");
+            }
             return switch (body.get("source").getAsString()) {
                 case "events" -> events.open(body, "event");
                 case "logs" -> {
-                    if (!client || logs == null) throw Buffer.invalid("logs unavailable");
+                    if (!client || logs == null) {
+                        throw Buffer.invalid("logs unavailable");
+                    }
                     yield logs.buffer.open(body, "log");
                 }
                 default -> throw Buffer.invalid("source");
@@ -65,15 +70,19 @@ public final class GameEvents {
 
     record Stream(Buffer buffer, String kind, long after, long durationMs) {
         void write(OutputStream output) throws IOException, InterruptedException {
-            var writer = new BufferedWriter(new OutputStreamWriter(output, StandardCharsets.UTF_8));
+            BufferedWriter writer = new BufferedWriter(new OutputStreamWriter(output, StandardCharsets.UTF_8));
             long end = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(durationMs);
             long cursor = after;
             while (!Thread.currentThread().isInterrupted()) {
                 long left = end - System.nanoTime();
-                if (left <= 0) break;
-                var batch = buffer.await(cursor, Math.min(left, TimeUnit.SECONDS.toNanos(1)));
+                if (left <= 0) {
+                    break;
+                }
+                JsonObject[] batch = buffer.await(cursor, Math.min(left, TimeUnit.SECONDS.toNanos(1)));
                 if (batch.length == 0) {
-                    if (end - System.nanoTime() <= 0) break;
+                    if (end - System.nanoTime() <= 0) {
+                        break;
+                    }
                     line(writer, Map.of("kind", "heartbeat", "seq", cursor));
                 }
                 for (JsonObject record : batch) {
@@ -81,7 +90,7 @@ public final class GameEvents {
                     if (next > cursor + 1) {
                         line(writer, Map.of("kind", "dropped", "seq", next - 1, "count", next - cursor - 1));
                     }
-                    var row = new JsonObject();
+                    JsonObject row = new JsonObject();
                     row.addProperty("kind", kind);
                     record.entrySet().forEach(entry -> row.add(entry.getKey(), entry.getValue()));
                     line(writer, row);
@@ -109,7 +118,9 @@ public final class GameEvents {
         private long seq;
 
         void record(String type, Map<String, ?> data) {
-            if (type == null || type.isBlank() || type.length() > 4096) throw new IllegalArgumentException("Invalid event type");
+            if (type == null || type.isBlank() || type.length() > 4096) {
+                throw new IllegalArgumentException("Invalid event type");
+            }
             JsonObject payload = GSON.toJsonTree(data).getAsJsonObject();
             int chars = payload.toString().length();
             if (chars > 65536) {
@@ -124,7 +135,9 @@ public final class GameEvents {
         }
 
         private synchronized void append(JsonObject event, long timeMs, int chars) {
-            if (chars > CHAR_BUDGET) throw new IllegalArgumentException("Entry exceeds retention budget");
+            if (chars > CHAR_BUDGET) {
+                throw new IllegalArgumentException("Entry exceeds retention budget");
+            }
             while (size >= CAPACITY || retainedChars + chars > CHAR_BUDGET) {
                 int first = (int) ((seq - size) % CAPACITY);
                 retainedChars -= entries[first].chars();
@@ -147,10 +160,14 @@ public final class GameEvents {
         }
 
         private synchronized JsonObject[] await(long cursor, long nanos) throws InterruptedException {
-            if (seq == cursor) TimeUnit.NANOSECONDS.timedWait(this, nanos);
+            if (seq == cursor) {
+                TimeUnit.NANOSECONDS.timedWait(this, nanos);
+            }
             long start = Math.max(cursor, seq - size);
-            var batch = new JsonObject[(int) Math.min(seq - start, 32)];
-            for (int i = 0; i < batch.length; i++) batch[i] = entries[(int) ((start + i) % CAPACITY)].event();
+            JsonObject[] batch = new JsonObject[(int) Math.min(seq - start, 32)];
+            for (int i = 0; i < batch.length; i++) {
+                batch[i] = entries[(int) ((start + i) % CAPACITY)].event();
+            }
             return batch;
         }
 
@@ -160,21 +177,31 @@ public final class GameEvents {
             String type = null;
             if (body.has("type")) {
                 if (!body.get("type").isJsonPrimitive() || !body.getAsJsonPrimitive("type").isString()
-                        || body.get("type").getAsString().isBlank()) throw invalid("type");
+                        || body.get("type").getAsString().isBlank()) {
+                    throw invalid("type");
+                }
                 type = body.get("type").getAsString();
             }
-            if (after > seq) throw invalid("after exceeds latest sequence");
+            if (after > seq) {
+                throw invalid("after exceeds latest sequence");
+            }
             long oldest = seq - size + 1;
             if (body.has("tail")) {
                 if (body.has("after") || body.has("type") || !body.get("tail").isJsonPrimitive()
-                        || !body.getAsJsonPrimitive("tail").isBoolean()) throw invalid("tail");
-                if (body.get("tail").getAsBoolean()) after = Math.max(0, seq - limit);
+                        || !body.getAsJsonPrimitive("tail").isBoolean()) {
+                    throw invalid("tail");
+                }
+                if (body.get("tail").getAsBoolean()) {
+                    after = Math.max(0, seq - limit);
+                }
             }
             JsonArray events = new JsonArray();
             long next = seq;
             for (long index = Math.max(oldest, after + 1); index <= seq; index++) {
                 JsonObject event = entries[(int) ((index - 1) % CAPACITY)].event();
-                if (type != null && !event.get("type").getAsString().equals(type)) continue;
+                if (type != null && !event.get("type").getAsString().equals(type)) {
+                    continue;
+                }
                 events.add(event.deepCopy());
                 if (events.size() == limit) {
                     next = index;
@@ -191,12 +218,16 @@ public final class GameEvents {
         }
 
         private static long number(JsonObject body, String key, long fallback, long min, long max) {
-            if (!body.has(key)) return fallback;
-            var value = body.get(key);
+            if (!body.has(key)) {
+                return fallback;
+            }
+            JsonElement value = body.get(key);
             if (value.isJsonPrimitive() && value.getAsJsonPrimitive().isNumber()) {
                 try {
                     long n = value.getAsBigDecimal().longValueExact();
-                    if (n >= min && n <= max) return n;
+                    if (n >= min && n <= max) {
+                        return n;
+                    }
                 } catch (ArithmeticException | NumberFormatException ignored) {
                     throw invalid(key);
                 }

@@ -42,9 +42,11 @@ final class ClientLogs {
         private static final GameEvents.Logs LOGS = install();
 
         private static GameEvents.Logs install() {
-            if (!(LogManager.getRootLogger() instanceof Logger root)) return null;
-            var logs = new GameEvents.Logs();
-            var appender = new AbstractAppender("mc-e2e-log-stream", null, null, true, Property.EMPTY_ARRAY) {
+            if (!(LogManager.getRootLogger() instanceof Logger root)) {
+                return null;
+            }
+            GameEvents.Logs logs = new GameEvents.Logs();
+            AbstractAppender appender = new AbstractAppender("mc-e2e-log-stream", null, null, true, Property.EMPTY_ARRAY) {
                 @Override
                 public void append(LogEvent event) {
                     logs.record(event.getTimeMillis(), safe(event.getLevel().name()),
@@ -66,7 +68,9 @@ final class ClientLogs {
         boolean raw = request.has("raw") && request.get("raw").getAsBoolean();
         String level = option(request, "level", "TRACE").toUpperCase(Locale.ROOT);
         int minimum = LEVELS.indexOf(level);
-        if (minimum < 0) throw BridgeException.badRequest(Protocol.INVALID_REQUEST, "Unknown log level");
+        if (minimum < 0) {
+            throw BridgeException.badRequest(Protocol.INVALID_REQUEST, "Unknown log level");
+        }
         String mod = option(request, "mod", "").toLowerCase(Locale.ROOT);
         Predicate<String> classes = mod.isEmpty() ? logger -> true : McE2EClient.modClasses(mod);
         ArrayDeque<JsonObject> matches = new ArrayDeque<>();
@@ -80,18 +84,26 @@ final class ClientLogs {
             String tail = StandardCharsets.UTF_8.decode(bytes.flip()).toString();
             tail.lines().skip(truncated ? 1 : 0).forEach(line -> {
                 Matcher entry = ENTRY.matcher(line);
-                if (!entry.matches() || LEVELS.indexOf(entry.group(2)) < minimum) return;
+                if (!entry.matches() || LEVELS.indexOf(entry.group(2)) < minimum) {
+                    return;
+                }
                 String logger = entry.group(3);
                 String marker = entry.group(4);
                 if (!logger.toLowerCase(Locale.ROOT).contains(mod) && !classes.test(logger)
-                        && (marker == null || !marker.equalsIgnoreCase(mod))) return;
+                        && (marker == null || !marker.equalsIgnoreCase(mod))) {
+                    return;
+                }
                 JsonObject item = new JsonObject();
                 item.addProperty("time", raw ? entry.group(1) : safe(entry.group(1)));
                 item.addProperty("level", entry.group(2));
                 item.addProperty("logger", raw ? logger : safe(logger));
-                if (marker != null && !marker.isEmpty()) item.addProperty("marker", raw ? marker : safe(marker));
+                if (marker != null && !marker.isEmpty()) {
+                    item.addProperty("marker", raw ? marker : safe(marker));
+                }
                 item.addProperty("message", raw ? entry.group(5) : safe(entry.group(5)));
-                if (matches.size() == limit) matches.removeFirst();
+                if (matches.size() == limit) {
+                    matches.removeFirst();
+                }
                 matches.addLast(item);
             });
         } catch (IOException e) {
@@ -109,7 +121,9 @@ final class ClientLogs {
 
     private static String option(JsonObject request, String name, String fallback) {
         JsonElement value = request.get(name);
-        if (value == null) return fallback;
+        if (value == null) {
+            return fallback;
+        }
         if (!value.isJsonPrimitive() || !value.getAsJsonPrimitive().isString()
                 || value.getAsString().isBlank() || value.getAsString().length() > 128) {
             throw BridgeException.badRequest(Protocol.INVALID_REQUEST, name + " must contain 1..128 characters");
@@ -118,7 +132,9 @@ final class ClientLogs {
     }
 
     private static String safe(String value) {
-        if (SENSITIVE.matcher(value).find() || PATH.matcher(value).find()) return "[redacted]";
+        if (SENSITIVE.matcher(value).find() || PATH.matcher(value).find()) {
+            return "[redacted]";
+        }
         return value.length() <= 1024 ? value : value.substring(0, 1024) + "…";
     }
 }

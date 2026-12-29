@@ -31,6 +31,7 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.ScheduledThreadPoolExecutor;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
@@ -47,9 +48,9 @@ public final class BridgeHttpServer {
     private final Map<Route, BridgeHandler> routes = new ConcurrentHashMap<>();
     private final AtomicBoolean stopped = new AtomicBoolean();
     private final Semaphore streams = new Semaphore(4);
-    private final ExecutorService streaming = Executors.newVirtualThreadPerTaskExecutor();
+    private final ExecutorService streaming = StreamThreads.workers();
     private final ScheduledThreadPoolExecutor deadlines = new ScheduledThreadPoolExecutor(1,
-            Thread.ofPlatform().daemon().name("mce2e-stream-timeout").factory());
+            StreamThreads.timer());
     private HttpServer server;
     private ExecutorService executor;
     private Thread shutdownHook;
@@ -137,7 +138,9 @@ public final class BridgeHttpServer {
             JsonObject request = readJsonBody(exchange, method);
             Object result = handler.handle(request);
             if (result instanceof GameEvents.Stream stream) {
-                if (!streams.tryAcquire()) throw BridgeException.unavailable("STREAM_LIMIT", "Too many open streams");
+                if (!streams.tryAcquire()) {
+                    throw BridgeException.unavailable("STREAM_LIMIT", "Too many open streams");
+                }
                 try {
                     streaming.execute(() -> {
                         try {
@@ -148,7 +151,9 @@ public final class BridgeHttpServer {
                     });
                     handedOff = true;
                 } finally {
-                    if (!handedOff) streams.release();
+                    if (!handedOff) {
+                        streams.release();
+                    }
                 }
             } else if (result instanceof BinaryResponse binary) {
                 sendBinary(exchange, 200, binary);
@@ -163,13 +168,15 @@ public final class BridgeHttpServer {
             LOG.log(System.Logger.Level.ERROR, "Unhandled error in " + settings.side() + " bridge", t);
             sendError(exchange, BridgeException.internal("Internal bridge error"));
         } finally {
-            if (!handedOff) exchange.close();
+            if (!handedOff) {
+                exchange.close();
+            }
         }
     }
 
     private void sendStream(HttpExchange exchange, GameEvents.Stream stream) {
-        var current = Thread.currentThread();
-        var timer = deadlines.schedule(current::interrupt, stream.durationMs() + 2000, TimeUnit.MILLISECONDS);
+        Thread current = Thread.currentThread();
+        ScheduledFuture<?> timer = deadlines.schedule(current::interrupt, stream.durationMs() + 2000, TimeUnit.MILLISECONDS);
         try {
             exchange.getResponseHeaders().set("Content-Type", "application/x-ndjson; charset=utf-8");
             exchange.getResponseHeaders().set("Cache-Control", "no-store");

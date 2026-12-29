@@ -1,0 +1,56 @@
+package dev.mce2e.client;
+
+import com.google.gson.JsonObject;
+import com.mojang.blaze3d.pipeline.RenderTarget;
+import com.mojang.blaze3d.platform.Window;
+import dev.mce2e.protocol.BridgeException;
+import dev.mce2e.protocol.MainThreadExecutor;
+import dev.mce2e.protocol.Protocol;
+import java.util.Set;
+import net.minecraft.client.Minecraft;
+import org.lwjgl.glfw.GLFW;
+
+final class LegacyResize {
+    static JsonObject execute(JsonObject request, MainThreadExecutor mainThread) {
+        if (!request.keySet().equals(Set.of("width", "height", "guiScale"))) {
+            throw BridgeException.badRequest(Protocol.INVALID_REQUEST, "Expected width, height and guiScale");
+        }
+        int width = Observation.positiveInt(request, "width", 0, 999999);
+        int height = Observation.positiveInt(request, "height", 0, 999999);
+        int scale = Observation.positiveInt(request, "guiScale", 0, 999999);
+        mainThread.call(() -> {
+            Minecraft mc = Minecraft.getInstance();
+            Window window = mc.getWindow();
+            if (window.isFullscreen()) {
+                throw BridgeException.badRequest(Protocol.INVALID_REQUEST, "Windowed mode required");
+            }
+            GLFW.glfwSetWindowSize(window.getWindow(), width, height);
+            mc.options.guiScale().set(scale);
+            mc.resizeDisplay();
+            return null;
+        });
+        JsonObject wait = new JsonObject();
+        wait.addProperty("frames", 3);
+        wait.addProperty("timeoutMs", 4000);
+        if (!Observation.sample(wait, false).get("success").getAsBoolean()) {
+            throw BridgeException.timeout("Resize frames");
+        }
+        return mainThread.call(() -> {
+            Minecraft mc = Minecraft.getInstance();
+            Window window = mc.getWindow();
+            RenderTarget target = mc.getMainRenderTarget();
+            boolean matches = window.getScreenWidth() == width && window.getScreenHeight() == height
+                    && window.getGuiScale() == scale && target.width == window.getWidth() && target.height == window.getHeight();
+            JsonObject result = Observation.result(matches, matches ? "ok" : "resize_mismatch");
+            result.addProperty("width", window.getScreenWidth());
+            result.addProperty("height", window.getScreenHeight());
+            result.addProperty("framebufferWidth", target.width);
+            result.addProperty("framebufferHeight", target.height);
+            result.addProperty("guiScale", window.getGuiScale());
+            result.addProperty("guiScaledWidth", window.getGuiScaledWidth());
+            result.addProperty("guiScaledHeight", window.getGuiScaledHeight());
+            result.addProperty("language", mc.getLanguageManager().getSelected());
+            return result;
+        });
+    }
+}

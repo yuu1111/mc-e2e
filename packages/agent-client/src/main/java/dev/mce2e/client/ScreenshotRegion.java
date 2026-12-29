@@ -12,7 +12,9 @@ final class ScreenshotRegion {
     private ScreenshotRegion() {}
 
     static Rect resolve(Rect region, int width, int height) {
-        if (region == null) return new Rect(0, 0, width, height);
+        if (region == null) {
+            return new Rect(0, 0, width, height);
+        }
         if (region.x() + region.width() > width || region.y() + region.height() > height) {
             throw BridgeException.badRequest(Protocol.INVALID_REQUEST, "region outside " + width + "x" + height);
         }
@@ -40,7 +42,7 @@ final class ScreenshotRegion {
             image.writeToFile(path);
             return;
         }
-        try (var cropped = new NativeImage(region.width(), region.height(), false)) {
+        try (NativeImage cropped = new NativeImage(region.width(), region.height(), false)) {
             image.copyRect(cropped, region.x(), region.y(), 0, 0, region.width(), region.height(), false, false);
             cropped.writeToFile(path);
         }

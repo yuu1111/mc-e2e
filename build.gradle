@@ -1,5 +1,31 @@
 plugins {
+    id 'base'
+    id 'checkstyle'
     id 'net.neoforged.moddev' apply false
+}
+
+checkstyle {
+    toolVersion = '10.26.1'
+    configDirectory = layout.projectDirectory.dir(providers.gradleProperty('multiverRoot').getOrElse('../mc-multiver') + '/config/checkstyle')
+}
+
+repositories {
+    mavenCentral()
+}
+
+def checkstyleMain = tasks.register('checkstyleMain', Checkstyle) {
+    source fileTree('src') {
+        include 'main/java/**/*.java', 'version/*/java/**/*.java'
+    }
+    source fileTree('packages') {
+        include '*/src/main/java/**/*.java', 'bridge*/src/*/java/**/*.java', 'bridge*/*/src/main/java/**/*.java'
+        exclude 'bridge*/src/test*/**'
+    }
+    classpath = files()
+}
+
+tasks.named('check') {
+    dependsOn checkstyleMain
 }
 
 allprojects {

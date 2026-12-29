@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.util.FormattedCharSequence;
@@ -43,7 +44,7 @@ public final class DrawCapture {
     }
 
     public static String string(FormattedCharSequence sequence) {
-        var result = new StringBuilder();
+        StringBuilder result = new StringBuilder();
         sequence.accept((i, style, codepoint) -> {
             result.appendCodePoint(codepoint);
             return true;
@@ -52,11 +53,15 @@ public final class DrawCapture {
     }
 
     public static void text(Matrix4fc pose, String kind, String text, int x, int y, int w, int h) {
-        if (text.isEmpty()) return;
-        var entry = add(pose, kind, x, y, w, h);
-        if (entry == null) return;
+        if (text.isEmpty()) {
+            return;
+        }
+        Map<String, Object> entry = add(pose, kind, x, y, w, h);
+        if (entry == null) {
+            return;
+        }
         entry.put("text", text);
-        var page = PAGE.matcher(text);
+        Matcher page = PAGE.matcher(text);
         if (page.matches() && Integer.parseInt(page.group(1)) <= Integer.parseInt(page.group(2))) {
             entry.put("page", Integer.parseInt(page.group(1)));
             entry.put("pages", Integer.parseInt(page.group(2)));
@@ -64,14 +69,16 @@ public final class DrawCapture {
     }
 
     public static Map<String, Object> add(Matrix4fc pose, String kind, int x, int y, int w, int h) {
-        if (!active()) return null;
+        if (!active()) {
+            return null;
+        }
         if (entries.size() >= 8192) {
             truncated = true;
             return null;
         }
-        var a = pose.transformPosition(x, y, 0, new Vector3f());
-        var b = pose.transformPosition(x + w, y + h, 0, new Vector3f());
-        var entry = new LinkedHashMap<String, Object>();
+        Vector3f a = pose.transformPosition(x, y, 0, new Vector3f());
+        Vector3f b = pose.transformPosition(x + w, y + h, 0, new Vector3f());
+        LinkedHashMap<String, Object> entry = new LinkedHashMap<String, Object>();
         entry.put("source", "inferred");
         entry.put("kind", kind);
         entry.put("path", "draw/" + entries.size());

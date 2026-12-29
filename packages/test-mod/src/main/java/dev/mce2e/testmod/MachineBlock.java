@@ -31,7 +31,9 @@ final class MachineBlock extends BaseEntityBlock {
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos,
                                                Player player, BlockHitResult hit) {
-        if (level.isClientSide()) MachineScreen.open(pos);
+        if (level.isClientSide()) {
+            MachineScreen.open(pos);
+        }
         return InteractionResult.SUCCESS;
     }
 }

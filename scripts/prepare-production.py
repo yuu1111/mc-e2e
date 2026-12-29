@@ -33,6 +33,16 @@ class Release(NamedTuple):
     server_profile_sha256: str
     intermediary_sha256: str = ""
 
+    @property
+    def neo_artifact(self) -> str:
+        return "forge" if self.minecraft == "1.20.1" else "neoforge"
+
+    @property
+    def neo_profile(self) -> str:
+        if self.neo_artifact == "forge":
+            return self.neo.replace("-", "-forge-", 1)
+        return f"neoforge-{self.neo}"
+
     def root(self, loader: str) -> Path:
         suffix = "-fabric" if loader == "fabric" else ""
         if self.minecraft != "26.4.1":
@@ -57,6 +67,15 @@ LEGACY = Release(
     "d0fc7f7b42d492260bc247e87d5f989b5ee1c6dc01dad44a2c418fe36c372e8f",
     "6059157dfb4a536ec151697004f74f6004b7d346b289c2f89849e0e585aa36fa",
 )
+BRIDGE120 = Release(
+    "1.20.1", 17, "1b7bc59c96a8f0461b9adc15cbe7d3985b2d6004", "1.20.1-47.1.106",
+    "c1ea1c3be532c4444004efd7f9cc71e1590d010ff44845b93effba61e3bd1526",
+    "18e149830d498b5137259861e07c0c87f69a85f1", "0.92.13+1.20.1",
+    "a3800ddf4f17e659702a3dd3df7cf8422d7362be257bbe56770b530487f682ca",
+    "df9679415b86b7ba669c07a7049f835333e19d1dc3ac7042f6d5aa82b4353f23",
+    "ea99befee8c5a8552893e50ed7dfc6be4539e50a713059fc3fc025645eb7f3a9",
+    "caa3fd87dd353fc826a109a2d16f886d6519b47422e3a77cfa0ba8be5829a21e",
+)
 
 
 def verify(path: Path, expected: str, algorithm: str = "sha1") -> None:
@@ -79,10 +98,10 @@ def fetch(path: Path, url: str, expected: str, algorithm: str = "sha1") -> None:
 
 
 def neo_installer(root: Path, release: Release) -> Path:
-    jar = root / f"neoforge-{release.neo}-installer.jar"
+    jar = root / f"{release.neo_artifact}-{release.neo}-installer.jar"
     fetch(
         jar,
-        f"https://maven.neoforged.net/releases/net/neoforged/neoforge/{release.neo}/neoforge-{release.neo}-installer.jar",
+        f"https://maven.neoforged.net/releases/net/neoforged/{release.neo_artifact}/{release.neo}/{jar.name}",
         release.installer_sha256,
         "sha256",
     )
@@ -111,7 +130,7 @@ def install(java: Path, release: Release, root: Path, side: str = "client") -> N
 
 
 def assets_root(index: dict, release: Release) -> Path:
-    project = "bridge121/neo" if release.minecraft == "1.21.1" else "agent-client"
+    project = {"1.20.1": "bridge120/neo", "1.21.1": "bridge121/neo"}.get(release.minecraft, "agent-client")
     props = REPO / "packages" / project / "build/moddev/minecraft_assets.properties"
     for line in props.read_text(encoding="utf-8").splitlines():
         if line.startswith("assets_root="):
@@ -209,7 +228,7 @@ def prepare_fabric(system: str, release: Release, server: bool) -> None:
     shutil.copyfile(REPO / "packages/fabric/log4j2.xml", log_config)
     jvm = [*loader["arguments"]["jvm"], f"-Dlog4j.configurationFile={log_config.as_uri()}",
            f"-Dfabric.addMods={(libraries / api).as_posix()}"]
-    if release == LEGACY:
+    if release != CURRENT:
         jvm.append("-Dfabric-api.gametest.command=true")
     if server:
         write_server(root, [*jvm, "-cp", os.pathsep.join([*paths, jar.as_posix()]),
@@ -222,18 +241,19 @@ def prepare_neo_server(java: Path, system: str, release: Release) -> None:
     root = release.root("neoforge")
     libraries = root / "server/libraries"
     platform_args = "win_args.txt" if system == "windows" else "unix_args.txt"
-    neo = libraries / "net/neoforged/neoforge" / release.neo
+    neo = libraries / "net/neoforged" / release.neo_artifact / release.neo
+    name = f"{release.neo_artifact}-{release.neo}"
     if not (neo / platform_args).exists():
         install(java, release, root, "server")
     with ZipFile(neo_installer(root, release)) as installer:
         template = installer.read("data/" + platform_args).decode("utf-8")
-    patched = (neo / f"neoforge-{release.neo}-server.jar" if release == LEGACY else
+    patched = (neo / f"{name}-server.jar" if release != CURRENT else
                libraries / "net/neoforged/minecraft-server-patched" / release.neo /
                f"minecraft-server-patched-{release.neo}.jar")
-    for jar in (patched, neo / f"neoforge-{release.neo}-universal.jar"):
+    for jar in (patched, neo / f"{name}-universal.jar"):
         if not jar.is_file():
             raise ValueError(f"Missing installed {jar}")
-    args = ["-Dneoforge.enableGameTest=true"] if release == LEGACY else []
+    args = [f"-D{release.neo_artifact}.enableGameTest=true"] if release != CURRENT else []
     for arg in template.split():
         if arg == "-DlibraryDirectory=libraries":
             arg = "-DlibraryDirectory=" + libraries.as_posix()
@@ -256,7 +276,7 @@ def prepare(java: Path, system: str, release: Release) -> None:
     root = release.root("neoforge")
     client = root / "client"
     libraries = client / "libraries"
-    neo = f"neoforge-{release.neo}"
+    neo = release.neo_profile
     client.mkdir(parents=True, exist_ok=True)
     vanilla = client / "versions" / release.minecraft / f"{release.minecraft}.json"
     jar = vanilla.with_suffix(".jar")
@@ -267,8 +287,8 @@ def prepare(java: Path, system: str, release: Release) -> None:
     base = game_manifest(root, release)
     loader = json.loads(profile.read_bytes())
     verify(jar, base["downloads"]["client"]["sha1"])
-    patched = ("neoforge", "-client") if release.minecraft == "1.21.1" else ("minecraft-client-patched", "")
-    for artifact, suffix in (patched, ("neoforge", "-universal")):
+    patched = (release.neo_artifact, "-client") if release != CURRENT else ("minecraft-client-patched", "")
+    for artifact, suffix in (patched, (release.neo_artifact, "-universal")):
         folder = libraries / "net/neoforged" / artifact / release.neo
         if not (folder / f"{artifact}-{release.neo}{suffix}.jar").is_file():
             raise ValueError(f"Missing installed {artifact}")
@@ -283,6 +303,8 @@ def prepare(java: Path, system: str, release: Release) -> None:
     jvm = [arg.replace("${library_directory}", libraries.as_posix())
               .replace("${classpath_separator}", os.pathsep)
               .replace("${version_name}", release.minecraft) for arg in loader["arguments"]["jvm"]]
+    if release == BRIDGE120:
+        jvm.append("-Dforge.enableGameTest=true")
     write_launch(root, base["assetIndex"], loader, paths, jar, jvm, neo, release)
 
 
@@ -313,11 +335,12 @@ def write_args(output: Path, launch: list[str]) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description="Prepare a verified NeoForge or Fabric production client or server without launching Minecraft.")
     parser.add_argument("--loader", choices=("neoforge", "fabric"), default="neoforge")
-    parser.add_argument("--minecraft", choices=(CURRENT.minecraft, LEGACY.minecraft), default=CURRENT.minecraft)
+    releases = {release.minecraft: release for release in (CURRENT, LEGACY, BRIDGE120)}
+    parser.add_argument("--minecraft", choices=releases, default=CURRENT.minecraft)
     parser.add_argument("--java", default="java", help="Java executable for the selected Minecraft release")
     parser.add_argument("--server", action="store_true", help="Prepare server.args instead of client.args")
     args = parser.parse_args()
-    release = CURRENT if args.minecraft == CURRENT.minecraft else LEGACY
+    release = releases[args.minecraft]
     system = platform.system().lower()
     if system not in ("windows", "linux") or platform.machine().lower() not in ("amd64", "x86_64"):
         parser.error("Windows or Linux x64 is required")

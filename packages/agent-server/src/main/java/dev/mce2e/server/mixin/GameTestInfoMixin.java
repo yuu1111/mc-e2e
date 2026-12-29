@@ -15,8 +15,10 @@ abstract class GameTestInfoMixin {
 
     @Inject(method = "tick", at = @At("RETURN"))
     private void mce2e$reportResult(CallbackInfo ci) {
-        var info = (GameTestInfo) (Object) this;
-        if (mce2e$reported || !info.isDone()) return;
+        GameTestInfo info = (GameTestInfo) (Object) this;
+        if (mce2e$reported || !info.isDone()) {
+            return;
+        }
         mce2e$reported = true;
         GameEvents.emit("gametest", Map.of("test", info.getTestHolder().key().identifier().toString(),
                 "passed", !info.hasFailed(), "tick", info.getTick()));

@@ -16,8 +16,8 @@ public final class Main {
 
     public static void main(String[] args) {
         if (args.length > 0 && args[0].equals("drive")) {
-            var out = new PrintStream(System.out, true, StandardCharsets.UTF_8);
-            var err = new PrintStream(System.err, true, StandardCharsets.UTF_8);
+            PrintStream out = new PrintStream(System.out, true, StandardCharsets.UTF_8);
+            PrintStream err = new PrintStream(System.err, true, StandardCharsets.UTF_8);
             System.exit(Drive.run(Arrays.copyOfRange(args, 1, args.length), out, err));
             return;
         }

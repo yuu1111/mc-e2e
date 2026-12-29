@@ -19,6 +19,8 @@ abstract class TooltipMixin {
 
     @Inject(method = "renderText", at = @At("HEAD"))
     private void mce2e$text(Font font, int x, int y, Matrix4f pose, MultiBufferSource.BufferSource buffers, CallbackInfo ci) {
-        if (DrawCapture.active()) DrawCapture.text(pose, "tooltip", DrawCapture.string(text), x, y, font.width(text), font.lineHeight);
+        if (DrawCapture.active()) {
+            DrawCapture.text(pose, "tooltip", DrawCapture.string(text), x, y, font.width(text), font.lineHeight);
+        }
     }
 }

@@ -78,9 +78,16 @@ class ProductionClientTest(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "Hash mismatch"):
                     production.main()
 
+    def test_legacy_neoforge_prepares_separate_verified_module_paths(self):
+        for name, mc, java, artifact, profile in (
+            ("LEGACY", "1.21.1", 21, "neoforge", "neoforge-21.1.269"),
+            ("BRIDGE120", "1.20.1", 17, "forge", "1.20.1-forge-47.1.106"),
+        ):
+            with self.subTest(minecraft=mc):
+                self.check_neo_client(name, mc, java, artifact, profile)
 
-    def test_legacy_neoforge_prepares_separate_verified_java21_module_path(self):
-        jar = b"1.21.1"
+    def check_neo_client(self, name, mc, java_version, artifact, profile):
+        jar = mc.encode()
         game = {"sha1": hashlib.sha1(jar).hexdigest()}
         vanilla = json.dumps({"assetIndex": {"id": "17"}, "downloads": {"client": game}, "libraries": []}).encode()
         loader = json.dumps({
@@ -89,36 +96,37 @@ class ProductionClientTest(unittest.TestCase):
                 "-DignoreList=client-extra,${version_name}.jar",
                 "-p", "${library_directory}/a.jar${classpath_separator}${library_directory}/b.jar"]},
         }).encode()
-        release = production.LEGACY._replace(base_sha1=hashlib.sha1(vanilla).hexdigest(),
-                                             profile_sha1=hashlib.sha1(loader).hexdigest())
+        release = getattr(production, name)._replace(
+            base_sha1=hashlib.sha1(vanilla).hexdigest(), profile_sha1=hashlib.sha1(loader).hexdigest())
         with (
             TemporaryDirectory() as folder,
-            patch.multiple(production, LEGACY=release, REPO=Path(folder)),
+            patch.object(production, name, release),
+            patch.object(production, "REPO", Path(folder)),
             patch.object(production, "assets_root", return_value=Path(folder)),
-            patch.object(sys, "argv", [str(script), "--minecraft", "1.21.1"]),
+            patch.object(sys, "argv", [str(script), "--minecraft", mc]),
             patch("platform.system", return_value="Linux"),
             patch("platform.machine", return_value="x86_64"),
             patch("shutil.which", return_value="java"),
             patch("subprocess.run") as java,
             redirect_stderr(io.StringIO()), redirect_stdout(io.StringIO()),
         ):
-            root = Path(folder) / "artifacts/production-1.21.1"
+            root = Path(folder) / f"artifacts/production-{mc}"
             java.return_value.returncode = 0
             java.return_value.stdout = b'openjdk version "25"'
             with self.assertRaises(SystemExit):
                 production.main()
             self.assertFalse(root.exists())
-            java.return_value.stdout = b'openjdk version "21.0.2"'
+            java.return_value.stdout = f'openjdk version "{java_version}.0.2"'.encode()
             versions = root / "client/versions"
-            neo = "neoforge-" + release.neo
-            (versions / neo).mkdir(parents=True)
-            (versions / neo / (neo + ".json")).write_bytes(loader)
-            (versions / "1.21.1").mkdir()
-            (versions / "1.21.1/1.21.1.json").write_bytes(b"updated installer metadata")
-            (versions / "1.21.1/1.21.1.jar").write_bytes(jar)
+            (versions / profile).mkdir(parents=True)
+            (versions / profile / (profile + ".json")).write_bytes(loader)
+            (versions / mc).mkdir()
+            (versions / mc / f"{mc}.json").write_bytes(b"updated installer metadata")
+            (versions / mc / f"{mc}.jar").write_bytes(jar)
             libraries = root / "client/libraries"
-            mods = libraries / "net/neoforged/neoforge" / release.neo
+            mods = libraries / "net/neoforged" / artifact / release.neo
             mods.mkdir(parents=True)
+            neo = f"{artifact}-{release.neo}"
             (mods / (neo + "-universal.jar")).touch()
             with patch("urllib.request.urlopen", return_value=io.BytesIO(b"invalid")), self.assertRaisesRegex(ValueError, "Hash mismatch"):
                 production.main()
@@ -127,7 +135,10 @@ class ProductionClientTest(unittest.TestCase):
             (mods / (neo + "-client.jar")).touch()
             production.main()
             args = [json.loads(line) for line in (root / "client.args").read_text(encoding="utf-8").splitlines()]
-            self.assertIn("-DignoreList=client-extra,1.21.1.jar", args)
+            self.assertIn(f"-DignoreList=client-extra,{mc}.jar", args)
+            self.assertEqual(args[args.index("--version") + 1], profile)
+            if mc == "1.20.1":
+                self.assertIn("-Dforge.enableGameTest=true", args)
             self.assertEqual(args[args.index("-p") + 1].split(os.pathsep),
                              [(libraries / name).as_posix() for name in ("a.jar", "b.jar")])
 

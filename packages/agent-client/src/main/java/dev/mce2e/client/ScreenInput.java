@@ -9,13 +9,17 @@ final class ScreenInput {
     private ScreenInput() {}
 
     static boolean mouseClicked(Screen screen, MouseButtonEvent event) {
-        if (ClientHooks.onScreenMouseClickedPre(screen, event, false)) return true;
+        if (ClientHooks.onScreenMouseClickedPre(screen, event, false)) {
+            return true;
+        }
         boolean handled = screen.mouseClicked(event, false);
         return ClientHooks.onScreenMouseClickedPost(screen, event, false, handled);
     }
 
     static boolean mouseReleased(Screen screen, MouseButtonEvent event) {
-        if (ClientHooks.onScreenMouseReleasedPre(screen, event)) return true;
+        if (ClientHooks.onScreenMouseReleasedPre(screen, event)) {
+            return true;
+        }
         boolean handled = screen.mouseReleased(event);
         return ClientHooks.onScreenMouseReleasedPost(screen, event, handled);
     }

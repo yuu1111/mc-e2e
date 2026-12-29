@@ -14,15 +14,17 @@ import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.client.event.lifecycle.ClientStartedEvent;
 import net.neoforged.neoforge.client.event.lifecycle.ClientStoppingEvent;
 import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforgespi.language.IModFileInfo;
+import net.neoforged.neoforgespi.language.ModFileScanData.ClassData;
 
 @Mod(value = McE2EClient.MOD_ID, dist = Dist.CLIENT)
 public final class McE2EClient {
     public static final String MOD_ID = "mce2e_client";
 
     public McE2EClient(IEventBus modEventBus) {
-        var runtime = new ClientRuntime();
+        ClientRuntime runtime = new ClientRuntime();
         runtime.initialize();
-        var bus = NeoForge.EVENT_BUS;
+        IEventBus bus = NeoForge.EVENT_BUS;
         bus.addListener((ClientStartedEvent event) -> runtime.start(event.getClient()));
         bus.addListener((ClientStoppingEvent event) -> runtime.stop());
         bus.addListener((ClientTickEvent.Post event) -> runtime.tick(Minecraft.getInstance()));
@@ -38,10 +40,12 @@ public final class McE2EClient {
     }
 
     static Predicate<String> modClasses(String mod) {
-        var info = ModList.get().getModFileById(mod);
-        if (info == null) return logger -> false;
+        IModFileInfo info = ModList.get().getModFileById(mod);
+        if (info == null) {
+            return logger -> false;
+        }
         Set<String> classes = new HashSet<>();
-        for (var data : info.getFile().getScanResult().getClasses()) {
+        for (ClassData data : info.getFile().getScanResult().getClasses()) {
             classes.add(data.clazz().getClassName());
         }
         return classes::contains;

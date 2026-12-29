@@ -1,0 +1,8 @@
+{
+  "name": "bridge120-suite",
+  "scenarios": [
+    "packages/scenario/examples/title-screen.json",
+    "packages/scenario/1.20.1/integrated.json",
+    "packages/scenario/1.20.1/dedicated.json"
+  ]
+}

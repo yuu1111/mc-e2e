@@ -23,7 +23,9 @@ final class ClientEventSink {
     }
 
     static void leave() {
-        if (connected) GameEvents.emitClient("world_leave", Map.of());
+        if (connected) {
+            GameEvents.emitClient("world_leave", Map.of());
+        }
         connected = false;
     }
 

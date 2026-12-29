@@ -73,16 +73,16 @@ final class ClientUiTree {
             }
         }
         if (root) {
-            var extended = new ArrayList<>(children);
-            for (var region : SemanticUi.regions(element)) {
-                var description = region.info();
+            ArrayList<Api.UiNode> extended = new ArrayList<>(children);
+            for (SemanticUi.Region region : SemanticUi.regions(element)) {
+                SemanticUi.Info description = region.info();
                 extended.add(new Api.UiNode("virtual/" + description.id(), "Region", "virtual", description.name(),
                         null, "literal", region.x(), region.y(), region.width(), region.height(),
                         description.actionable(), true, false, description.value(), description, List.of()));
             }
             children = List.copyOf(extended);
         }
-        var info = SemanticUi.read(element);
+        SemanticUi.Info info = SemanticUi.read(element);
         if (info != null && (!enabled || !visible) && info.actionable()) {
             info = new SemanticUi.Info(info.id(), info.role(), info.name(), info.state(), info.value(), false);
         }
@@ -92,13 +92,19 @@ final class ClientUiTree {
     static Api.UiNode semantic(Screen screen, String id) {
         List<Api.UiNode> matches = new ArrayList<>();
         collect(snapshot(screen).root(), id, matches);
-        if (matches.size() > 1) throw BridgeException.unprocessable(Protocol.AMBIGUOUS_TARGET, "Duplicate semantic id: " + id);
+        if (matches.size() > 1) {
+            throw BridgeException.unprocessable(Protocol.AMBIGUOUS_TARGET, "Duplicate semantic id: " + id);
+        }
         return matches.isEmpty() ? null : matches.getFirst();
     }
 
     private static void collect(Api.UiNode node, String id, List<Api.UiNode> matches) {
-        if (node.semantic() != null && node.semantic().id().equals(id)) matches.add(node);
-        for (var child : node.children()) collect(child, id, matches);
+        if (node.semantic() != null && node.semantic().id().equals(id)) {
+            matches.add(node);
+        }
+        for (Api.UiNode child : node.children()) {
+            collect(child, id, matches);
+        }
     }
 
     private static String kind(GuiEventListener element) {
@@ -175,18 +181,42 @@ final class ClientUiTree {
 
     static String screenName(Object screen) {
         Class<?> type = screen.getClass();
-        if (type == net.minecraft.client.gui.screens.TitleScreen.class) return "TitleScreen";
-        if (type == net.minecraft.client.gui.screens.PauseScreen.class) return "PauseScreen";
-        if (type == net.minecraft.client.gui.screens.options.OptionsScreen.class) return "OptionsScreen";
-        if (type == net.minecraft.client.gui.screens.inventory.InventoryScreen.class) return "InventoryScreen";
-        if (type == net.minecraft.client.gui.screens.inventory.ContainerScreen.class) return "ContainerScreen";
-        if (type == net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen.class) return "CreativeModeInventoryScreen";
-        if (type == net.minecraft.client.gui.screens.inventory.CraftingScreen.class) return "CraftingScreen";
-        if (type == net.minecraft.client.gui.screens.inventory.FurnaceScreen.class) return "FurnaceScreen";
-        if (type == net.minecraft.client.gui.screens.worldselection.SelectWorldScreen.class) return "SelectWorldScreen";
-        if (type == net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen.class) return "JoinMultiplayerScreen";
-        if (type == net.minecraft.client.gui.screens.ChatScreen.class) return "ChatScreen";
-        if (type == net.minecraft.client.gui.screens.LoadingOverlay.class) return "LoadingOverlay";
+        if (type == net.minecraft.client.gui.screens.TitleScreen.class) {
+            return "TitleScreen";
+        }
+        if (type == net.minecraft.client.gui.screens.PauseScreen.class) {
+            return "PauseScreen";
+        }
+        if (type == net.minecraft.client.gui.screens.options.OptionsScreen.class) {
+            return "OptionsScreen";
+        }
+        if (type == net.minecraft.client.gui.screens.inventory.InventoryScreen.class) {
+            return "InventoryScreen";
+        }
+        if (type == net.minecraft.client.gui.screens.inventory.ContainerScreen.class) {
+            return "ContainerScreen";
+        }
+        if (type == net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen.class) {
+            return "CreativeModeInventoryScreen";
+        }
+        if (type == net.minecraft.client.gui.screens.inventory.CraftingScreen.class) {
+            return "CraftingScreen";
+        }
+        if (type == net.minecraft.client.gui.screens.inventory.FurnaceScreen.class) {
+            return "FurnaceScreen";
+        }
+        if (type == net.minecraft.client.gui.screens.worldselection.SelectWorldScreen.class) {
+            return "SelectWorldScreen";
+        }
+        if (type == net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen.class) {
+            return "JoinMultiplayerScreen";
+        }
+        if (type == net.minecraft.client.gui.screens.ChatScreen.class) {
+            return "ChatScreen";
+        }
+        if (type == net.minecraft.client.gui.screens.LoadingOverlay.class) {
+            return "LoadingOverlay";
+        }
         return type.getSimpleName();
     }
 

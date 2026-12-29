@@ -3,6 +3,31 @@
   "id": "mce2e120",
   "version": "${version}",
   "license": "MIT",
-  "entrypoints": {"fabric-gametest": ["dev.mce2e.bridge120.Mce2e120"]},
-  "depends": {"minecraft": "${minecraft}", "fabric-api": "*", "java": ">=17"}
+  "entrypoints": {
+    "main": [
+      "dev.mce2e.bridge120.fabric.FabricBridge"
+    ],
+    "client": [
+      "dev.mce2e.bridge120.fabric.FabricClient"
+    ],
+    "fabric-gametest": [
+      "dev.mce2e.bridge120.Mce2e120"
+    ]
+  },
+  "depends": {
+    "minecraft": "${minecraft}",
+    "fabric-api": "*",
+    "java": ">=17"
+  },
+  "mixins": [
+    "mce2e120.server.mixins.json",
+    {
+      "config": "mce2e120.client.mixins.json",
+      "environment": "client"
+    },
+    {
+      "config": "mce2e120.window.mixins.json",
+      "environment": "client"
+    }
+  ]
 }

@@ -50,7 +50,9 @@ final class Navigation {
         try {
             goal = new BlockPos(integer(body, "x"), integer(body, "y"), integer(body, "z"));
             timeout = body.has("timeoutMs") ? integer(body, "timeoutMs") : 15_000;
-            if (timeout < 1 || timeout > 120_000) return response(null, "invalid_timeoutMs");
+            if (timeout < 1 || timeout > 120_000) {
+                return response(null, "invalid_timeoutMs");
+            }
         } catch (IllegalArgumentException e) {
             return response(null, e.getMessage());
         }
@@ -59,7 +61,9 @@ final class Navigation {
         long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(timeout);
         CompletableFuture<JsonObject> reply = new CompletableFuture<>();
         mc.execute(() -> {
-            if (reply.isDone()) return;
+            if (reply.isDone()) {
+                return;
+            }
             if (busy() || Gameplay.busy() || GameInput.busy()) {
                 reply.complete(response(mc.player, "gameplay_busy"));
             } else if (mc.player == null || mc.level == null) {
@@ -83,15 +87,21 @@ final class Navigation {
         } catch (ExecutionException e) {
             throw new IllegalStateException(e.getCause());
         } finally {
-            if (reply.cancel(false)) mc.execute(() -> {
-                if (active != null && active.reply == reply) active.release();
-            });
+            if (reply.cancel(false)) {
+                mc.execute(() -> {
+                    if (active != null && active.reply == reply) {
+                        active.release();
+                    }
+                });
+            }
         }
     }
 
     static void tick(Minecraft mc) {
         Navigation nav = active;
-        if (nav == null) return;
+        if (nav == null) {
+            return;
+        }
         try {
             if (nav.player != mc.player || nav.level != mc.level) {
                 nav.finish("world_or_player_changed");
@@ -116,7 +126,9 @@ final class Navigation {
 
     private void walk() {
         if (route.isEmpty()) {
-            if (!player.onGround()) return;
+            if (!player.onGround()) {
+                return;
+            }
             if (!plan(player.blockPosition())) {
                 finish(expired() ? "timeout" : "unreachable");
                 return;
@@ -132,7 +144,9 @@ final class Navigation {
             mc.options.keyJump.setDown(false);
             mc.options.keyUp.setDown(false);
             if (next.equals(goal)) {
-                if (player.getDeltaMovement().horizontalDistanceSqr() < 0.001) finish("ok");
+                if (player.getDeltaMovement().horizontalDistanceSqr() < 0.001) {
+                    finish("ok");
+                }
                 return;
             }
             route.removeFirst();
@@ -161,7 +175,9 @@ final class Navigation {
     }
 
     private boolean plan(BlockPos start) {
-        if (!standable(goal)) return false;
+        if (!standable(goal)) {
+            return false;
+        }
         PriorityQueue<Node> open = new PriorityQueue<>(Comparator.comparingInt(Node::score)
                 .thenComparingInt(Node::remaining));
         Map<BlockPos, Integer> costs = new HashMap<>();
@@ -171,9 +187,13 @@ final class Navigation {
         while (!open.isEmpty() && costs.size() <= MAX_VISITED && !expired()) {
             Node node = open.remove();
             BlockPos pos = node.pos();
-            if (node.cost() != costs.get(pos)) continue;
+            if (node.cost() != costs.get(pos)) {
+                continue;
+            }
             if (pos.equals(goal)) {
-                for (Node n = node; n != null; n = n.parent()) route.addFirst(n.pos());
+                for (Node n = node; n != null; n = n.parent()) {
+                    route.addFirst(n.pos());
+                }
                 return true;
             }
             for (Direction dir : Direction.Plane.HORIZONTAL) {
@@ -181,11 +201,21 @@ final class Navigation {
                 for (int dy = -1; dy <= 1; dy++) {
                     BlockPos next = side.above(dy);
                     int cost = node.cost() + 1 + Math.abs(dy);
-                    if (costs.size() >= MAX_VISITED && !costs.containsKey(next)) continue;
-                    if (cost >= costs.getOrDefault(next, Integer.MAX_VALUE)) continue;
-                    if (!floors.computeIfAbsent(next, this::standable)) continue;
-                    if (dy > 0 && (!clear(pos, 3.1) || !clear(next, 2.1))) continue;
-                    if (dy < 0 && !clear(next, 2.8)) continue;
+                    if (costs.size() >= MAX_VISITED && !costs.containsKey(next)) {
+                        continue;
+                    }
+                    if (cost >= costs.getOrDefault(next, Integer.MAX_VALUE)) {
+                        continue;
+                    }
+                    if (!floors.computeIfAbsent(next, this::standable)) {
+                        continue;
+                    }
+                    if (dy > 0 && (!clear(pos, 3.1) || !clear(next, 2.1))) {
+                        continue;
+                    }
+                    if (dy < 0 && !clear(next, 2.8)) {
+                        continue;
+                    }
                     costs.put(next, cost);
                     open.add(new Node(next, node, cost, estimate(next)));
                 }

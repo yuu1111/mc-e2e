@@ -3,6 +3,7 @@ package dev.mce2e.runner;
 import dev.mce2e.scenario.ScenarioParser;
 import dev.mce2e.scenario.WorldFixture;
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDateTime;
@@ -10,6 +11,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Properties;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
@@ -48,9 +50,10 @@ public record RunnerOptions(
         }
 
         boolean isRepository(Path root) {
-            if (GameRuntime.selected() == GameRuntime.MC121) {
+            GameRuntime runtime = GameRuntime.selected();
+            if (runtime.bridge != null) {
                 return Files.isRegularFile(root.resolve("settings.gradle"))
-                        && Files.isDirectory(root.resolve("packages/bridge121"));
+                        && Files.isDirectory(root.resolve("packages/" + runtime.bridge));
             }
             return Files.isRegularFile(root.resolve("settings.gradle"))
                     && Files.isDirectory(root.resolve(this == FABRIC ? "packages/fabric" : "packages/agent-client"));
@@ -206,20 +209,25 @@ public record RunnerOptions(
     }
 
     String modVersion() throws IOException {
-        var properties = new java.util.Properties();
-        try (var stream = Files.newInputStream(repoRoot.resolve("gradle.properties"))) {
+        Properties properties = new java.util.Properties();
+        try (InputStream stream = Files.newInputStream(repoRoot.resolve("gradle.properties"))) {
             properties.load(stream);
         }
         String version = properties.getProperty("mod_version");
-        if (version == null || version.isBlank()) throw new IOException("Missing mod_version in gradle.properties");
+        if (version == null || version.isBlank()) {
+            throw new IOException("Missing mod_version in gradle.properties");
+        }
         return version;
     }
 
     List<Path> productionMods(boolean client) throws IOException {
-        if ((client ? productionClient : productionServer) == null) return List.of();
+        if ((client ? productionClient : productionServer) == null) {
+            return List.of();
+        }
         String version = modVersion();
-        if (GameRuntime.selected() == GameRuntime.MC121) {
-            return List.of(GameRuntime.bridgeJar(repoRoot, loader, version));
+        GameRuntime runtime = GameRuntime.selected();
+        if (runtime.bridge != null) {
+            return List.of(runtime.bridgeJar(repoRoot, loader, version));
         }
         if (loader == Loader.FABRIC) {
             return List.of(repoRoot.resolve("packages/fabric/build/libs/mce2e-fabric-" + version + ".jar"));
@@ -229,9 +237,12 @@ public record RunnerOptions(
     }
 
     Path testModJar(boolean client) throws IOException {
-        if (!testMod) return null;
-        if (GameRuntime.selected() == GameRuntime.MC121) {
-            return GameRuntime.bridgeTestJar(repoRoot, loader, (client ? productionClient : productionServer) != null);
+        if (!testMod) {
+            return null;
+        }
+        GameRuntime runtime = GameRuntime.selected();
+        if (runtime.bridge != null) {
+            return runtime.bridgeTestJar(repoRoot, loader, (client ? productionClient : productionServer) != null);
         }
         return repoRoot.resolve(loader == Loader.FABRIC
                 ? "packages/fabric/build/libs/mce2e-test-fabric-" + modVersion() + ".jar"
@@ -252,32 +263,62 @@ public record RunnerOptions(
                 || root.startsWith(profile) || root.startsWith(artifacts)) {
             throw new IllegalArgumentException("Overlapping output directories or repository root");
         }
-        if (suitePath != null) protectInput(suitePath);
-        if (productionClient != null) protectInput(productionClient);
-        if (productionServer != null) protectInput(productionServer);
-        for (Path jar : productionMods(true)) protectInput(jar);
-        for (Path jar : productionMods(false)) protectInput(jar);
+        if (suitePath != null) {
+            protectInput(suitePath);
+        }
+        if (productionClient != null) {
+            protectInput(productionClient);
+        }
+        if (productionServer != null) {
+            protectInput(productionServer);
+        }
+        for (Path jar : productionMods(true)) {
+            protectInput(jar);
+        }
+        for (Path jar : productionMods(false)) {
+            protectInput(jar);
+        }
         if (testMod) {
             protectInput(testModJar(true));
             protectInput(testModJar(false));
         }
-        if (GameRuntime.selected() == GameRuntime.MC121) protectInput(GameRuntime.bridgeDirect(repoRoot));
-        else if (loader == Loader.FABRIC) protectInput(repoRoot.resolve("packages/fabric/build/direct"));
-        if (templateOutput != null) protectInput(FixtureManager.templateRoot(this).resolve(templateOutput));
+        GameRuntime runtime = GameRuntime.selected();
+        if (runtime.bridge != null) {
+            protectInput(runtime.bridgeDirect(repoRoot));
+        } else if (loader == Loader.FABRIC) {
+            protectInput(repoRoot.resolve("packages/fabric/build/direct"));
+        }
+        if (templateOutput != null) {
+            protectInput(FixtureManager.templateRoot(this).resolve(templateOutput));
+        }
         String mods = System.getenv("MCE2E_MODS_DIR");
-        if (mods != null && !mods.isBlank()) protectInput(repoRoot.resolve(mods));
+        if (mods != null && !mods.isBlank()) {
+            protectInput(repoRoot.resolve(mods));
+        }
     }
 
     void validateInputs(Path scenario, String fixtureFile, WorldFixture fixture) throws IOException {
         protectInput(scenario);
         protectInput(ScenarioParser.snapshotDirectory(scenario));
-        if (fixtureFile != null) protectInput(repoRoot.resolve(fixtureFile));
-        if (fixture == null) return;
-        if (fixture.template() != null) protectInput(FixtureManager.templateRoot(this).resolve(fixture.template()));
-        if (fixture.existingWorld() != null) protectInput(repoRoot.resolve(fixture.existingWorld()));
+        if (fixtureFile != null) {
+            protectInput(repoRoot.resolve(fixtureFile));
+        }
+        if (fixture == null) {
+            return;
+        }
+        if (fixture.template() != null) {
+            protectInput(FixtureManager.templateRoot(this).resolve(fixture.template()));
+        }
+        if (fixture.existingWorld() != null) {
+            protectInput(repoRoot.resolve(fixture.existingWorld()));
+        }
         if (fixture.runtime() != null) {
-            for (String pack : fixture.runtime().dataPacks()) protectInput(repoRoot.resolve(pack));
-            for (String pack : fixture.runtime().resourcePacks()) protectInput(repoRoot.resolve(pack));
+            for (String pack : fixture.runtime().dataPacks()) {
+                protectInput(repoRoot.resolve(pack));
+            }
+            for (String pack : fixture.runtime().resourcePacks()) {
+                protectInput(repoRoot.resolve(pack));
+            }
         }
     }
 
@@ -296,7 +337,9 @@ public record RunnerOptions(
     private static Path physicalPath(Path path) throws IOException {
         Path absolute = path.toAbsolutePath().normalize();
         Path parent = absolute;
-        while (parent.getParent() != null && Files.notExists(parent)) parent = parent.getParent();
+        while (parent.getParent() != null && Files.notExists(parent)) {
+            parent = parent.getParent();
+        }
         return parent.toRealPath().resolve(parent.relativize(absolute));
     }
 
@@ -305,8 +348,12 @@ public record RunnerOptions(
     }
 
     String launchMode(boolean dedicated) {
-        if (dedicated && productionServer != null) return productionClient == null ? "production-server" : "production";
-        if (productionClient != null) return "production-client";
+        if (dedicated && productionServer != null) {
+            return productionClient == null ? "production-server" : "production";
+        }
+        if (productionClient != null) {
+            return "production-client";
+        }
         return gradleLaunch ? "gradle" : "direct";
     }
 

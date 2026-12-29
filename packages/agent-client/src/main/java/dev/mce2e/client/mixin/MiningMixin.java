@@ -11,6 +11,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 abstract class MiningMixin {
     @Inject(method = "continueAttack", at = @At("HEAD"), cancellable = true)
     private void mce2e$keepMiningTarget(boolean attacking, CallbackInfo ci) {
-        if (Gameplay.mining()) ci.cancel();
+        if (Gameplay.mining()) {
+            ci.cancel();
+        }
     }
 }

@@ -22,7 +22,9 @@ public final class TestMod {
     public static final class Client {
         @SubscribeEvent
         public static void register(RegisterHudLayersEvent event) {
-            if (LayerProbe.enabled()) event.registerAboveAll(LayerProbe.ID, LayerProbe::draw);
+            if (LayerProbe.enabled()) {
+                event.registerAboveAll(LayerProbe.ID, LayerProbe::draw);
+            }
         }
     }
 
@@ -39,8 +41,8 @@ public final class TestMod {
     }
 
     public TestMod(IEventBus bus) {
-        var items = DeferredRegister.createItems(ID);
-        var console = BLOCKS.registerBlock("console", ConsoleBlock::new);
+        DeferredRegister.Items items = DeferredRegister.createItems(ID);
+        DeferredBlock<ConsoleBlock> console = BLOCKS.registerBlock("console", ConsoleBlock::new);
         items.registerSimpleBlockItem(MACHINE);
         items.registerSimpleBlockItem(console);
         items.registerItem("probe", ProbeItem::new);

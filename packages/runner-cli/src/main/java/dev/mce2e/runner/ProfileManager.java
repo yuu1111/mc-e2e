@@ -55,7 +55,9 @@ public final class ProfileManager {
         int height = positive(environment, "MCE2E_WINDOW_HEIGHT", 720);
         int scale = positive(environment, "MCE2E_GUI_SCALE", 2);
         String language = environment.getOrDefault("MCE2E_LANGUAGE", "").strip();
-        if (language.isEmpty()) language = "en_us";
+        if (language.isEmpty()) {
+            language = "en_us";
+        }
         if (!language.matches("[a-z0-9_-]+")) {
             throw new IllegalArgumentException("MCE2E_LANGUAGE must be a language code such as ja_jp");
         }
@@ -64,14 +66,18 @@ public final class ProfileManager {
 
     private static int positive(Map<String, String> environment, String name, int fallback) {
         String value = environment.get(name);
-        if (value == null || value.isBlank()) return fallback;
+        if (value == null || value.isBlank()) {
+            return fallback;
+        }
         int number;
         try {
             number = Integer.parseInt(value.strip());
         } catch (NumberFormatException e) {
             throw new IllegalArgumentException(name + " must be a positive integer", e);
         }
-        if (number <= 0) throw new IllegalArgumentException(name + " must be a positive integer");
+        if (number <= 0) {
+            throw new IllegalArgumentException(name + " must be a positive integer");
+        }
         return number;
     }
 

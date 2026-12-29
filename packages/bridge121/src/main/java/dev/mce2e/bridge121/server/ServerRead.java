@@ -20,39 +20,47 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.storage.WorldData;
 
 final class ServerRead {
     private ServerRead() {}
 
     static Map<String, ?> read(MinecraftServer server, JsonObject request) {
-        var players = server.getPlayerList().getPlayers();
+        List<ServerPlayer> players = server.getPlayerList().getPlayers();
         String target = requiredString(request, "target");
-        if (target.equals("inspect")) throw BridgeException.badRequest(Protocol.INVALID_REQUEST, "Unknown read target");
+        if (target.equals("inspect")) {
+            throw BridgeException.badRequest(Protocol.INVALID_REQUEST, "Unknown read target");
+        }
         if (target.equals("player") && request.has("dimension")) {
             throw BridgeException.badRequest(Protocol.INVALID_REQUEST, "A player already selects its own dimension");
         }
-        var player = request.has("player") ? namedPlayer(players, requiredString(request, "player"))
+        ServerPlayer player = request.has("player") ? namedPlayer(players, requiredString(request, "player"))
                 : solePlayer(players);
-        if (request.has("player") && player == null) return failure("player_not_found");
-        var level = request.has("dimension") ? dimension(server, requiredString(request, "dimension"))
+        if (request.has("player") && player == null) {
+            return failure("player_not_found");
+        }
+        ServerLevel level = request.has("dimension") ? dimension(server, requiredString(request, "dimension"))
                 : player == null ? server.overworld() : player.serverLevel();
-        if (level == null) return failure("dimension_not_found");
+        if (level == null) {
+            return failure("dimension_not_found");
+        }
         return query(level, player, target, request);
     }
 
     static Map<String, ?> inspect(MinecraftServer server, JsonObject request) {
-        var player = solePlayer(server.getPlayerList().getPlayers());
+        ServerPlayer player = solePlayer(server.getPlayerList().getPlayers());
         return query(player == null ? server.overworld() : player.serverLevel(), player, "inspect", request);
     }
 
     private static Map<String, ?> query(ServerLevel level, ServerPlayer player, String target, JsonObject request) {
-        var projection = new NbtProjection(request);
-        var server = level.getServer();
+        NbtProjection projection = new NbtProjection(request);
+        MinecraftServer server = level.getServer();
         try {
             return switch (target) {
                 case "world" -> {
-                    var data = server.getWorldData();
-                    var tag = data.createTag(server.registryAccess(), data.getLoadedPlayerTag());
+                    WorldData data = server.getWorldData();
+                    CompoundTag tag = data.createTag(server.registryAccess(), data.getLoadedPlayerTag());
                     yield projection.success(Map.of(
                             "dimension", level.dimension().location().toString(),
                             "difficulty", data.getDifficulty().getSerializedName(),
@@ -67,15 +75,19 @@ final class ServerRead {
                 case "gametest" -> GameTestRead.list(server, projection);
                 case "recipe" -> RecipeRead.query(level, request, projection);
                 case "blockEntity", "inspect" -> {
-                    var pos = new BlockPos(requiredInt(request, "x"), requiredInt(request, "y"), requiredInt(request, "z"));
-                    if (!level.isInWorldBounds(pos) || !level.isLoaded(pos)) yield failure("not_loaded");
-                    var block = level.getBlockEntity(pos);
+                    BlockPos pos = new BlockPos(requiredInt(request, "x"), requiredInt(request, "y"), requiredInt(request, "z"));
+                    if (!level.isInWorldBounds(pos) || !level.isLoaded(pos)) {
+                        yield failure("not_loaded");
+                    }
+                    BlockEntity block = level.getBlockEntity(pos);
                     boolean inspect = target.equals("inspect");
-                    if (block == null) yield failure(inspect ? "not_inspectable" : "block_entity_not_found");
+                    if (block == null) {
+                        yield failure(inspect ? "not_inspectable" : "block_entity_not_found");
+                    }
                     if (inspect && block instanceof Inspectable machine) {
                         yield Map.of("success", true, "source", "explicit", "state", Map.copyOf(machine.inspectState()));
                     }
-                    var tag = block.saveWithFullMetadata(level.registryAccess());
+                    CompoundTag tag = block.saveWithFullMetadata(level.registryAccess());
                     yield inspect ? projection.inspection(tag) : projection.success(projection.project(tag));
                 }
                 default -> throw BridgeException.badRequest(Protocol.INVALID_REQUEST, "Unknown read target");
@@ -92,7 +104,7 @@ final class ServerRead {
     }
 
     private static ServerPlayer namedPlayer(List<ServerPlayer> players, String selector) {
-        for (var p : players) {
+        for (ServerPlayer p : players) {
             if (selector.equalsIgnoreCase(p.getGameProfile().getName()) || selector.equalsIgnoreCase(p.getUUID().toString())) {
                 return p;
             }
@@ -102,8 +114,10 @@ final class ServerRead {
 
     private static ServerLevel dimension(MinecraftServer server, String value) {
         ResourceLocation id = ResourceLocation.tryParse(value);
-        for (var level : server.getAllLevels()) {
-            if (level.dimension().location().equals(id)) return level;
+        for (ServerLevel level : server.getAllLevels()) {
+            if (level.dimension().location().equals(id)) {
+                return level;
+            }
         }
         return null;
     }
@@ -117,14 +131,20 @@ final class ServerRead {
             return entity == null ? failure("entity_not_found") : projection.success(entityState(entity, projection));
         }
         ResourceLocation id = ResourceLocation.tryParse(requiredString(request, "entity"));
-        if (id == null || !BuiltInRegistries.ENTITY_TYPE.containsKey(id)) return failure("entity_not_found");
-        var type = BuiltInRegistries.ENTITY_TYPE.get(id);
+        if (id == null || !BuiltInRegistries.ENTITY_TYPE.containsKey(id)) {
+            return failure("entity_not_found");
+        }
+        EntityType<?> type = BuiltInRegistries.ENTITY_TYPE.get(id);
         Entity nearest = null;
         double distance = Double.POSITIVE_INFINITY;
         boolean hasOrigin = player != null && player.serverLevel() == level;
         for (Entity candidate : level.getAllEntities()) {
-            if (candidate.getType() != type) continue;
-            if (!hasOrigin && nearest != null) return failure("ambiguous_entity");
+            if (candidate.getType() != type) {
+                continue;
+            }
+            if (!hasOrigin && nearest != null) {
+                return failure("ambiguous_entity");
+            }
             double d = hasOrigin ? candidate.distanceToSqr(player) : 0;
             if (d < distance || (d == distance && nearest != null && candidate.getId() < nearest.getId())) {
                 nearest = candidate;
@@ -135,7 +155,7 @@ final class ServerRead {
     }
 
     private static Map<String, Object> entityState(Entity entity, NbtProjection projection) {
-        var state = new LinkedHashMap<String, Object>();
+        LinkedHashMap<String, Object> state = new LinkedHashMap<String, Object>();
         state.put("type", EntityType.getKey(entity.getType()).toString());
         state.put("entityId", entity.getId());
         state.put("dimension", entity.level().dimension().location().toString());
@@ -143,7 +163,9 @@ final class ServerRead {
         state.put("x", entity.getX());
         state.put("y", entity.getY());
         state.put("z", entity.getZ());
-        if (entity instanceof LivingEntity living) state.put("health", living.getHealth());
+        if (entity instanceof LivingEntity living) {
+            state.put("health", living.getHealth());
+        }
         if (entity instanceof ServerPlayer player) {
             state.put("food", player.getFoodData().getFoodLevel());
             state.put("selectedSlot", player.getInventory().selected);

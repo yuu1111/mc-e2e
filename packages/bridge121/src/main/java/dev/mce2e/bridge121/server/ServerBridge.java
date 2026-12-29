@@ -3,6 +3,7 @@ package dev.mce2e.bridge121.server;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.logging.LogUtils;
 import dev.mce2e.bridge121.server.mixin.WorldSettingsAccess;
 import dev.mce2e.protocol.Api;
@@ -11,6 +12,8 @@ import dev.mce2e.protocol.BridgeHttpServer;
 import dev.mce2e.protocol.BridgeSettings;
 import dev.mce2e.protocol.MainThreadExecutor;
 import dev.mce2e.protocol.Protocol;
+import io.netty.channel.ChannelFuture;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -24,6 +27,7 @@ import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.TestCommand;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundSetHealthPacket;
 import net.minecraft.resources.ResourceLocation;
@@ -36,10 +40,12 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.levelgen.FlatLevelSource;
 import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
 import net.minecraft.world.level.levelgen.NoiseGeneratorSettings;
 import net.minecraft.world.level.storage.LevelData;
+import net.minecraft.world.level.storage.WorldData;
 
 public final class ServerBridge {
     private ServerBridge() {}
@@ -47,13 +53,17 @@ public final class ServerBridge {
     private static BridgeHttpServer active;
 
     public static synchronized void start(MinecraftServer server) {
-        if (active != null) return;
-        var file = server.getServerDirectory().resolve(Protocol.SERVER_DISCOVERY_FILE);
-        var settings = BridgeSettings.fromEnvironment("server", Protocol.ENV_SERVER_PREFIX, file);
-        var bridge = new BridgeHttpServer(settings, "mce2e121", "0.2.0");
+        if (active != null) {
+            return;
+        }
+        Path file = server.getServerDirectory().resolve(Protocol.SERVER_DISCOVERY_FILE);
+        BridgeSettings settings = BridgeSettings.fromEnvironment("server", Protocol.ENV_SERVER_PREFIX, file);
+        BridgeHttpServer bridge = new BridgeHttpServer(settings, "mce2e121", "0.2.0");
         try {
-            var dispatcher = server.getCommands().getDispatcher();
-            if (dispatcher.getRoot().getChild("test") == null) TestCommand.register(dispatcher);
+            CommandDispatcher<CommandSourceStack> dispatcher = server.getCommands().getDispatcher();
+            if (dispatcher.getRoot().getChild("test") == null) {
+                TestCommand.register(dispatcher);
+            }
             registerRoutes(bridge, server);
             int port = bridge.start();
             active = bridge;
@@ -65,7 +75,9 @@ public final class ServerBridge {
     }
 
     public static synchronized void stop() {
-        if (active == null) return;
+        if (active == null) {
+            return;
+        }
         active.stop();
         active = null;
     }
@@ -101,10 +113,14 @@ public final class ServerBridge {
                     .map(ServerBridge::playerInfo)
                     .toList();
             Map<String, String> gameRules = new LinkedHashMap<>();
-            var rules = server.getGameRules().createTag();
-            for (var key : rules.getAllKeys()) gameRules.put(key, rules.getString(key));
+            CompoundTag rules = server.getGameRules().createTag();
+            for (String key : rules.getAllKeys()) {
+                gameRules.put(key, rules.getString(key));
+            }
             RULES.forEach((key, legacy) -> {
-                if (rules.contains(legacy)) gameRules.put(key, rules.getString(legacy));
+                if (rules.contains(legacy)) {
+                    gameRules.put(key, rules.getString(legacy));
+                }
             });
             BlockPos spawnPos = weather.getSpawnPos();
             return new Api.ServerState(
@@ -136,9 +152,9 @@ public final class ServerBridge {
     }
 
     private static int gamePort(MinecraftServer server) {
-        var channels = ((dev.mce2e.bridge121.server.mixin.ConnectionAccess) server.getConnection()).mce2e$channels();
+        List<ChannelFuture> channels = ((dev.mce2e.bridge121.server.mixin.ConnectionAccess) server.getConnection()).mce2e$channels();
         synchronized (channels) {
-            for (var binding : channels) {
+            for (ChannelFuture binding : channels) {
                 if (binding.channel().localAddress() instanceof java.net.InetSocketAddress address) {
                     return address.getPort();
                 }
@@ -148,14 +164,20 @@ public final class ServerBridge {
     }
 
     private static String worldType(ServerLevel level) {
-        var generator = level.getChunkSource().getGenerator();
+        ChunkGenerator generator = level.getChunkSource().getGenerator();
         if (generator instanceof FlatLevelSource flat) {
             return flat.settings().getBiome().is(net.minecraft.world.level.biome.Biomes.THE_VOID) ? "void" : "flat";
         }
         if (generator instanceof NoiseBasedChunkGenerator noise) {
-            if (noise.stable(NoiseGeneratorSettings.OVERWORLD)) return "normal";
-            if (noise.stable(NoiseGeneratorSettings.LARGE_BIOMES)) return "large_biomes";
-            if (noise.stable(NoiseGeneratorSettings.AMPLIFIED)) return "amplified";
+            if (noise.stable(NoiseGeneratorSettings.OVERWORLD)) {
+                return "normal";
+            }
+            if (noise.stable(NoiseGeneratorSettings.LARGE_BIOMES)) {
+                return "large_biomes";
+            }
+            if (noise.stable(NoiseGeneratorSettings.AMPLIFIED)) {
+                return "amplified";
+            }
         }
         return "custom";
     }
@@ -293,8 +315,8 @@ public final class ServerBridge {
         }
         JsonObject gamerules = optionalObject(request, "gamerules");
         if (gamerules != null) {
-            var rules = server.getGameRules().createTag();
-            var values = new LinkedHashMap<String, String>();
+            CompoundTag rules = server.getGameRules().createTag();
+            LinkedHashMap<String, String> values = new LinkedHashMap<String, String>();
             for (Map.Entry<String, JsonElement> entry : gamerules.entrySet()) {
                 String key = entry.getKey().replaceFirst("^minecraft:", "");
                 String id = RULES.getOrDefault(key, key);
@@ -319,8 +341,8 @@ public final class ServerBridge {
         }
         Boolean allowCommands = optionalBoolean(request, "allowCommands");
         if (allowCommands != null) {
-            var data = server.getWorldData();
-            var old = data.getLevelSettings();
+            WorldData data = server.getWorldData();
+            LevelSettings old = data.getLevelSettings();
             ((WorldSettingsAccess) data).mce2e$settings(new LevelSettings(old.levelName(), old.gameType(),
                     old.hardcore(), old.difficulty(), allowCommands, data.getGameRules(), old.getDataConfiguration()));
         }
@@ -349,7 +371,9 @@ public final class ServerBridge {
             int z = requiredInt(spawnPoint, "z");
             float yaw = optionalFloat(spawnPoint, "yaw", 0.0F);
             float pitch = optionalFloat(spawnPoint, "pitch", 0.0F);
-            if (pitch != 0.0F) throw BridgeException.badRequest(Protocol.INVALID_REQUEST, "1.21.1 spawn pitch must be zero");
+            if (pitch != 0.0F) {
+                throw BridgeException.badRequest(Protocol.INVALID_REQUEST, "1.21.1 spawn pitch must be zero");
+            }
             server.overworld().setDefaultSpawnPos(new BlockPos(x, y, z), yaw);
         }
         JsonArray commands = optionalArray(request, "commands");

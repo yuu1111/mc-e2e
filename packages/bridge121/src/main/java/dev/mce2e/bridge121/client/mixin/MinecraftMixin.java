@@ -14,7 +14,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 abstract class MinecraftMixin {
     @Inject(method = "getMainRenderTarget", at = @At("HEAD"), cancellable = true)
     private void mce2e$redirectUi(CallbackInfoReturnable<RenderTarget> result) {
-        if (ScreenshotService.replaying()) result.setReturnValue(ScreenshotService.uiTarget());
+        if (ScreenshotService.replaying()) {
+            result.setReturnValue(ScreenshotService.uiTarget());
+        }
     }
 
     @Inject(method = "tick", at = @At("RETURN"))
@@ -39,7 +41,9 @@ abstract class MinecraftMixin {
 
     @Inject(method = "continueAttack", at = @At("HEAD"), cancellable = true)
     private void mce2e$keepMining(boolean attacking, CallbackInfo ci) {
-        if (dev.mce2e.bridge121.client.Gameplay.mining()) ci.cancel();
+        if (dev.mce2e.bridge121.client.Gameplay.mining()) {
+            ci.cancel();
+        }
     }
 
     @Inject(method = "destroy", at = @At("HEAD"))

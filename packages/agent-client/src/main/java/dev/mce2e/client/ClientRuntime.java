@@ -59,11 +59,15 @@ final class ClientRuntime {
     }
 
     void afterLevel() {
-        if (screenshots != null) screenshots.afterLevel();
+        if (screenshots != null) {
+            screenshots.afterLevel();
+        }
     }
 
     void endFrame() {
-        if (screenshots == null) return;
+        if (screenshots == null) {
+            return;
+        }
         screenshots.onRenderFramePost();
         Observation.frame();
         FrameControl.rendered();

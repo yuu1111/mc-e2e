@@ -5,7 +5,9 @@ public final class HiddenWindow {
 
     public static boolean requested() {
         String value = System.getenv("MCE2E_HEADLESS");
-        if (value == null) value = System.getProperty("mce2e.headless", "false");
+        if (value == null) {
+            value = System.getProperty("mce2e.headless", "false");
+        }
         return value.equals("1") || value.equalsIgnoreCase("true") || value.equalsIgnoreCase("yes");
     }
 }

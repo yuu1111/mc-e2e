@@ -153,7 +153,7 @@ public class SpecificationTest {
         }
         String script = "scripts/prepare-production.py";
         assertEquals(properties.getProperty("fabric_loader"), extract(root, script, "(?m)^FABRIC_LOADER = \"([^\"]+)\"$"));
-        var releases = Pattern.compile("(?s)(CURRENT|LEGACY) = Release[(](.*?)[)]").matcher(read(root.resolve(script)));
+        var releases = Pattern.compile("(?s)(CURRENT|LEGACY|BRIDGE120) = Release[(](.*?)[)]").matcher(read(root.resolve(script)));
         var versions = new java.util.HashSet<String>();
         while (releases.find()) {
             var values = Pattern.compile("\"([^\"]+)\"").matcher(releases.group(2)).results().map(m -> m.group(1)).toList();
@@ -163,9 +163,9 @@ public class SpecificationTest {
             }
             assertEquals(System.getProperty("mce2e." + mc + ".neoforge"), values.get(2));
             assertEquals(System.getProperty("mce2e." + mc + ".fabric"), values.get(5));
-            versions.add(releases.group(1));
+            versions.add(mc);
         }
-        assertEquals(java.util.Set.of("CURRENT", "LEGACY"), versions);
+        assertEquals(java.util.Set.of(properties.getProperty("minecraft_version"), "1.21.1", "1.20.1"), versions);
         String current = properties.getProperty("minecraft_version");
         return "Minecraft " + current + " / NeoForge " + System.getProperty("mce2e." + current + ".neoforge")
                 + " / Fabric Loader " + properties.getProperty("fabric_loader")

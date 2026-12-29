@@ -12,10 +12,12 @@ public final class ObservationJson {
     private ObservationJson() {}
 
     public static JsonElement parse(String json) {
-        try (var reader = new JsonReader(new StringReader(json))) {
+        try (JsonReader reader = new JsonReader(new StringReader(json))) {
             reader.setNestingLimit(256 + 16);
-            var value = JsonParser.parseReader(reader);
-            if (reader.peek() != JsonToken.END_DOCUMENT) throw new JsonSyntaxException("Trailing JSON data");
+            JsonElement value = JsonParser.parseReader(reader);
+            if (reader.peek() != JsonToken.END_DOCUMENT) {
+                throw new JsonSyntaxException("Trailing JSON data");
+            }
             return value;
         } catch (IOException e) {
             throw new JsonSyntaxException(e);

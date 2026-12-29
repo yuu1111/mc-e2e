@@ -21,6 +21,7 @@ import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.Property;
@@ -28,6 +29,7 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.VoxelShape;
 
 public final class Gameplay {
     private static final InteractionHand HAND = InteractionHand.MAIN_HAND;
@@ -58,13 +60,15 @@ public final class Gameplay {
     static JsonObject observe(JsonObject body) {
         Minecraft mc = Minecraft.getInstance();
         return new MainThreadExecutor(mc::execute, Protocol.CLIENT_TIMEOUT_MS).call(() -> {
-            if (mc.player == null || mc.level == null) return failure("not_in_world");
+            if (mc.player == null || mc.level == null) {
+                return failure("not_in_world");
+            }
             Gameplay game = new Gameplay(mc, body, new CompletableFuture<>());
             try {
                 return switch (game.text("target")) {
                     case "block" -> game.blockState(game.position());
                     case "hand" -> {
-                        var stack = mc.player.getMainHandItem();
+                        ItemStack stack = mc.player.getMainHandItem();
                         JsonObject state = response(true, "");
                         state.addProperty("item", BuiltInRegistries.ITEM.getKey(stack.getItem()).toString());
                         state.addProperty("count", stack.getCount());
@@ -88,7 +92,9 @@ public final class Gameplay {
         Minecraft mc = Minecraft.getInstance();
         CompletableFuture<JsonObject> reply = new CompletableFuture<>();
         mc.execute(() -> {
-            if (reply.isDone()) return;
+            if (reply.isDone()) {
+                return;
+            }
             if (active != null || GameInput.busy() || Navigation.busy()) {
                 reply.complete(failure("gameplay_busy"));
                 return;
@@ -103,7 +109,9 @@ public final class Gameplay {
                     reply.complete(failure("player_unavailable"));
                 } else {
                     game.start();
-                    if (game.check != null) active = game;
+                    if (game.check != null) {
+                        active = game;
+                    }
                 }
             } catch (IllegalArgumentException e) {
                 game.finish(failure(e.getMessage()));
@@ -121,15 +129,21 @@ public final class Gameplay {
         } catch (ExecutionException e) {
             throw new IllegalStateException(e.getCause());
         } finally {
-            if (reply.cancel(false)) mc.execute(() -> {
-                if (active != null && active.result == reply) active.finish(failure("cancelled"));
-            });
+            if (reply.cancel(false)) {
+                mc.execute(() -> {
+                    if (active != null && active.result == reply) {
+                        active.finish(failure("cancelled"));
+                    }
+                });
+            }
         }
     }
 
     static void tick(Minecraft mc) {
         Gameplay game = active;
-        if (game == null) return;
+        if (game == null) {
+            return;
+        }
         try {
             if (game.player != mc.player || game.level != mc.level || !game.player.isAlive()) {
                 game.finish(failure("world_or_player_changed"));
@@ -137,7 +151,9 @@ public final class Gameplay {
                 game.finish(failure(game.mining ? "mining_interrupted" : "movement_interrupted"));
             } else {
                 JsonObject response = game.check.apply(++game.ticks);
-                if (response != null) game.finish(response);
+                if (response != null) {
+                    game.finish(response);
+                }
             }
         } catch (IllegalArgumentException e) {
             game.finish(failure(e.getMessage()));
@@ -147,9 +163,15 @@ public final class Gameplay {
     }
 
     private void release() {
-        if (held != null) held.setDown(false);
-        if (mining && mc.gameMode != null && mc.level == level) mc.gameMode.stopDestroyBlock();
-        if (active == this) active = null;
+        if (held != null) {
+            held.setDown(false);
+        }
+        if (mining && mc.gameMode != null && mc.level == level) {
+            mc.gameMode.stopDestroyBlock();
+        }
+        if (active == this) {
+            active = null;
+        }
     }
 
     private void finish(JsonObject response) {
@@ -167,7 +189,9 @@ public final class Gameplay {
             case "look" -> {
                 float yaw = (float) number("yaw");
                 float pitch = (float) number("pitch");
-                if (!Float.isFinite(yaw) || pitch < -90 || pitch > 90) throw invalid("rotation");
+                if (!Float.isFinite(yaw) || pitch < -90 || pitch > 90) {
+                    throw invalid("rotation");
+                }
                 player.setYRot(yaw);
                 player.setXRot(pitch);
                 JsonObject state = response(player.getYRot() == yaw && player.getXRot() == pitch, "rotation_mismatch");
@@ -191,10 +215,14 @@ public final class Gameplay {
 
     private void move() {
         double distance = body.has("distance") ? number("distance") : 0;
-        if (body.has("distance") ? distance <= 0 : !body.has("ticks")) throw invalid("distance");
+        if (body.has("distance") ? distance <= 0 : !body.has("ticks")) {
+            throw invalid("distance");
+        }
         int limit = body.has("ticks") ? integer("ticks")
                 : Math.clamp((long) Math.ceil(distance * 6), 60, GameInput.MAX_TICKS);
-        if (limit < 1 || limit > GameInput.MAX_TICKS) throw invalid("ticks");
+        if (limit < 1 || limit > GameInput.MAX_TICKS) {
+            throw invalid("ticks");
+        }
         String direction = text("direction");
         float offset = switch (direction) {
             case "forward" -> 0;
@@ -209,7 +237,9 @@ public final class Gameplay {
             case "left" -> mc.options.keyLeft;
             default -> mc.options.keyRight;
         };
-        if (key.isDown()) throw new IllegalArgumentException("key_already_down");
+        if (key.isDown()) {
+            throw new IllegalArgumentException("key_already_down");
+        }
         Vec3 start = player.position();
         Vec3 axis = Vec3.directionFromRotation(0, player.getYRot() + offset);
         held = key;
@@ -217,7 +247,9 @@ public final class Gameplay {
         check = elapsed -> {
             double moved = player.position().subtract(start).dot(axis);
             boolean reached = distance > 0 ? moved >= distance : elapsed == limit && moved > 1.0e-5;
-            if (!reached && elapsed < limit) return null;
+            if (!reached && elapsed < limit) {
+                return null;
+            }
             JsonObject state = response(reached, "distance_not_reached");
             coordinates(state, player.position());
             state.addProperty("distance", moved);
@@ -230,15 +262,23 @@ public final class Gameplay {
         BlockPos pos = position();
         boolean place = action.equals("place");
         Direction face = body.has("face") ? Direction.byName(text("face")) : Direction.UP;
-        if (face == null) throw invalid("face");
+        if (face == null) {
+            throw invalid("face");
+        }
         BlockPos support = place ? pos.relative(face.getOpposite()) : pos;
         requireLoaded(support);
         BlockState before = level.getBlockState(pos);
         BlockState clicked = level.getBlockState(support);
-        if (clicked.isAir()) throw new IllegalArgumentException("missing_block");
-        if (!player.canInteractWithBlock(support, 0)) throw new IllegalArgumentException("out_of_reach");
-        var shape = clicked.getShape(level, support);
-        if (shape.isEmpty()) throw new IllegalArgumentException("empty_shape");
+        if (clicked.isAir()) {
+            throw new IllegalArgumentException("missing_block");
+        }
+        if (!player.canInteractWithBlock(support, 0)) {
+            throw new IllegalArgumentException("out_of_reach");
+        }
+        VoxelShape shape = clicked.getShape(level, support);
+        if (shape.isEmpty()) {
+            throw new IllegalArgumentException("empty_shape");
+        }
         Vec3 center = shape.bounds().getCenter().add(support.getX(), support.getY(), support.getZ());
         Vec3 aim = place ? Vec3.atCenterOf(support).add(Vec3.atLowerCornerOf(face.getNormal()).scale(0.499)) : center;
         BlockHitResult hit = level.clip(new ClipContext(player.getEyePosition(), aim,
@@ -246,12 +286,16 @@ public final class Gameplay {
         if (hit.getType() != HitResult.Type.BLOCK || !hit.getBlockPos().equals(support)) {
             throw new IllegalArgumentException("block_not_visible");
         }
-        if ((place || body.has("face")) && face != hit.getDirection()) throw new IllegalArgumentException("face_not_visible");
+        if ((place || body.has("face")) && face != hit.getDirection()) {
+            throw new IllegalArgumentException("face_not_visible");
+        }
         if (action.equals("dig")) {
             if (!player.isCreative() && before.getDestroyProgress(player, level, pos) <= 0) {
                 throw new IllegalArgumentException("unbreakable_block");
             }
-            if (!mc.gameMode.startDestroyBlock(pos, hit.getDirection())) throw new IllegalArgumentException("dig_rejected");
+            if (!mc.gameMode.startDestroyBlock(pos, hit.getDirection())) {
+                throw new IllegalArgumentException("dig_rejected");
+            }
             swing();
             if (!mc.gameMode.isDestroying()) {
                 confirmBlock(pos, null);
@@ -260,14 +304,18 @@ public final class Gameplay {
             mining = true;
             check = elapsed -> {
                 requireLoaded(pos);
-                if (!player.canInteractWithBlock(pos, 0)) return failure("out_of_reach");
+                if (!player.canInteractWithBlock(pos, 0)) {
+                    return failure("out_of_reach");
+                }
                 if (level.getBlockState(pos).isAir()) {
                     mining = false;
                     confirmBlock(pos, null);
                     ticks = 0;
                     return null;
                 }
-                if (elapsed > GameInput.MAX_TICKS) return failure("mining_timeout");
+                if (elapsed > GameInput.MAX_TICKS) {
+                    return failure("mining_timeout");
+                }
                 if (!level.getBlockState(pos).is(before.getBlock()) || !mc.gameMode.isDestroying()
                         || !mc.gameMode.continueDestroyBlock(pos, hit.getDirection())) {
                     return failure("mining_interrupted");
@@ -279,27 +327,40 @@ public final class Gameplay {
         }
         String expected = null;
         if (place) {
-            if (!before.isAir() || clicked.canBeReplaced()) throw new IllegalArgumentException("invalid_placement_site");
+            if (!before.isAir() || clicked.canBeReplaced()) {
+                throw new IllegalArgumentException("invalid_placement_site");
+            }
             if (!(player.getMainHandItem().getItem() instanceof BlockItem item)) {
                 throw new IllegalArgumentException("no_block_in_main_hand");
             }
             expected = BuiltInRegistries.BLOCK.getKey(item.getBlock()).toString();
-            if (body.has("block") && !text("block").equals(expected)) throw new IllegalArgumentException("wrong_held_block");
+            if (body.has("block") && !text("block").equals(expected)) {
+                throw new IllegalArgumentException("wrong_held_block");
+            }
         }
         InteractionResult used = mc.gameMode.useItemOn(player, HAND, hit);
-        if (!used.consumesAction()) throw new IllegalArgumentException("block_interaction_rejected");
+        if (!used.consumesAction()) {
+            throw new IllegalArgumentException("block_interaction_rejected");
+        }
         swing();
-        if (place) confirmBlock(pos, expected);
-        else check = elapsed -> elapsed >= 3 ? blockState(pos) : null;
+        if (place) {
+            confirmBlock(pos, expected);
+        } else {
+            check = elapsed -> elapsed >= 3 ? blockState(pos) : null;
+        }
     }
 
     private void confirmBlock(BlockPos pos, String expected) {
         check = elapsed -> {
-            if (elapsed < 3) return null;
+            if (elapsed < 3) {
+                return null;
+            }
             requireLoaded(pos);
             BlockState state = level.getBlockState(pos);
             boolean matches = expected == null ? state.isAir() : expected.equals(blockId(state));
-            if (!matches && elapsed < 20) return null;
+            if (!matches && elapsed < 20) {
+                return null;
+            }
             JsonObject observed = blockState(pos);
             if (!matches) {
                 observed.addProperty("success", false);
@@ -317,14 +378,22 @@ public final class Gameplay {
         boolean inRange = attack
                 ? player.canInteractWithEntity(target.getBoundingBox(), 0)
                 : player.canInteractWithEntity(target, 0);
-        if (!inRange) throw new IllegalArgumentException("out_of_reach");
-        if (!player.hasLineOfSight(target)) throw new IllegalArgumentException("entity_not_visible");
+        if (!inRange) {
+            throw new IllegalArgumentException("out_of_reach");
+        }
+        if (!player.hasLineOfSight(target)) {
+            throw new IllegalArgumentException("entity_not_visible");
+        }
         if (!attack) {
             Vec3 hit = target.getBoundingBox().clip(player.getEyePosition(), target.getBoundingBox().getCenter())
                     .orElse(target.getBoundingBox().getCenter());
             InteractionResult used = mc.gameMode.interactAt(player, target, new EntityHitResult(target, hit), HAND);
-            if (!used.consumesAction()) used = mc.gameMode.interact(player, target, HAND);
-            if (!used.consumesAction()) throw new IllegalArgumentException("entity_interaction_rejected");
+            if (!used.consumesAction()) {
+                used = mc.gameMode.interact(player, target, HAND);
+            }
+            if (!used.consumesAction()) {
+                throw new IllegalArgumentException("entity_interaction_rejected");
+            }
             swing();
             check = elapsed -> elapsed >= 3 ? entityState(target) : null;
             return;
@@ -337,7 +406,9 @@ public final class Gameplay {
         swing();
         check = elapsed -> {
             boolean damaged = living.getHealth() < health || living.isDeadOrDying();
-            if (!damaged && elapsed < 30 && !living.isRemoved()) return null;
+            if (!damaged && elapsed < 30 && !living.isRemoved()) {
+                return null;
+            }
             JsonObject state = entityState(living);
             state.addProperty("healthBefore", health);
             if (!damaged) {
@@ -356,15 +427,25 @@ public final class Gameplay {
         String type = body.has("entity") ? text("entity") : null;
         if (body.has("entityId")) {
             Entity target = level.getEntity(integer("entityId"));
-            if (target != null && target != player && (type == null || type.equals(entityType(target)))) return target;
+            if (target != null && target != player && (type == null || type.equals(entityType(target)))) {
+                return target;
+            }
         } else {
-            if (type == null) throw invalid("entity");
+            if (type == null) {
+                throw invalid("entity");
+            }
             Entity nearest = null;
             for (Entity candidate : level.entitiesForRendering()) {
-                if (candidate == player || !candidate.isAlive() || !type.equals(entityType(candidate))) continue;
-                if (nearest == null || player.distanceToSqr(candidate) < player.distanceToSqr(nearest)) nearest = candidate;
+                if (candidate == player || !candidate.isAlive() || !type.equals(entityType(candidate))) {
+                    continue;
+                }
+                if (nearest == null || player.distanceToSqr(candidate) < player.distanceToSqr(nearest)) {
+                    nearest = candidate;
+                }
             }
-            if (nearest != null) return nearest;
+            if (nearest != null) {
+                return nearest;
+            }
         }
         throw new IllegalArgumentException("entity_not_found");
     }
@@ -379,7 +460,9 @@ public final class Gameplay {
         state.addProperty("entity", entityType(target));
         state.addProperty("entityId", target.getId());
         state.addProperty("alive", target.isAlive());
-        if (target instanceof LivingEntity living) state.addProperty("health", living.getHealth());
+        if (target instanceof LivingEntity living) {
+            state.addProperty("health", living.getHealth());
+        }
         return state;
     }
 
@@ -390,7 +473,9 @@ public final class Gameplay {
     }
 
     private void requireLoaded(BlockPos pos) {
-        if (!level.isInWorldBounds(pos) || !level.hasChunkAt(pos)) throw new IllegalArgumentException("block_not_loaded");
+        if (!level.isInWorldBounds(pos) || !level.hasChunkAt(pos)) {
+            throw new IllegalArgumentException("block_not_loaded");
+        }
     }
 
     private static String blockId(BlockState state) {
@@ -424,18 +509,24 @@ public final class Gameplay {
     }
 
     private String text(String key) {
-        if (body.get(key) instanceof JsonPrimitive p && p.isString() && !p.getAsString().isBlank()) return p.getAsString();
+        if (body.get(key) instanceof JsonPrimitive p && p.isString() && !p.getAsString().isBlank()) {
+            return p.getAsString();
+        }
         throw invalid(key);
     }
 
     private double number(String key) {
-        if (body.get(key) instanceof JsonPrimitive p && p.isNumber() && Double.isFinite(p.getAsDouble())) return p.getAsDouble();
+        if (body.get(key) instanceof JsonPrimitive p && p.isNumber() && Double.isFinite(p.getAsDouble())) {
+            return p.getAsDouble();
+        }
         throw invalid(key);
     }
 
     private int integer(String key) {
         double n = number(key);
-        if (n != (int) n) throw invalid(key);
+        if (n != (int) n) {
+            throw invalid(key);
+        }
         return (int) n;
     }
 

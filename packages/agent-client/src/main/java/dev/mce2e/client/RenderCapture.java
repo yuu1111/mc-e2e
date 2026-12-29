@@ -3,6 +3,7 @@ package dev.mce2e.client;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
+import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -26,10 +27,10 @@ public final class RenderCapture {
 
     private static MethodHandle scissorHandle() {
         try {
-            var field = GuiGraphicsExtractor.class.getDeclaredField("scissorStack");
-            var lookup = MethodHandles.lookup();
-            var stack = MethodHandles.privateLookupIn(GuiGraphicsExtractor.class, lookup).unreflectGetter(field);
-            var peek = MethodHandles.privateLookupIn(field.getType(), lookup)
+            Field field = GuiGraphicsExtractor.class.getDeclaredField("scissorStack");
+            MethodHandles.Lookup lookup = MethodHandles.lookup();
+            MethodHandle stack = MethodHandles.privateLookupIn(GuiGraphicsExtractor.class, lookup).unreflectGetter(field);
+            MethodHandle peek = MethodHandles.privateLookupIn(field.getType(), lookup)
                     .findVirtual(field.getType(), "peek", MethodType.methodType(ScreenRectangle.class));
             return MethodHandles.filterReturnValue(stack, peek);
         } catch (ReflectiveOperationException e) {
@@ -55,8 +56,10 @@ public final class RenderCapture {
     private RenderCapture() {}
 
     public static List<Map<String, Object>> elements(Screen screen) {
-        if (screen == null || screen != owner || collecting) return List.of();
-        var result = new ArrayList<>(lines);
+        if (screen == null || screen != owner || collecting) {
+            return List.of();
+        }
+        ArrayList<Map<String, Object>> result = new ArrayList<>(lines);
         result.addAll(draws.elements());
         return result;
     }
@@ -66,7 +69,9 @@ public final class RenderCapture {
     }
 
     public static void sprite(Identifier id) {
-        if (collecting) draws.sprite(id);
+        if (collecting) {
+            draws.sprite(id);
+        }
     }
 
     public static void fluid(FluidState state, FluidModel model) {
@@ -76,21 +81,29 @@ public final class RenderCapture {
     }
 
     public static void picture(PictureInPictureRenderState state) {
-        if (collecting) draws.picture(state.getClass().getName(), state.bounds());
+        if (collecting) {
+            draws.picture(state.getClass().getName(), state.bounds());
+        }
     }
 
     public static void draw(GuiElementRenderState state) {
-        if (collecting) draws.add(state);
+        if (collecting) {
+            draws.add(state);
+        }
     }
 
     public static void item(GuiGraphicsExtractor graphics, ItemStack stack, int x, int y) {
-        if (!collecting || stack.isEmpty()) return;
+        if (!collecting || stack.isEmpty()) {
+            return;
+        }
         draws.item(BuiltInRegistries.ITEM.getKey(stack.getItem()), stack.getCount(), x, y,
                 graphics.pose(), clip(graphics));
     }
 
     public static void edit(GuiGraphicsExtractor graphics, EditBox field) {
-        if (!collecting) return;
+        if (!collecting) {
+            return;
+        }
         draws.edit(field.getClass().getSimpleName(), field.isFocused(), field.getRectangle(),
                 graphics.pose(), clip(graphics));
     }
@@ -101,7 +114,9 @@ public final class RenderCapture {
         lines.clear();
         tooltipDepth = 0;
         collecting = screen != null;
-        if (collecting) draws.begin(screen.width, screen.height);
+        if (collecting) {
+            draws.begin(screen.width, screen.height);
+        }
     }
 
     public static void end() {
@@ -110,18 +125,24 @@ public final class RenderCapture {
     }
 
     public static void tooltip(boolean entering) {
-        if (collecting) tooltipDepth += entering ? 1 : -1;
+        if (collecting) {
+            tooltipDepth += entering ? 1 : -1;
+        }
     }
 
     public static void capture(FormattedCharSequence text, Matrix3x2fc pose, int x, int y, ScreenRectangle bounds) {
         if (!collecting || bounds == null || bounds.right() <= 0 || bounds.bottom() <= 0
-                || bounds.left() >= owner.width || bounds.top() >= owner.height) return;
+                || bounds.left() >= owner.width || bounds.top() >= owner.height) {
+            return;
+        }
         StringBuilder value = new StringBuilder();
         text.accept((index, style, codePoint) -> {
             value.appendCodePoint(codePoint);
             return true;
         });
-        if (value.isEmpty()) return;
+        if (value.isEmpty()) {
+            return;
+        }
         Vector2f origin = pose.transformPosition(x, y, new Vector2f());
         lines.add(Map.of("kind", tooltipDepth > 0 ? "tooltip" : "text", "text", value.toString(),
                 "x", Math.round(origin.x), "y", Math.round(origin.y), "source", "inferred"));

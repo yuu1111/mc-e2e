@@ -1,0 +1,27 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "refmap": "mce2e120.refmap.json",
+  "package": "dev.mce2e.bridge120.client.mixin",
+  "compatibilityLevel": "JAVA_17",
+  "client": [
+    "MinecraftMixin",
+    "PanoramaMixin",
+    "KeyboardAccess",
+    "MouseAccess",
+    "ToastAccess",
+    "GuiAccess",
+    "GuiMixin",
+    "TitleAccess",
+    "HandsAccess",
+    "ContainerAccess",
+    "GuiDrawMixin",
+    "TooltipMixin",
+    "EditMixin",
+    "RendererMixin",
+    "ScreenMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

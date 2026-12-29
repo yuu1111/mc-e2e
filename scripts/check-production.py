@@ -9,9 +9,10 @@ import time
 
 
 def run_pair(mc, loader, runner):
-    legacy = mc == "1.21.1"
-    java = Path(os.environ["JAVA_HOME_21_X64" if legacy else "JAVA_HOME"]) / "bin/java"
-    folder = "production" + ("-fabric" if loader == "fabric" else "") + ("-1.21.1" if legacy else "")
+    legacy = mc != "26.4.1"
+    java_home = {"1.20.1": "JAVA_HOME_17_X64", "1.21.1": "JAVA_HOME_21_X64"}.get(mc, "JAVA_HOME")
+    java = Path(os.environ[java_home]) / "bin/java"
+    folder = "production" + ("-fabric" if loader == "fabric" else "") + (f"-{mc}" if legacy else "")
     root = Path("artifacts", folder)
     prepare = [sys.executable, "scripts/prepare-production.py", "--minecraft", mc, "--loader", loader, "--java", java]
     subprocess.run(prepare, check=True)
@@ -20,13 +21,15 @@ def run_pair(mc, loader, runner):
     env = dict(os.environ, MCE2E_MINECRAFT=mc)
     if legacy:
         env["LIBGL_ALWAYS_SOFTWARE"] = "true"
-        scenario, name = "1.21.1/dedicated", "bridge121-dedicated"
+        scenario = f"{mc}/dedicated"
+        name = "bridge120-dedicated" if mc == "1.20.1" else "bridge121-dedicated"
     else:
         env.update(JAVA_TOOL_OPTIONS="-Drenderpearl.vulkan.allowcpudevice=true", SDL_VIDEODRIVER="x11")
         scenario, name = "examples/gametest-dedicated", "gametest-dedicated"
     run_id = f"ci-{folder}".replace(".", "-")
     subprocess.run([
-        "xvfb-run", "-a", "java", "-jar", runner, "run", "--loader", loader, "--headless", "--test-mod",
+        "xvfb-run", "-a", "java", "-jar", runner, "run", "--loader", loader, "--headless",
+        *([] if mc == "1.20.1" else ["--test-mod"]),
         "--production-client", root / "client.args", "--production-server", root / "server.args",
         "--scenario", f"packages/scenario/{scenario}.json", "--run-id", run_id,
     ], env=env, check=True)
@@ -40,7 +43,7 @@ def run_pair(mc, loader, runner):
 def main():
     runner, = Path("packages/runner-cli/build/libs").glob("runner-cli-*-all.jar")
     failed = []
-    for mc in ("26.4.1", "1.21.1"):
+    for mc in ("26.4.1", "1.21.1", "1.20.1"):
         for loader in ("neoforge", "fabric"):
             label = f"{mc} {loader}"
             print(f"::group::Production {label}", flush=True)

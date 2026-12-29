@@ -182,7 +182,7 @@ public final class WorldFixtureParser {
             throw new FixtureFormatException(context + " must be an array");
         }
         List<String> paths = new ArrayList<>();
-        var names = new HashSet<String>();
+        HashSet<String> names = new HashSet<String>();
         for (JsonElement element : runtime.getAsJsonArray(key)) {
             String field = context + "[" + paths.size() + "]";
             if (!element.isJsonPrimitive() || !element.getAsJsonPrimitive().isString()) {

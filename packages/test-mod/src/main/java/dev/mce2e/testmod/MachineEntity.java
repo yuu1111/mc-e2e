@@ -3,6 +3,7 @@ package dev.mce2e.testmod;
 import dev.mce2e.protocol.GameEvents;
 import dev.mce2e.protocol.Inspectable;
 import java.util.Map;
+import java.util.Optional;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderGetter;
 import net.minecraft.nbt.CompoundTag;
@@ -40,7 +41,9 @@ public final class MachineEntity extends BlockEntity implements Inspectable {
     void apply(ServerPlayer player, String op, int value) {
         switch (op) {
             case "slot" -> {
-                if (value != 1 || !slot.isEmpty()) return;
+                if (value != 1 || !slot.isEmpty()) {
+                    return;
+                }
                 Inventory inventory = player.getInventory();
                 for (int i = 0; i < inventory.getNonEquipmentItems().size(); i++) {
                     if (inventory.getItem(i).getItem() == Items.DIAMOND) {
@@ -48,20 +51,30 @@ public final class MachineEntity extends BlockEntity implements Inspectable {
                         break;
                     }
                 }
-                if (slot.isEmpty()) return;
+                if (slot.isEmpty()) {
+                    return;
+                }
                 player.inventoryMenu.broadcastChanges();
             }
             case "drag" -> {
-                if (value != 1 || slot.isEmpty()) return;
+                if (value != 1 || slot.isEmpty()) {
+                    return;
+                }
                 Inventory inventory = player.getInventory();
-                if (inventory.getFreeSlot() < 0 && inventory.getSlotWithRemainingSpace(slot) < 0) return;
-                if (!inventory.add(slot)) return;
+                if (inventory.getFreeSlot() < 0 && inventory.getSlotWithRemainingSpace(slot) < 0) {
+                    return;
+                }
+                if (!inventory.add(slot)) {
+                    return;
+                }
                 slot = ItemStack.EMPTY;
                 player.inventoryMenu.broadcastChanges();
             }
             default -> {
-                var next = machine.control(op, value);
-                if (next.isEmpty()) return;
+                Optional<MachineState> next = machine.control(op, value);
+                if (next.isEmpty()) {
+                    return;
+                }
                 machine = next.get();
             }
         }
@@ -71,7 +84,9 @@ public final class MachineEntity extends BlockEntity implements Inspectable {
     }
 
     void tick() {
-        if (!machine.running()) return;
+        if (!machine.running()) {
+            return;
+        }
         machine = machine.tick();
         sync();
     }

@@ -9,6 +9,7 @@ import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.util.List;
+import java.util.stream.Stream;
 import java.util.zip.ZipFile;
 
 final class FixturePacks {
@@ -55,7 +56,7 @@ final class FixturePacks {
                 if (!Files.isRegularFile(source.resolve("pack.mcmeta"), LinkOption.NOFOLLOW_LINKS)) {
                     throw new IOException("Pack is missing pack.mcmeta: " + path);
                 }
-                try (var entries = Files.walk(source)) {
+                try (Stream<Path> entries = Files.walk(source)) {
                     for (Path entry : (Iterable<Path>) entries::iterator) {
                         if (Files.isSymbolicLink(entry) || !entry.toRealPath().startsWith(root)
                                 || (!Files.isDirectory(entry) && !Files.isRegularFile(entry))) {

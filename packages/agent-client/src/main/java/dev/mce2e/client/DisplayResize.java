@@ -1,10 +1,14 @@
 package dev.mce2e.client;
 
 import com.google.gson.JsonObject;
+import com.mojang.blaze3d.pipeline.RenderTarget;
+import com.mojang.blaze3d.platform.Window;
+import com.mojang.blaze3d.platform.Window.FramebufferSize;
 import dev.mce2e.client.mixin.WindowAccess;
 import dev.mce2e.protocol.BridgeException;
 import dev.mce2e.protocol.MainThreadExecutor;
 import dev.mce2e.protocol.Protocol;
+import java.nio.IntBuffer;
 import java.util.Set;
 import net.minecraft.client.Minecraft;
 import org.lwjgl.sdl.SDLError;
@@ -22,7 +26,7 @@ final class DisplayResize {
         int height = Observation.positiveInt(request, "height", 0, 999_999);
         int scale = Observation.positiveInt(request, "guiScale", 0, 999_999);
         mainThread.call(() -> {
-            var window = Minecraft.getInstance().getWindow();
+            Window window = Minecraft.getInstance().getWindow();
             if (((WindowAccess) (Object) window).mce2e$isWindowFullscreen()) {
                 throw BridgeException.badRequest(Protocol.INVALID_REQUEST, "Resize requires a windowed client");
             }
@@ -34,11 +38,11 @@ final class DisplayResize {
         });
         awaitFrames();
         mainThread.call(() -> {
-            var client = Minecraft.getInstance();
-            var window = client.getWindow();
-            try (var stack = MemoryStack.stackPush()) {
-                var w = stack.mallocInt(1);
-                var h = stack.mallocInt(1);
+            Minecraft client = Minecraft.getInstance();
+            Window window = client.getWindow();
+            try (MemoryStack stack = MemoryStack.stackPush()) {
+                IntBuffer w = stack.mallocInt(1);
+                IntBuffer h = stack.mallocInt(1);
                 if (!SDLVideo.SDL_GetWindowSize(window.handle(), w, h)) {
                     throw BridgeException.internal("SDL size query failed: " + SDLError.SDL_GetError());
                 }
@@ -46,7 +50,7 @@ final class DisplayResize {
                     ((WindowAccess) (Object) window).mce2e$onResize(w.get(0), h.get(0));
                 }
             }
-            var pixels = window.queryFramebufferSize();
+            FramebufferSize pixels = window.queryFramebufferSize();
             if (window.getWidth() != pixels.width() || window.getHeight() != pixels.height()) {
                 ((WindowAccess) (Object) window).mce2e$onFramebufferResize(pixels.width(), pixels.height());
             }
@@ -55,14 +59,14 @@ final class DisplayResize {
         });
         awaitFrames();
         return mainThread.call(() -> {
-            var client = Minecraft.getInstance();
-            var window = client.getWindow();
-            var target = client.gameRenderer.mainRenderTarget();
-            var pixels = window.queryFramebufferSize();
+            Minecraft client = Minecraft.getInstance();
+            Window window = client.getWindow();
+            RenderTarget target = client.gameRenderer.mainRenderTarget();
+            FramebufferSize pixels = window.queryFramebufferSize();
             boolean matches = window.getScreenWidth() == width && window.getScreenHeight() == height
                     && window.getGuiScale() == scale && target.width == pixels.width() && target.height == pixels.height()
                     && window.getWidth() == target.width && window.getHeight() == target.height;
-            var result = Observation.result(matches, matches ? "ok" : "resize_mismatch");
+            JsonObject result = Observation.result(matches, matches ? "ok" : "resize_mismatch");
             result.addProperty("width", window.getScreenWidth());
             result.addProperty("height", window.getScreenHeight());
             result.addProperty("framebufferWidth", target.width);
@@ -76,7 +80,7 @@ final class DisplayResize {
     }
 
     private static void awaitFrames() {
-        var request = new JsonObject();
+        JsonObject request = new JsonObject();
         request.addProperty("frames", 2);
         request.addProperty("timeoutMs", 4000);
         if (!Observation.sample(request, false).get("success").getAsBoolean()) {

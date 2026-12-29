@@ -5,9 +5,12 @@ import com.google.gson.GsonBuilder;
 import com.google.gson.JsonObject;
 import dev.mce2e.protocol.BridgeSettings;
 import dev.mce2e.protocol.Protocol;
+import dev.mce2e.runner.SuiteDefinition.Entry;
+import dev.mce2e.runner.SuiteDefinition.Group;
 import dev.mce2e.scenario.Scenario;
 import dev.mce2e.scenario.ScenarioStep;
 import java.io.IOException;
+import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -34,8 +37,8 @@ public final class SuiteRunner {
         try {
             options.requireServerMode(suite.groups().stream().anyMatch(group -> group.serverMode() == Scenario.ServerMode.DEDICATED));
             options.validateOutputs();
-            for (var group : suite.groups()) {
-                for (var entry : group.entries()) {
+            for (Group group : suite.groups()) {
+                for (Entry entry : group.entries()) {
                     options.validateInputs(entry.path(), entry.scenario().fixture(), group.fixture());
                 }
             }
@@ -116,7 +119,7 @@ public final class SuiteRunner {
             System.err.println("Could not write suite report: " + e.getMessage());
             return 1;
         }
-        var output = success ? System.out : System.err;
+        PrintStream output = success ? System.out : System.err;
         output.println((success ? "Suite PASSED: " : "Suite FAILED: ") + suite.name() + " in " + totalMs + " ms");
         output.println("Artifacts: " + options.artifactsDir());
         return success ? 0 : 1;
