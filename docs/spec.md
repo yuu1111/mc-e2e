@@ -1067,10 +1067,11 @@ POST 本文の上限は `1048576` バイト、スクリーンショットの PNG
 |---|---|---|
 | [BridgeHttpServer](../packages/protocol/src/main/java/dev/mce2e/protocol/BridgeHttpServer.java) | 共通 | `GET /health` |
 | [GameEvents](../packages/protocol/src/main/java/dev/mce2e/protocol/GameEvents.java) | 共通 | `POST /events`、`POST /stream` |
-| [ClientBridge](../packages/agent-client/src/main/java/dev/mce2e/client/ClientBridge.java) | client | `GET /packs`、`GET /screen`、`GET /state`、`POST /click`、`POST /gameplay`、`POST /goto`、`POST /hud/vignette/settle`、`POST /infer`、`POST /key`、`POST /mouse`、`POST /observe`、`POST /quit`、`POST /resize`、`POST /screenshot`、`POST /semantic`、`POST /text`、`POST /toasts/clear`、`POST /world/create` |
-| [FrameControl](../packages/agent-client/src/main/java/dev/mce2e/client/FrameControl.java) | client | `POST /frame` |
-| [Observation](../packages/agent-client/src/main/java/dev/mce2e/client/Observation.java) | client | `POST /bench`、`POST /logs`、`POST /waitFrames` |
-| [VideoRecorder](../packages/agent-client/src/main/java/dev/mce2e/client/VideoRecorder.java) | client | `POST /record` |
+| [ClientBridge](../packages/agent-client/src/main/java/dev/mce2e/client/ClientBridge.java) | client | `GET /packs`、`GET /state`、`POST /gameplay`、`POST /goto`、`POST /hud/vignette/settle`、`POST /key`、`POST /mouse`、`POST /observe`、`POST /quit`、`POST /resize`、`POST /screenshot`、`POST /toasts/clear`、`POST /world/create` |
+| [UiActions](../packages/agent-client/src/main/java/dev/mce2e/client/ui/UiActions.java) | client | `GET /screen`、`POST /click`、`POST /infer`、`POST /semantic`、`POST /text` |
+| [FrameControl](../packages/agent-client/src/main/java/dev/mce2e/client/observation/FrameControl.java) | client | `POST /frame` |
+| [Observation](../packages/agent-client/src/main/java/dev/mce2e/client/observation/Observation.java) | client | `POST /bench`、`POST /logs`、`POST /waitFrames` |
+| [VideoRecorder](../packages/agent-client/src/main/java/dev/mce2e/client/recording/VideoRecorder.java) | client | `POST /record` |
 | [ServerBridge](../packages/agent-server/src/main/java/dev/mce2e/server/ServerBridge.java) | server | `GET /packs`、`GET /state`、`POST /command`、`POST /fixture/apply`、`POST /gameplay`、`POST /inspect`、`POST /read`、`POST /save` |
 
 ### 状態レスポンス
@@ -1094,10 +1095,10 @@ POST 本文の上限は `1048576` バイト、スクリーンショットの PNG
 
 | 発行元 | `type` | `data` のキー |
 |---|---|---|
-| [ClientEventSink](../packages/agent-client/src/main/java/dev/mce2e/client/ClientEventSink.java) | `chat` | `message`、`system` |
-| [ClientEventSink](../packages/agent-client/src/main/java/dev/mce2e/client/ClientEventSink.java) | `world_enter` | `dimension` |
-| [ClientEventSink](../packages/agent-client/src/main/java/dev/mce2e/client/ClientEventSink.java) | `world_leave` | なし |
-| [ClientEventSink](../packages/agent-client/src/main/java/dev/mce2e/client/ClientEventSink.java) | `screen` | `from`、`to` |
+| [ClientEventSink](../packages/agent-client/src/main/java/dev/mce2e/client/event/ClientEventSink.java) | `chat` | `message`、`system` |
+| [ClientEventSink](../packages/agent-client/src/main/java/dev/mce2e/client/event/ClientEventSink.java) | `world_enter` | `dimension` |
+| [ClientEventSink](../packages/agent-client/src/main/java/dev/mce2e/client/event/ClientEventSink.java) | `world_leave` | なし |
+| [ClientEventSink](../packages/agent-client/src/main/java/dev/mce2e/client/event/ClientEventSink.java) | `screen` | `from`、`to` |
 | [ServerEventSink](../packages/agent-server/src/main/java/dev/mce2e/server/ServerEventSink.java) | `chat` | `sender`、`message` |
 | [ServerEventSink](../packages/agent-server/src/main/java/dev/mce2e/server/ServerEventSink.java) | `damage` | `entity`、`uuid`、`source`、`amount` |
 | [ServerEventSink](../packages/agent-server/src/main/java/dev/mce2e/server/ServerEventSink.java) | `death` | `entity`、`uuid`、`source` |

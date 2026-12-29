@@ -31,8 +31,7 @@ subprojects {
         }
         options.encoding = 'UTF-8'
         source rootProject.fileTree('packages/agent-client/src/main/java') {
-            include 'dev/mce2e/client/Observation.java', 'dev/mce2e/client/ClientLogs.java',
-                'dev/mce2e/client/FrameControl.java', 'dev/mce2e/client/VideoRecorder.java', 'dev/mce2e/client/MjpegAvi.java'
+            include 'dev/mce2e/client/observation/*.java', 'dev/mce2e/client/recording/*.java'
         }
     }
 }

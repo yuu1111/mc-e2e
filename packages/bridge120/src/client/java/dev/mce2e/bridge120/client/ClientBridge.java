@@ -93,7 +93,7 @@ public final class ClientBridge {
     }
 
     public static void frame() {
-        dev.mce2e.client.LegacyObservation.frame();
+        LegacyObservation.frame();
         if (screenshots != null) {
             screenshots.frame();
         }
@@ -112,7 +112,7 @@ public final class ClientBridge {
         Minecraft minecraft = Minecraft.getInstance();
         MainThreadExecutor mainThread = new MainThreadExecutor(minecraft::execute, Protocol.CLIENT_TIMEOUT_MS);
         server.register("GET", "/state", request -> state(mainThread));
-        dev.mce2e.client.LegacyObservation.register(server, mainThread, screenshotService);
+        LegacyObservation.register(server, mainThread, screenshotService);
         server.register("POST", "/goto", request -> ServerActions.navigate(request, mainThread));
         server.register("GET", "/screen", request -> screen(mainThread));
         server.register("POST", "/infer", request -> mainThread.call(() -> MenuInference.read(ClientHud.INSTANCE.screen(minecraft), request)));

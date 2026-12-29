@@ -1,6 +1,6 @@
 package dev.mce2e.client.mixin;
 
-import dev.mce2e.client.RenderCapture;
+import dev.mce2e.client.ui.RenderCapture;
 import net.minecraft.client.gui.screens.Screen;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;

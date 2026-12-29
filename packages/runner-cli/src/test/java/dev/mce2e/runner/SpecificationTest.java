@@ -50,7 +50,7 @@ public class SpecificationTest {
                 .collect(Collectors.joining("\n")).stripIndent();
         if (!usage.contains("host.advance(")) throw new IOException("Missing machine example");
         text = replace(text, "sim", "```java\n" + usage + "\n```");
-        String limit = extract(root, "packages/agent-client/src/main/java/dev/mce2e/client/DrawCommands.java",
+        String limit = extract(root, "packages/agent-client/src/main/java/dev/mce2e/client/ui/DrawCommands.java",
                 "int LIMIT = ([0-9]+);");
         text = replace(text, "draw-limit", "描画命令は `" + limit
                 + "` 件まで。全件・単独読み取りの `drawTruncated` が上限超過を示す。");

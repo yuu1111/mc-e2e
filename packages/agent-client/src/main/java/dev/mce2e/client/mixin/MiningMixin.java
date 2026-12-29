@@ -1,6 +1,6 @@
 package dev.mce2e.client.mixin;
 
-import dev.mce2e.client.Gameplay;
+import dev.mce2e.client.input.Gameplay;
 import net.minecraft.client.Minecraft;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;

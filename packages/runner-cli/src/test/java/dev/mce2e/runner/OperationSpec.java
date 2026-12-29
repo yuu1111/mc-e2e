@@ -10,12 +10,12 @@ final class OperationSpec {
 
     static String render(Path root) throws IOException {
         Path packages = root.resolve("packages");
-        Source input = new Source(packages, CLIENT + "GameInput");
-        Source game = new Source(packages, CLIENT + "Gameplay");
-        Source nav = new Source(packages, CLIENT + "Navigation");
-        Source observation = new Source(packages, CLIENT + "Observation");
-        Source logs = new Source(packages, CLIENT + "ClientLogs");
-        Source video = new Source(packages, CLIENT + "VideoRecorder");
+        Source input = new Source(packages, CLIENT + "input/GameInput");
+        Source game = new Source(packages, CLIENT + "input/Gameplay");
+        Source nav = new Source(packages, CLIENT + "input/Navigation");
+        Source observation = new Source(packages, CLIENT + "observation/Observation");
+        Source logs = new Source(packages, CLIENT + "observation/ClientLogs");
+        Source video = new Source(packages, CLIENT + "recording/VideoRecorder");
         Source ticks = new Source(packages, "runner-cli/src/main/java/dev/mce2e/runner/TickRecording");
         Source protocol = new Source(packages, "protocol/src/main/java/dev/mce2e/protocol/Protocol");
         Source nbt = new Source(packages, "agent-server/src/main/java/dev/mce2e/server/NbtProjection");

@@ -2,7 +2,7 @@ package dev.mce2e.client.mixin;
 
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
-import dev.mce2e.client.ScreenshotService;
+import dev.mce2e.client.capture.ScreenshotService;
 import java.util.function.Supplier;
 import net.minecraft.client.gui.render.GuiRenderer;
 import org.spongepowered.asm.mixin.Mixin;

@@ -1,7 +1,7 @@
 package dev.mce2e.client.mixin;
 
 import com.mojang.blaze3d.platform.ClipboardManager;
-import dev.mce2e.client.HeadlessMode;
+import dev.mce2e.client.display.HeadlessMode;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;

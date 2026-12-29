@@ -1,6 +1,6 @@
 package dev.mce2e.client.mixin;
 
-import dev.mce2e.client.RenderCapture;
+import dev.mce2e.client.ui.RenderCapture;
 import net.minecraft.client.renderer.block.FluidModel;
 import net.minecraft.client.renderer.block.FluidStateModelSet;
 import net.minecraft.world.level.material.FluidState;

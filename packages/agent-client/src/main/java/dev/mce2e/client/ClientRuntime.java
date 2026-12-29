@@ -1,6 +1,17 @@
 package dev.mce2e.client;
 
 import com.mojang.logging.LogUtils;
+import dev.mce2e.client.capture.ScreenshotService;
+import dev.mce2e.client.display.FootingRender;
+import dev.mce2e.client.display.HeadlessMode;
+import dev.mce2e.client.event.ClientEventSink;
+import dev.mce2e.client.event.ClientEvents;
+import dev.mce2e.client.input.GameInput;
+import dev.mce2e.client.input.Gameplay;
+import dev.mce2e.client.input.Navigation;
+import dev.mce2e.client.observation.FrameControl;
+import dev.mce2e.client.observation.Observation;
+import dev.mce2e.client.observation.StartupLog;
 import dev.mce2e.protocol.BridgeHttpServer;
 import dev.mce2e.protocol.BridgeSettings;
 import dev.mce2e.protocol.Protocol;
@@ -20,7 +31,7 @@ final class ClientRuntime {
 
     void initialize() {
         logJvmStart("client-jvm-start");
-        logStartup("client-mod-init");
+        StartupLog.mark("client-mod-init");
         HeadlessMode.installHints();
         ClientEvents.register();
     }
@@ -28,7 +39,7 @@ final class ClientRuntime {
     void start(Minecraft minecraft) {
         minecraft.options.pauseOnLostFocus = false;
         HeadlessMode.activate(minecraft);
-        logStartup("client-started");
+        StartupLog.mark("client-started");
         if (bridge != null) {
             return;
         }
@@ -76,7 +87,7 @@ final class ClientRuntime {
     void tick(Minecraft minecraft) {
         if (firstTick) {
             firstTick = false;
-            logStartup("first-tick");
+            StartupLog.mark("first-tick");
         }
         HeadlessMode.guard(minecraft);
         GameInput.tick(minecraft);
@@ -98,18 +109,6 @@ final class ClientRuntime {
         }
         try {
             long elapsed = ManagementFactory.getRuntimeMXBean().getStartTime() - Long.parseLong(epoch);
-            LOGGER.info("mc-e2e startup: {} {} ms after launch", marker, elapsed);
-        } catch (NumberFormatException ignored) {
-        }
-    }
-
-    static void logStartup(String marker) {
-        String epoch = System.getenv("MCE2E_LAUNCH_EPOCH_MS");
-        if (epoch == null) {
-            return;
-        }
-        try {
-            long elapsed = System.currentTimeMillis() - Long.parseLong(epoch);
             LOGGER.info("mc-e2e startup: {} {} ms after launch", marker, elapsed);
         } catch (NumberFormatException ignored) {
         }

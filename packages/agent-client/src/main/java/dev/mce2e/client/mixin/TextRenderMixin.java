@@ -1,6 +1,6 @@
 package dev.mce2e.client.mixin;
 
-import dev.mce2e.client.RenderCapture;
+import dev.mce2e.client.ui.RenderCapture;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.renderer.state.gui.GuiTextRenderState;
@@ -8,8 +8,8 @@ import net.minecraft.util.FormattedCharSequence;
 import org.joml.Matrix3x2fc;
 import org.objectweb.asm.Opcodes;
 import org.spongepowered.asm.mixin.Final;
-import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;

@@ -19,6 +19,10 @@ final class BridgeSpec {
     private static final String CLIENT = "packages/agent-client/src/main/java/dev/mce2e/client/";
     private static final String SERVER = "packages/agent-server/src/main/java/dev/mce2e/server/";
 
+    private static final List<String> ROUTE_SOURCES = List.of(
+            CLIENT + "ClientBridge", CLIENT + "ui/UiActions", CLIENT + "observation/FrameControl",
+            CLIENT + "observation/Observation", CLIENT + "recording/VideoRecorder", SERVER + "ServerBridge");
+
     static String render(Path root) throws IOException {
         String http = Files.readString(root.resolve(PROTOCOL + "BridgeHttpServer.java"));
         String events = Files.readString(root.resolve(PROTOCOL + "GameEvents.java"));
@@ -38,7 +42,7 @@ final class BridgeSpec {
         out.append("### HTTP ルート一覧\n\n| 登録元 | 対象 | メソッドとパス |\n|---|---|---|\n");
         routes(out, PROTOCOL + "BridgeHttpServer", "共通", http);
         routes(out, PROTOCOL + "GameEvents", "共通", events);
-        for (String name : List.of(CLIENT + "ClientBridge", CLIENT + "FrameControl", CLIENT + "Observation", CLIENT + "VideoRecorder", SERVER + "ServerBridge")) {
+        for (String name : ROUTE_SOURCES) {
             routes(out, name, name.startsWith(CLIENT) ? "client" : "server", Files.readString(root.resolve(name + ".java")));
         }
 
@@ -56,7 +60,7 @@ final class BridgeSpec {
         }
 
         out.append("\n### 組み込みイベント\n\n| 発行元 | `type` | `data` のキー |\n|---|---|---|\n");
-        eventTypes(out, root, CLIENT + "ClientEventSink");
+        eventTypes(out, root, CLIENT + "event/ClientEventSink");
         eventTypes(out, root, SERVER + "ServerEventSink");
         eventTypes(out, root, SERVER + "mixin/GameTestInfoMixin");
         String limit = capture(events, "number[(]body, \"limit\", ([0-9, ]+)[)]");
@@ -76,7 +80,8 @@ final class BridgeSpec {
         Pattern route = Pattern.compile("register[(]\"([A-Z]+)\", \"(/[^\"]+)\",");
         var entries = new TreeSet<String>();
         for (String line : source.lines().toList()) {
-            if (line.contains("FrameControl.register(") || line.contains("GameEvents.register(") || line.contains("VideoRecorder.register(") || line.contains("Observation.register(")) continue;
+            if (line.contains("GameEvents.register(") || ROUTE_SOURCES.stream()
+                    .anyMatch(path -> line.contains(path.substring(path.lastIndexOf('/') + 1) + ".register("))) continue;
             if (!line.stripLeading().matches("(?:\\w+[.])?register\\s*[(].*")) continue;
             Matcher m = route.matcher(line);
             if (!m.find()) throw new IOException(name + ": unknown route: " + line);
