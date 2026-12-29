@@ -13,16 +13,20 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 public final class FabricBridge implements ModInitializer {
     @Override
     public void onInitialize() {
-        FabricTests.register("mce2e121.sandfalls", new Mce2e121()::sandFalls);
+        registerTests();
         if (!ArgumentTypeInfos.isClassRecognized(TestFunctionArgument.class)) {
-            ArgumentTypeRegistry.registerArgumentType(ResourceLocation.withDefaultNamespace("test_argument"),
+            ArgumentTypeRegistry.registerArgumentType(ResourceLocation.tryParse("test_argument"),
                     TestFunctionArgument.class, SingletonArgumentInfo.contextFree(TestFunctionArgument::testFunctionArgument));
         }
         if (!ArgumentTypeInfos.isClassRecognized(TestClassNameArgument.class)) {
-            ArgumentTypeRegistry.registerArgumentType(ResourceLocation.withDefaultNamespace("test_class"),
+            ArgumentTypeRegistry.registerArgumentType(ResourceLocation.tryParse("test_class"),
                     TestClassNameArgument.class, SingletonArgumentInfo.contextFree(TestClassNameArgument::testClassName));
         }
         ServerLifecycleEvents.SERVER_STARTED.register(ServerBridge::start);
         ServerLifecycleEvents.SERVER_STOPPING.register(server -> ServerBridge.stop());
+    }
+
+    private static void registerTests() {
+        FabricTests.register("mce2e121.sandfalls", new Mce2e121()::sandFalls);
     }
 }

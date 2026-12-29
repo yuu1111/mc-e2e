@@ -4,6 +4,7 @@ import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.exceptions.SimpleCommandExceptionType;
 import io.netty.buffer.Unpooled;
+import io.netty.util.NetUtil;
 import java.net.InetSocketAddress;
 import java.net.SocketAddress;
 import net.minecraft.commands.CommandSourceStack;
@@ -17,7 +18,14 @@ import net.minecraft.server.level.ServerPlayer;
 
 public final class TickFreeze {
     public static final ResourceLocation CHANNEL = new ResourceLocation("mce2e120", "tick_freeze");
-    public static final int RESUME = 0, FREEZE = 1, STEP = 2;
+    public static final int RESUME = 0, FREEZE = 1, STEP = 2, SUBSCRIBE_V1 = 3;
+    public static final int MAX_STEPS = 1200;
+    private static final String TRUSTED_SERVER = System.getenv("MCE2E_TICK_FREEZE_SERVER");
+    private static final String ALLOW_REMOTE = System.getenv("MCE2E_TICK_FREEZE_REMOTE");
+
+    public interface Subscriber {
+        boolean mce2e$subscribed();
+    }
 
     public interface Remote {
         boolean mce2e$pauseClientTick();
@@ -50,13 +58,20 @@ public final class TickFreeze {
         return clientTick;
     }
 
-    public static boolean isLocal(SocketAddress address) {
+    public static boolean trustsServer(SocketAddress address) {
         return address instanceof InetSocketAddress socket && !socket.isUnresolved()
-                && socket.getAddress().isLoopbackAddress();
+                && (TRUSTED_SERVER == null ? socket.getAddress().isLoopbackAddress()
+                        : TRUSTED_SERVER.equals(NetUtil.toSocketAddressString(socket)));
+    }
+
+    public static boolean allowsClient(SocketAddress address) {
+        return address instanceof InetSocketAddress socket && !socket.isUnresolved()
+                && (ALLOW_REMOTE == null ? socket.getAddress().isLoopbackAddress()
+                        : "true".equals(ALLOW_REMOTE));
     }
 
     public void sync(ServerPlayer player, boolean step) {
-        if (!player.serverLevel().getServer().isDedicatedServer() || !isLocal(player.connection.getRemoteAddress())) {
+        if (!((Subscriber) player.connection).mce2e$subscribed() || !player.connection.isAcceptingMessages()) {
             return;
         }
         int state = !clientTick.frozen() ? RESUME : step ? STEP : FREEZE;
@@ -92,7 +107,7 @@ public final class TickFreeze {
         dispatcher.register(Commands.literal("tick").requires(source -> source.hasPermission(3))
                 .then(Commands.literal("freeze").executes(ctx -> of(ctx.getSource().getServer()).setFrozen(true)))
                 .then(Commands.literal("unfreeze").executes(ctx -> of(ctx.getSource().getServer()).setFrozen(false)))
-                .then(Commands.literal("step").then(Commands.argument("ticks", IntegerArgumentType.integer(1))
+                .then(Commands.literal("step").then(Commands.argument("ticks", IntegerArgumentType.integer(1, MAX_STEPS))
                         .executes(ctx -> {
                             TickFreeze freeze = of(ctx.getSource().getServer());
                             if (!freeze.frozen) {

@@ -61,6 +61,12 @@ nodes {
 
 renames {
     since('1.21.1') { table ->
+        table.type('net.minecraftforge.event.server.ServerStartedEvent', 'net.neoforged.neoforge.event.server.ServerStartedEvent')
+        table.type('net.minecraftforge.event.server.ServerStoppingEvent', 'net.neoforged.neoforge.event.server.ServerStoppingEvent')
+        table.type('net.minecraftforge.eventbus.api.SubscribeEvent', 'net.neoforged.bus.api.SubscribeEvent')
+        table.type('net.minecraftforge.api.distmarker.Dist', 'net.neoforged.api.distmarker.Dist')
+        table.type('net.minecraftforge.fml.common.Mod', 'net.neoforged.fml.common.Mod')
+        table.type('net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent', 'net.neoforged.fml.event.lifecycle.FMLClientSetupEvent')
         table.type('net.minecraft.client.gui.screens.OptionsScreen', 'net.minecraft.client.gui.screens.options.OptionsScreen')
         table.type('net.minecraft.network.chat.contents.LiteralContents', 'net.minecraft.network.chat.contents.PlainTextContents')
         table.type('net.minecraftforge.client.ForgeHooksClient', 'net.neoforged.neoforge.client.ClientHooks')

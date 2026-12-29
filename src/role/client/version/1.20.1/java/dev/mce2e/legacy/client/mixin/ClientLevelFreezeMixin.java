@@ -1,5 +1,6 @@
 package dev.mce2e.legacy.client.mixin;
 
+import dev.mce2e.legacy.client.FrozenLevel;
 import dev.mce2e.legacy.server.TickFreeze;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -16,10 +17,15 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(ClientLevel.class)
-abstract class ClientLevelFreezeMixin {
+abstract class ClientLevelFreezeMixin implements FrozenLevel {
     @Shadow @Final private ClientPacketListener connection;
     @Unique private TickFreeze.ClientTick mce2e$previous;
     @Unique private boolean mce2e$paused;
+
+    @Override
+    public boolean mce2e$paused() {
+        return mce2e$paused;
+    }
 
     // Sampling the server pause flag per entity could split a frame or replay a step twice.
     @Inject(method = "tickEntities", at = @At("HEAD"))
@@ -53,8 +59,8 @@ abstract class ClientLevelFreezeMixin {
         }
     }
 
-    @Inject(method = "tickTime", at = @At("HEAD"), cancellable = true)
-    private void mce2e$freezeTime(CallbackInfo ci) {
+    @Inject(method = {"tickTime", "animateTick"}, at = @At("HEAD"), cancellable = true)
+    private void mce2e$freezeLevel(CallbackInfo ci) {
         if (mce2e$paused) {
             ci.cancel();
         }

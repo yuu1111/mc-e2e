@@ -1,0 +1,219 @@
+package dev.mce2e.legacy.server;
+
+import com.google.gson.JsonParser;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.TagParser;
+import net.minecraft.server.packs.resources.Resource;
+import net.minecraft.world.Container;
+import net.minecraft.world.SimpleContainer;
+import net.minecraft.world.inventory.CraftingContainer;
+import net.minecraft.world.inventory.TransientCraftingContainer;
+import net.minecraft.world.item.crafting.BlastingRecipe;
+import net.minecraft.world.item.crafting.CampfireCookingRecipe;
+import net.minecraft.world.item.crafting.SmeltingRecipe;
+import net.minecraft.world.item.crafting.SmithingRecipe;
+import net.minecraft.world.item.crafting.SmokingRecipe;
+import net.minecraft.world.item.crafting.StonecutterRecipe;
+
+class RecipeRead {
+    private static Recipe<?> lookup(RecipeManager manager, ResourceLocation id) {
+        return manager.byKey(id).orElse(null);
+    }
+
+    private static Stream<Entry> entries(RecipeManager manager) {
+        return manager.getRecipes().stream().map(recipe -> new Entry(recipe.getId(), recipe));
+    }
+
+    private static boolean inspectInput(ServerLevel level, Recipe<?> recipe, JsonObject request, JsonObject entry) {
+        Container input = null;
+        if (request.has("input")) {
+            Class<? extends Container> type = inputType(recipe);
+            input = type == null ? null : container(grid(request.get("input")), type);
+            if (input == null) {
+                return false;
+            }
+            if (recipe instanceof SmithingRecipe) {
+                requireSlots(input, 3);
+            } else if (recipe instanceof AbstractCookingRecipe || recipe instanceof SingleItemRecipe) {
+                requireSlots(input, 1);
+            }
+            evaluate(level, entry, recipe, input);
+        }
+        definition(level, recipe, entry);
+        List<ItemStack> items = List.of();
+        if (input != null) {
+            items = java.util.stream.IntStream.range(0, input.getContainerSize()).mapToObj(input::getItem).toList();
+        }
+        ingredients(entry, recipe, items);
+        return true;
+    }
+
+    private static Class<? extends Container> inputType(Recipe<?> recipe) {
+        if (recipe instanceof CraftingRecipe) {
+            return CraftingContainer.class;
+        }
+        if (recipe instanceof SmithingRecipe || recipe instanceof AbstractCookingRecipe || recipe instanceof SingleItemRecipe) {
+            return Container.class;
+        }
+        return RecipeInputType.resolve(recipe.getClass(), Recipe.class, Container.class);
+    }
+
+    private static void requireSlots(Container input, int slots) {
+        if (input.getContainerSize() != slots) {
+            throw invalid("Expected " + slots + " recipe slots");
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private static <C extends Container> void evaluate(ServerLevel level, JsonObject entry, Recipe<C> recipe, Container input) {
+        C container = (C) input;
+        boolean matched = recipe.matches(container, level);
+        entry.addProperty("matched", matched);
+        if (recipe instanceof SmithingRecipe smithing) {
+            JsonObject accepts = new JsonObject();
+            accepts.addProperty("template", smithing.isTemplateIngredient(input.getItem(0)));
+            accepts.addProperty("base", smithing.isBaseIngredient(input.getItem(1)));
+            accepts.addProperty("addition", smithing.isAdditionIngredient(input.getItem(2)));
+            entry.add("accepts", accepts);
+        }
+        if (!matched) {
+            return;
+        }
+        ItemStack result = recipe.assemble(container, level.registryAccess());
+        if (result.isEmpty()) {
+            return;
+        }
+        entry.add("assembled", assembled(result));
+        JsonArray remaining = new JsonArray();
+        NonNullList<ItemStack> items = recipe.getRemainingItems(container);
+        for (int cell = 0; cell < items.size(); cell++) {
+            if (!items.get(cell).isEmpty()) {
+                JsonObject stack = assembled(items.get(cell));
+                stack.addProperty("cell", cell);
+                remaining.add(stack);
+            }
+        }
+        entry.add("remaining", remaining);
+    }
+
+    private static boolean standard(Recipe<?> recipe) {
+        Class<?> type = recipe.getClass();
+        return type == ShapedRecipe.class || type == ShapelessRecipe.class || type == SmeltingRecipe.class
+                || type == BlastingRecipe.class || type == SmokingRecipe.class || type == CampfireCookingRecipe.class
+                || type == StonecutterRecipe.class || type == SmithingTransformRecipe.class;
+    }
+
+    private static void definition(ServerLevel level, Recipe<?> recipe, JsonObject entry) {
+        ResourceLocation id = recipe.getId();
+        ResourceLocation path = new ResourceLocation(id.getNamespace(), "recipes/" + id.getPath() + ".json");
+        Resource resource = level.getServer().getResourceManager().getResource(path).orElse(null);
+        if (resource == null) {
+            return;
+        }
+        try (BufferedReader reader = resource.openAsReader()) {
+            JsonObject data = JsonParser.parseReader(reader).getAsJsonObject();
+            if (data.has("type") && recipe.getSerializer() == BuiltInRegistries.RECIPE_SERIALIZER.get(
+                    new ResourceLocation(data.get("type").getAsString()))) {
+                entry.add("definition", data);
+            }
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    private static JsonObject assembled(ItemStack stack) {
+        JsonObject data = new JsonObject();
+        data.addProperty("id", BuiltInRegistries.ITEM.getKey(stack.getItem()).toString());
+        data.addProperty("count", stack.getCount());
+        CompoundTag tag = stack.getTag();
+        if (tag != null && tag.contains("Damage")) {
+            JsonObject components = new JsonObject();
+            components.addProperty("minecraft:damage", stack.getDamageValue());
+            data.add("components", components);
+        }
+        if (tag != null && tag.size() > (tag.contains("Damage") ? 1 : 0)) {
+            data.addProperty("tag", tag.toString());
+        }
+        return data;
+    }
+
+    private static Container container(Grid layout, Class<? extends Container> type) {
+        int width = layout.width();
+        int height = layout.height();
+        NonNullList<ItemStack> stacks = NonNullList.create();
+        for (JsonElement element : layout.stacks()) {
+            stacks.add(element.isJsonNull() ? ItemStack.EMPTY : stack(element));
+        }
+        if (type == SimpleContainer.class || type == Container.class) {
+            return new SimpleContainer(stacks.toArray(ItemStack[]::new));
+        }
+        if (type == CraftingContainer.class || type == TransientCraftingContainer.class) {
+            return new TransientCraftingContainer(null, width, height, stacks);
+        }
+        ItemStack[] copies = stacks.stream().map(ItemStack::copy).toArray(ItemStack[]::new);
+        return RecipeInputType.construct(type, copies, container -> {
+            if (container.getContainerSize() != stacks.size()) {
+                return false;
+            }
+            if (container instanceof CraftingContainer grid && (grid.getWidth() != width || grid.getHeight() != height)) {
+                return false;
+            }
+            for (int cell = 0; cell < stacks.size(); cell++) {
+                if (!ItemStack.matches(stacks.get(cell), container.getItem(cell))) {
+                    return false;
+                }
+            }
+            return true;
+        });
+    }
+
+    private static ItemStack stack(JsonElement value) {
+        if (!value.isJsonObject()) {
+            throw invalid("Expected item stack or null");
+        }
+        JsonObject data = value.getAsJsonObject();
+        ResourceLocation id = ResourceLocation.tryParse(requiredString(data, "id"));
+        int count = data.has("count") ? requiredInt(data, "count") : 1;
+        if (id == null || count < 1 || count > 99 || !BuiltInRegistries.ITEM.containsKey(id)) {
+            throw invalid("Invalid item stack");
+        }
+        ItemStack stack = new ItemStack(BuiltInRegistries.ITEM.get(id), count);
+        if (stack.isEmpty()) {
+            throw invalid("Expected non-empty item stack");
+        }
+        boolean taggedDamage = false;
+        if (data.has("tag")) {
+            try {
+                CompoundTag tag = TagParser.parseTag(requiredString(data, "tag"));
+                taggedDamage = tag.contains("Damage");
+                stack.setTag(tag);
+            } catch (CommandSyntaxException e) {
+                throw invalid("Invalid item tag");
+            }
+        }
+        if (data.has("components")) {
+            if (!data.get("components").isJsonObject()) {
+                throw invalid("Expected components object");
+            }
+            JsonObject components = data.getAsJsonObject("components");
+            for (String key : components.keySet()) {
+                if (!key.equals("minecraft:damage") || !stack.isDamageableItem()) {
+                    throw invalid("Unsupported item component: " + key);
+                }
+                if (taggedDamage) {
+                    throw invalid("Specify damage only once");
+                }
+                int damage = requiredInt(components, key);
+                if (damage < 0) {
+                    throw invalid("Expected non-negative damage");
+                }
+                stack.setDamageValue(damage);
+            }
+        }
+        return stack;
+    }
+}

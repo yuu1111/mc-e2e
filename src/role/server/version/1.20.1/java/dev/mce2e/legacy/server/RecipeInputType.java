@@ -1,25 +1,35 @@
 package dev.mce2e.legacy.server;
 
 import java.lang.reflect.MalformedParameterizedTypeException;
+import java.lang.reflect.Modifier;
 import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.Type;
 import java.lang.reflect.TypeVariable;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.function.Predicate;
 
 final class RecipeInputType {
     private RecipeInputType() {}
 
-    static Class<?> resolve(Class<?> implementation, Class<?> contract, Class<?>... supported) {
+    static <C> Class<? extends C> resolve(Class<?> implementation, Class<?> contract, Class<C> base) {
         try {
             Class<?> input = resolve(implementation, contract, Map.of());
-            for (Class<?> candidate : supported) {
-                if (candidate == input) {
-                    return input;
-                }
-            }
+            return input != null && base.isAssignableFrom(input) ? input.asSubclass(base) : null;
+        } catch (TypeNotPresentException | MalformedParameterizedTypeException | SecurityException | LinkageError e) {
             return null;
-        } catch (TypeNotPresentException | MalformedParameterizedTypeException | LinkageError e) {
+        }
+    }
+
+    static <C> C construct(Class<C> type, Object[] stacks, Predicate<C> valid) {
+        try {
+            int modifiers = type.getModifiers();
+            if (!Modifier.isPublic(modifiers) || Modifier.isAbstract(modifiers)) {
+                return null;
+            }
+            C input = type.getConstructor(stacks.getClass()).newInstance((Object) stacks);
+            return valid.test(input) ? input : null;
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
             return null;
         }
     }

@@ -6,7 +6,7 @@ Minecraft Java Edition の Mod 開発向けに、実際のゲームを起動し�
 
 全バージョンをビルドするには JDK 17・21・25 が必要です。Gradle とランナーには Java 25 を使います。既定の Minecraft 26.4.1 には Vulkan、1.21.1 と 1.20.1 には OpenGL が必要です。`--headless` でウィンドウを隠しても描画は行います。
 
-[mc-multiver](https://github.com/yuu1111/mc-multiver/tree/1684b24096145042a26e3cb19d1904198531c5a6) を `../mc-multiver` にチェックアウトしてください。別の場所を使う場合は環境変数 `ORG_GRADLE_PROJECT_multiverRoot` に絶対パスを指定します。
+[mc-multiver](https://github.com/yuu1111/mc-multiver/tree/059608965e2125bd4ef02695ad222b7a6ce5515b) を `../mc-multiver` にチェックアウトしてください。別の場所を使う場合は環境変数 `ORG_GRADLE_PROJECT_multiverRoot` に絶対パスを指定します。
 
 Mojang が同じバージョンの配布情報を改訂したかどうかは、`python3 scripts/check-mojang.py` で確認できます。固定値は自動更新しません。改訂があれば終了コード 1、取得や検証に失敗した場合は 2 を返します。
 
@@ -71,8 +71,10 @@ python3 scripts/ci.py --track bridge120
 
 1.20.1 の [ワールドの一時停止・再開](packages/scenario/1.20.1/tick-freeze.json) と [レシピ検索](packages/scenario/1.20.1/recipe.json) は `bridge120` で両ローダーを検証します。
 
-1.20.1 の `tick freeze` はワールド更新と、統合サーバーまたは同じマシンのループバック接続での非プレイヤーの予測更新を止めます。プレイヤー操作、通信、サーバー全体のイベント、Mod 独自のスレッドは止まりません。ブロックなどの直接の更新は届きますが、移動の補間はステップ実行か再開まで進みません。
+1.20.1 の `tick freeze` はワールド更新を止めます。統合サーバーと同期対応の専用接続では、非プレイヤーの予測更新、パーティクルの更新・追加、ブロックの環境演出も止めます。`tick step` は 1～1200 tick です。プレイヤー操作と通信は継続します。描画フレーム、Mod 独自のスレッドやタイマー、サーバー全体のイベントは止めないため、イベントから直接変更したブロックなどは反映されます。
 
-レシピの入力には最大 3×3 のスタックを指定できます。標準のクラフト・鍛冶・製錬・石切りのほか、入力型が `Container`、`SimpleContainer`、`CraftingContainer`、`TransientCraftingContainer` と確認できるレシピは実際に判定・組み立てます。`assembled` は組立結果、`remaining` は残るアイテムとセル位置です。専用の入力型や型を特定できないレシピに入力を渡すと `unsupported_recipe` を返します。
+専用接続のクライアント同期は既定でループバック限定です。別ホスト間ではサーバーに `MCE2E_TICK_FREEZE_REMOTE=true`、クライアントに `MCE2E_TICK_FREEZE_SERVER=192.0.2.10:25565` のように接続先の数値 IP とポートを指定してください（IPv6 は `[2001:db8::1]:25565`）。設定時はループバックも同じ判定を受けます。接続先の指定は認証の代わりになりません。信頼できる環境でのみ使ってください。購読しない接続には同期しません。ランナーが起動する専用サーバーの待受は引き続きループバックのみです。
+
+レシピの入力には最大 3×3 のスタックを指定できます。標準のクラフト・鍛冶・製錬・石切りのほか、入力型が `Container`、`SimpleContainer`、`CraftingContainer`、`TransientCraftingContainer` と確認できるレシピは実際に判定・組み立てます。`assembled` は組立結果、`remaining` は残るアイテムとセル位置です。専用の入力型は、`Recipe<C>` から `C` が確定し、公開された具象型で `public C(ItemStack[])` が使える場合に限り、スタックのコピーを渡します。サイズ、セルの順序・個数・タグ、クラフト枠の寸法が一致しない場合や、型が未確定、構築できない場合は `unsupported_recipe` を返します。
 
 [MIT ライセンス](LICENSE)

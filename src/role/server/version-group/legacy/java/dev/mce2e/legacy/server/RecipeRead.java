@@ -6,27 +6,21 @@ import static dev.mce2e.legacy.server.ServerBridge.requiredString;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import com.mojang.serialization.DynamicOps;
-import com.mojang.serialization.JsonOps;
 import dev.mce2e.protocol.Protocol;
 import dev.mce2e.protocol.http.BridgeException;
-import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
 import net.minecraft.core.NonNullList;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.RegistryOps;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.AbstractCookingRecipe;
-import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.item.crafting.CraftingRecipe;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.item.crafting.Recipe;
-import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.item.crafting.RecipeManager;
 import net.minecraft.world.item.crafting.ShapedRecipe;
 import net.minecraft.world.item.crafting.ShapelessRecipe;
@@ -51,55 +45,31 @@ final class RecipeRead {
         RecipeManager manager = level.getServer().getRecipeManager();
         JsonArray recipes = new JsonArray();
         if (byId) {
-            RecipeHolder<?> holder = manager.byKey(id).orElse(null);
-            if (holder == null) {
+            Recipe<?> recipe = lookup(manager, id);
+            if (recipe == null) {
                 return Map.of("success", false, "reason", "recipe_not_found");
             }
-            Recipe<?> recipe = holder.value();
-            RegistryOps<JsonElement> ops = level.registryAccess().createSerializationContext(JsonOps.INSTANCE);
-            JsonObject entry = describe(holder);
-            List<ItemStack> stacks = List.of();
-            if (request.has("input")) {
-                if (!(recipe instanceof CraftingRecipe crafting)) {
-                    return Map.of("success", false, "reason", "unsupported_recipe");
-                }
-                Grid grid = grid(request.get("input"));
-                stacks = grid.decode(ops);
-                CraftingInput input = CraftingInput.of(grid.width(), grid.height(), stacks);
-                boolean matched = crafting.matches(input, level);
-                entry.addProperty("matched", matched);
-                if (matched) {
-                    ItemStack result = crafting.assemble(input, level.registryAccess());
-                    if (!result.isEmpty()) {
-                        JsonObject assembled = ItemStack.CODEC.encodeStart(ops, result).getOrThrow().getAsJsonObject();
-                        assembled.addProperty("count", result.getCount());
-                        entry.add("assembled", assembled);
-                    }
-                }
+            JsonObject entry = describe(id, recipe);
+            if (!inspectInput(level, recipe, request, entry)) {
+                return Map.of("success", false, "reason", "unsupported_recipe");
             }
-            entry.add("definition", Recipe.CODEC.encodeStart(ops, recipe).getOrThrow());
             if (standard(recipe)) {
                 ItemStack output = recipe.getResultItem(level.registryAccess());
                 if (!output.isEmpty()) {
                     result(entry, output);
                 }
             }
-            if (standard(recipe) || recipe instanceof CraftingRecipe) {
-                ingredients(entry, recipe, stacks);
-            }
             recipes.add(entry);
         } else {
-            manager.getRecipes().stream().sorted(Comparator.comparing(holder -> holder.id().toString()))
-                    .forEach(holder -> {
-                        Recipe<?> recipe = holder.value();
-                        if (!standard(recipe)) {
-                            return;
-                        }
+            entries(manager).filter(entry -> standard(entry.recipe()))
+                    .sorted(Comparator.comparing(entry -> entry.id().toString()))
+                    .forEach(candidate -> {
+                        Recipe<?> recipe = candidate.recipe();
                         ItemStack output = recipe.getResultItem(level.registryAccess());
                         if (output.isEmpty() || !id.equals(BuiltInRegistries.ITEM.getKey(output.getItem()))) {
                             return;
                         }
-                        JsonObject entry = describe(holder);
+                        JsonObject entry = describe(candidate.id(), recipe);
                         result(entry, output);
                         ingredients(entry, recipe, List.of());
                         recipes.add(entry);
@@ -114,15 +84,11 @@ final class RecipeRead {
         return projection.success(projection.projectJson(state));
     }
 
-    private static boolean standard(Recipe<?> recipe) {
-        return recipe instanceof ShapedRecipe || recipe instanceof ShapelessRecipe
-                || recipe instanceof AbstractCookingRecipe || recipe instanceof SingleItemRecipe || recipe instanceof SmithingTransformRecipe;
-    }
+    private record Entry(ResourceLocation id, Recipe<?> recipe) {}
 
-    private static JsonObject describe(RecipeHolder<?> holder) {
-        Recipe<?> recipe = holder.value();
+    private static JsonObject describe(ResourceLocation id, Recipe<?> recipe) {
         JsonObject entry = new JsonObject();
-        entry.addProperty("id", holder.id().toString());
+        entry.addProperty("id", id.toString());
         entry.addProperty("type", BuiltInRegistries.RECIPE_TYPE.getKey(recipe.getType()).toString());
         entry.addProperty("serializer", BuiltInRegistries.RECIPE_SERIALIZER.getKey(recipe.getSerializer()).toString());
         if (recipe instanceof ShapedRecipe shaped) {
@@ -183,31 +149,7 @@ final class RecipeRead {
         return new Grid(width, height, input.getAsJsonArray("stacks"));
     }
 
-    record Grid(int width, int height, JsonArray stacks) {
-        List<ItemStack> decode(DynamicOps<JsonElement> ops) {
-            ArrayList<ItemStack> items = new ArrayList<ItemStack>(stacks.size());
-            for (JsonElement value : stacks) {
-                if (value.isJsonNull()) {
-                    items.add(ItemStack.EMPTY);
-                    continue;
-                }
-                if (!value.isJsonObject()) {
-                    throw invalid("Expected item stack or null");
-                }
-                JsonObject data = value.getAsJsonObject();
-                requiredString(data, "id");
-                if (data.has("count") && requiredInt(data, "count") < 1) {
-                    throw invalid("Expected positive count");
-                }
-                if (data.has("components") && !data.get("components").isJsonObject()) {
-                    throw invalid("Expected components object");
-                }
-                ItemStack stack = ItemStack.CODEC.parse(ops, value).result().orElseThrow(() -> invalid("Invalid item stack or components"));
-                items.add(stack);
-            }
-            return items;
-        }
-    }
+    record Grid(int width, int height, JsonArray stacks) {}
 
     private static BridgeException invalid(String message) {
         return BridgeException.badRequest(Protocol.INVALID_REQUEST, message);
