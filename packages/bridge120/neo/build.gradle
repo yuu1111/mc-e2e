@@ -35,7 +35,6 @@ def recordMods = tasks.register('recordModClasses') {
     outputs.file(modFile)
     doLast { modFile.get().asFile.setText(modClasses, 'UTF-8') }
 }
-tasks.named('recordDirectInputs') { dependsOn recordMods }
 
 ['client', 'server'].each { side ->
     def run = tasks.named('run' + side.capitalize()).get()
@@ -63,7 +62,8 @@ tasks.named('recordDirectInputs') { dependsOn recordMods }
     assemble.dependsOn prepare
 }
 
-apply from: '../../bridge121/launch.gradle'
+apply from: rootProject.file('gradle/bridge-launch.gradle')
+tasks.named('recordDirectInputs') { dependsOn recordMods }
 ['Client', 'Server'].each { side ->
     tasks.named('runBridge' + side) { environment 'MOD_CLASSES', modClasses }
 }

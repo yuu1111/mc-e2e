@@ -4,6 +4,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonPrimitive;
+import dev.mce2e.client.world.ClientPacks;
 import dev.mce2e.protocol.Api;
 import dev.mce2e.protocol.SemanticUi.Region;
 import dev.mce2e.shared.ClientHud;

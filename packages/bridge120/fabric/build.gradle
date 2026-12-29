@@ -53,4 +53,4 @@ def prepare = tasks.register('prepareBridgeLaunch') {
 }
 assemble.dependsOn prepare
 
-apply from: '../../bridge121/launch.gradle'
+apply from: rootProject.file('gradle/bridge-launch.gradle')

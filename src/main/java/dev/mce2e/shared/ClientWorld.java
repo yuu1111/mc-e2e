@@ -26,7 +26,7 @@ public final class ClientWorld {
         LocalPlayer player = game.player;
         BlockPos eye = BlockPos.containing(player.getX(), player.getEyeY(), player.getZ());
         float light = Lightmap.getBrightness(game.level.dimensionType(), game.level.getMaxLocalRawBrightness(eye));
-        float brightness = Math.clamp(1.0F - light, 0.0F, 1.0F);
+        float brightness = Math.max(0.0F, Math.min(1.0F - light, 1.0F));
         ClientHud.INSTANCE.setVignette(game, brightness);
         return brightness;
     }

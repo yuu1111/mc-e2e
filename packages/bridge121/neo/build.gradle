@@ -33,6 +33,6 @@ neoForge {
     assemble.dependsOn prepare
 }
 
-apply from: '../launch.gradle'
+apply from: rootProject.file('gradle/bridge-launch.gradle')
 
 apply from: '../test-mod.gradle'

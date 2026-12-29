@@ -39,6 +39,9 @@ def check(loader, mode, runner):
                 raise RuntimeError(f"Unexpected world: {state}")
             if len(drive("state", "--side", "server")["players"]) != 1:
                 raise RuntimeError("Expected one connected player")
+            recipe = drive("read", "--target", "recipe", "--recipe", "minecraft:stick")
+            if recipe["state"]["recipes"][0]["result"] != {"item": "minecraft:stick", "count": 4}:
+                raise RuntimeError(f"Unexpected stick recipe: {recipe}")
             drive("command", "--command", "setblock 0 100 2 minecraft:gold_block")
             block = drive("observe", "--target", "block", "--x", "0", "--y", "100", "--z", "2")
             if block["block"] != "minecraft:gold_block":

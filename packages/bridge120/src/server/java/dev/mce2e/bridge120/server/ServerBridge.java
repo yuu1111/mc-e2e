@@ -65,6 +65,7 @@ public final class ServerBridge {
             if (dispatcher.getRoot().getChild("test") == null) {
                 TestCommand.register(dispatcher);
             }
+            TickFreeze.register(dispatcher);
             registerRoutes(bridge, server);
             int port = bridge.start();
             active = bridge;
@@ -145,7 +146,7 @@ public final class ServerBridge {
                     server.getWorldData().getAllowCommands(),
                     server.getWorldData().isHardcore(),
                     server.getDefaultGameType().getSerializedName(),
-                    false,
+                    TickFreeze.isFrozen(server),
                     Map.copyOf(gameRules),
                     new Api.SpawnPoint(spawnPos.getX(), spawnPos.getY(), spawnPos.getZ(), weather.getSpawnAngle(), 0.0F)
             );
@@ -310,9 +311,7 @@ public final class ServerBridge {
     }
 
     private static void applyFixture(MinecraftServer server, JsonObject request) {
-        if (Boolean.TRUE.equals(optionalBoolean(request, "tickFreeze"))) {
-            throw BridgeException.badRequest(Protocol.INVALID_REQUEST, "Minecraft 1.20.1 does not support tickFreeze");
-        }
+        Boolean tickFreeze = optionalBoolean(request, "tickFreeze");
         Long time = optionalLong(request, "time");
         if (time != null && (time < 0 || time > Integer.MAX_VALUE)) {
             throw BridgeException.badRequest(Protocol.INVALID_REQUEST, "time must be between 0 and " + Integer.MAX_VALUE);
@@ -396,6 +395,9 @@ public final class ServerBridge {
         JsonObject player = optionalObject(request, "player");
         if (player != null) {
             applyPlayer(server, player);
+        }
+        if (tickFreeze != null) {
+            TickFreeze.of(server).setFrozen(tickFreeze);
         }
     }
 

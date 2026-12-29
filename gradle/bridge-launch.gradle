@@ -3,6 +3,19 @@ import java.nio.file.Files
 def loader = project.name == 'fabric' ? 'fabric' : 'neoforge'
 def gameJava = javaToolchains.launcherFor(java.toolchain)
 def direct = parent.layout.buildDirectory.dir('direct/' + loader)
+
+def stamp = direct.map { it.file("inputs.sha256") }
+def freshnessSource = rootProject.file('packages/runner-cli/src/main/java/dev/mce2e/runner/runtime/BuildFreshness.java')
+def record = tasks.register('recordDirectInputs', JavaExec) {
+    dependsOn loader == 'fabric' ? ['prepareBridgeLaunch'] : ['directClient', 'directServer']
+    javaLauncher = gameJava
+    mainClass = freshnessSource.absolutePath
+    args rootProject.projectDir.absolutePath, parent.name + '/' + loader, stamp.get().asFile.absolutePath
+    outputs.file(stamp)
+    outputs.upToDateWhen { false }
+}
+assemble.dependsOn record
+
 ['Client', 'Server'].each { side ->
     def gameDir = file(providers.gradleProperty('mce2e' + side + 'GameDir').getOrElse('run/' + side.toLowerCase(Locale.ROOT)))
     def launch = direct.get().file(side.toLowerCase(Locale.ROOT) + '.args').asFile

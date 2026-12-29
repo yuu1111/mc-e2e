@@ -64,7 +64,7 @@ final class ServerRead {
                     yield projection.success(Map.of(
                             "dimension", level.dimension().location().toString(),
                             "difficulty", data.getDifficulty().getSerializedName(),
-                            "tickFrozen", false,
+                            "tickFrozen", TickFreeze.isFrozen(server),
                             "gameTime", level.getGameTime(),
                             "dayTime", level.getDayTime(),
                             "nbt", projection.project(tag)));
@@ -73,7 +73,7 @@ final class ServerRead {
                         : projection.success(entityState(player, projection));
                 case "entity" -> entity(level, player, request, projection);
                 case "gametest" -> GameTestRead.list(server, projection);
-                case "recipe" -> failure("unsupported_recipe");
+                case "recipe" -> RecipeRead.query(level, request, projection);
                 case "blockEntity", "inspect" -> {
                     BlockPos pos = new BlockPos(requiredInt(request, "x"), requiredInt(request, "y"), requiredInt(request, "z"));
                     if (!level.isInWorldBounds(pos) || !level.isLoaded(pos)) {

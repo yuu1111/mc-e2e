@@ -20,8 +20,6 @@ application {
     mainClass = 'dev.mce2e.runner.Main'
 }
 
-def multiverBuild = new File(gradle.includedBuild('mc-multiver').projectDir, 'packages/plugin/build.gradle.kts')
-
 def nodeVersions = [:]
 [neoforge: ['agent-client', 'bridge121:neo', 'bridge120:neo'],
  fabric: ['fabric', 'bridge121:fabric', 'bridge120:fabric']].each { loader, paths ->
@@ -33,38 +31,12 @@ def nodeVersions = [:]
 
 test {
     systemProperties nodeVersions
-    inputs.file(multiverBuild)
-    systemProperty 'mce2e.multiverBuild', multiverBuild.absolutePath
     useJUnitPlatform()
     systemProperty "mce2e.root", rootProject.projectDir.absolutePath
-    inputs.files(rootProject.fileTree("packages") {
-        include "*/src/main/**/*.java", "*/build.gradle", "scenario/examples/**/*.json", "scenario/fixtures/*.json",
-            "scenario/examples/**/*.png", "sim-host/src/test/**/*.java"
-    }, rootProject.fileTree("scripts"), rootProject.file("LICENSE"),
-        rootProject.file("README.md"), rootProject.file("gradle.properties"),
-        rootProject.file("build.gradle"), rootProject.file("gradle/wrapper/gradle-wrapper.properties"))
-}
-
-def specification = rootProject.file("docs/spec.md")
-
-processResources {
-    mustRunAfter "updateSpec"
-    from(specification) { into "dev/mce2e/runner" }
-}
-
-tasks.named("compileTestJava") {
-    classpath = files(sourceSets.main.output.classesDirs, configurations.testCompileClasspath)
-}
-
-tasks.register("updateSpec", JavaExec) {
-    systemProperties nodeVersions
-    systemProperty 'mce2e.multiverBuild', multiverBuild.absolutePath
-    group = "documentation"
-    description = "Refresh the generated sections of docs/spec.md"
-    javaLauncher = javaToolchains.launcherFor(java.toolchain)
-    classpath = files(sourceSets.test.output.classesDirs, sourceSets.main.output.classesDirs, configurations.testRuntimeClasspath)
-    mainClass = "dev.mce2e.runner.SpecificationTest"
-    workingDir = rootProject.projectDir
+    inputs.dir(rootProject.file("packages/scenario/examples"))
+    inputs.files(rootProject.files("scripts/prepare-production.py", "scripts/fetch-mods.py",
+        "gradle.properties", "README.md", "LICENSE",
+        "packages/runner-cli/src/main/java/dev/mce2e/runner/runtime/RunnerOptions.java"))
 }
 
 apply from: rootProject.file('gradle/freshness.gradle')

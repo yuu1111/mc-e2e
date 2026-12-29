@@ -241,6 +241,11 @@ class DriveTest {
     @Test
     void skillDocumentsEveryRequiredVerb() {
         String text = run(0, "skill").get("skill").getAsString();
+        var output = new ByteArrayOutputStream();
+        try (var stream = new PrintStream(output, true, StandardCharsets.UTF_8)) {
+            assertEquals(0, Drive.run(new String[]{"--help"}, stream, System.err));
+        }
+        assertEquals(text, output.toString(StandardCharsets.UTF_8));
         for (String name : ("skill start list state screen click text key mouse look move interact place dig attack "
                 + "give teleport command wait shot logs bench fixture observe packs events goto semantic record inspect operate infer read pages frame resize stream quit stop").split(" ")) {
             assertTrue(text.contains("- `" + name + "` "), name);

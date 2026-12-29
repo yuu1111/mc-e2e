@@ -31,7 +31,7 @@ public final class Drive {
 
     public static Map<String, String> usage() {
         Map<String, String> verbs = new LinkedHashMap<>();
-        verbs.put("skill", "この手順を表示 (help, --help も可)");
+        verbs.put("skill", "操作一覧を表示 (help, --help も可)");
         verbs.put("start", "[--loader neoforge|fabric] [--headless] [--test-mod] [--server integrated|dedicated] [--fixture FILE] [--config-from ID] [--run-id ID] [--gradle-launch | [--production-client FILE] [--production-server FILE]]");
         verbs.put("list", "接続可能なプロファイルを列挙");
         verbs.putAll(DriveActions.usage());
@@ -138,7 +138,10 @@ public final class Drive {
         JsonObject data = new JsonObject();
         if (verb.equals("skill")) {
             requireEmpty(args);
-            data.addProperty("skill", DriveSkill.text());
+            StringBuilder help = new StringBuilder("Usage: runner-cli drive <verb> [options] [--json]\n\n");
+            usage().forEach((name, description) -> help.append("- `").append(name).append("` ")
+                    .append(description).append('\n'));
+            data.addProperty("skill", help.toString());
             return data;
         }
         if (verb.equals("list")) {

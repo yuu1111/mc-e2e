@@ -1,5 +1,6 @@
 package dev.mce2e.bridge120.server.mixin;
 
+import dev.mce2e.bridge120.server.TickFreeze;
 import dev.mce2e.protocol.GameEvents;
 import java.util.Map;
 import net.minecraft.gametest.framework.GameTestInfo;
@@ -14,6 +15,14 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 abstract class GameTestInfoMixin {
     @Shadow private long tickCount;
     @Unique private boolean mce2e$reported;
+
+    @Inject(method = "tick", at = @At("HEAD"), cancellable = true)
+    private void mce2e$freeze(CallbackInfo ci) {
+        GameTestInfo info = (GameTestInfo) (Object) this;
+        if (TickFreeze.of(info.getLevel().getServer()).paused()) {
+            ci.cancel();
+        }
+    }
 
     @Inject(method = "tick", at = @At("RETURN"))
     private void mce2e$reportResult(CallbackInfo ci) {

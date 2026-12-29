@@ -87,7 +87,6 @@ final class BuildFreshness {
             if (bridge) {
                 String base = "packages/" + target.substring(0, target.indexOf('/')) + "/";
                 String loader = target.endsWith("/fabric") ? "fabric" : "neo";
-                include(digest, root, "packages/bridge121/launch.gradle");
                 include(digest, root, base + "test-mod.gradle");
                 include(digest, root, base + "src/testMod");
                 include(digest, root, base + "src/" + (loader.equals("fabric") ? "testFabric" : "testNeo"));
