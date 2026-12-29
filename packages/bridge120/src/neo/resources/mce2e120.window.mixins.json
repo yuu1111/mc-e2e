@@ -5,6 +5,7 @@
   "package": "dev.mce2e.bridge120.neo.mixin",
   "compatibilityLevel": "JAVA_17",
   "client": [
+    "ConnectMixin",
     "WindowMixin",
     "InputConstantsMixin"
   ],

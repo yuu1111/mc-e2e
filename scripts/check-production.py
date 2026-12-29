@@ -1,11 +1,49 @@
 """Run each Linux production pair once against the JARs from the current build."""
 
+import argparse
 import json
 import os
-from pathlib import Path
+import shutil
 import subprocess
 import sys
+import tempfile
 import time
+from pathlib import Path
+
+
+def check_sample(profile, loader):
+    access = {"neoforge": "NeoForge AT", "fabric": "Fabric AW"}[loader]
+    log = profile / "client-gradle.log"
+    lines = log.read_text(encoding="utf-8", errors="replace").splitlines()
+    for marker in ("hello_multiver ResourceKey Mixin applied",
+                   f"hello_multiver {access} applied: hello_multiver:example"):
+        if not any(line.endswith(marker) for line in lines):
+            raise ValueError(f"{log}: missing {marker}")
+    lang = profile / "client/generated-sample/assets/hello_multiver/lang/en_us.json"
+    data = json.loads(lang.read_bytes())
+    greeting = data.get("hello_multiver.greeting") if isinstance(data, dict) else None
+    if greeting != "Hello from Minecraft 1.20.1!":
+        raise ValueError(f"{lang}: unexpected greeting: {greeting!r}")
+
+
+def run_sample(client, env, loader, run_id):
+    multiver = Path(os.environ.get("ORG_GRADLE_PROJECT_multiverRoot", "../mc-multiver"))
+    sample = multiver / "packages/sample/build/libs" / f"hello-multiver-1.20.1-{loader}.jar"
+    with tempfile.TemporaryDirectory() as mods:
+        shutil.copyfile(sample, Path(mods, sample.name))
+        sample_env = dict(env, MCE2E_MODS_DIR=mods, JAVA_TOOL_OPTIONS="-Dhello_multiver.datagen=generated-sample")
+        subprocess.run([*client, "--scenario", "packages/scenario/examples/title-screen.json",
+                        "--run-id", run_id], env=sample_env, check=True)
+    check_launch(run_id, "title-screen", ("integrated", "production-client", loader))
+    check_sample(Path("profile/runs", run_id), loader)
+
+
+def check_launch(run_id, name, expected):
+    timings = Path("artifacts/runs", run_id, name, "timings.json")
+    result = json.loads(timings.read_bytes())
+    mode = (result["serverMode"], result["launchMode"], result["loader"])
+    if mode != expected:
+        raise ValueError(f"{timings}: unexpected launch: {mode}")
 
 
 def run_pair(mc, loader, runner):
@@ -27,23 +65,29 @@ def run_pair(mc, loader, runner):
         env.update(JAVA_TOOL_OPTIONS="-Drenderpearl.vulkan.allowcpudevice=true", SDL_VIDEODRIVER="x11")
         scenario, name = "examples/gametest-dedicated", "gametest-dedicated"
     run_id = f"ci-{folder}".replace(".", "-")
-    subprocess.run([
+    client = [
         "xvfb-run", "-a", "java", "-jar", runner, "run", "--loader", loader, "--headless",
+        "--production-client", root / "client.args",
+    ]
+    subprocess.run([
+        *client,
         *([] if mc == "1.20.1" else ["--test-mod"]),
-        "--production-client", root / "client.args", "--production-server", root / "server.args",
+        "--production-server", root / "server.args",
         "--scenario", f"packages/scenario/{scenario}.json", "--run-id", run_id,
     ], env=env, check=True)
-    timings = Path("artifacts/runs", run_id, name, "timings.json")
-    result = json.loads(timings.read_bytes())
-    mode = (result["serverMode"], result["launchMode"], result["loader"])
-    if mode != ("dedicated", "production", loader):
-        raise ValueError(f"Unexpected launch: {mode}")
+    check_launch(run_id, name, ("dedicated", "production", loader))
+    if mc == "1.20.1":
+        run_sample(client, env, loader, run_id + "-sample")
 
 
 def main():
+    versions = ("26.4.1", "1.21.1", "1.20.1")
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--minecraft", choices=versions, nargs="+", default=versions)
+    args = parser.parse_args()
     runner, = Path("packages/runner-cli/build/libs").glob("runner-cli-*-all.jar")
     failed = []
-    for mc in ("26.4.1", "1.21.1", "1.20.1"):
+    for mc in args.minecraft:
         for loader in ("neoforge", "fabric"):
             label = f"{mc} {loader}"
             print(f"::group::Production {label}", flush=True)

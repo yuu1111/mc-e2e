@@ -4,9 +4,11 @@ Minecraft Java Edition の Mod 開発向けに、実際のゲームを起動し�
 
 ## 始め方
 
-全ノードのビルドには JDK 17・21・25 を用意し、Gradle とランナーは Java 25 で実行します。[1.20.1](docs/spec.md#bridge120) は開発用 GameTest サーバーのみです。既定の 26.4.1 は Vulkan、[1.21.1](docs/spec.md#bridge121) は Java 21 と OpenGL を使用します。`--headless` はウィンドウを隠しますが、描画は行います。[Linux CI](docs/spec.md#ci) では Mesa と Xvfb を使います。
+全ノードのビルドには JDK 17・21・25 を用意し、Gradle とランナーは Java 25 で実行します。既定の Minecraft 26.4.1 は Vulkan、[1.21.1](docs/spec.md#bridge121)（Java 21）と [1.20.1](docs/spec.md#bridge120)（Java 17）は OpenGL を使います。`--headless` はウィンドウを隠しますが、描画は行います。[Linux CI](docs/spec.md#ci) では Mesa と Xvfb を使います。
 
-[mc-multiver](https://github.com/yuu1111/mc-multiver/tree/b0c79ca494c392d7867b4f813db9b4669a11b77c) を `../mc-multiver` にチェックアウトしてください。別の場所を使う場合は環境変数 `ORG_GRADLE_PROJECT_multiverRoot` に絶対パスを指定します。
+1.20.1 を試す場合は `MCE2E_MINECRAFT=1.20.1` を設定し、`JDK17` に JDK 17 のルートを指定します。NeoForge と Fabric のどちらでも、[配布版のクライアントと専用サーバー](docs/spec.md#production) で砂の落下を検証できます。
+
+[mc-multiver](https://github.com/yuu1111/mc-multiver/tree/7a6fa0645bd25b7e2eb9dcd7ef5f22208431f43d) を `../mc-multiver` にチェックアウトしてください。別の場所を使う場合は環境変数 `ORG_GRADLE_PROJECT_multiverRoot` に絶対パスを指定します。
 
 リポジトリ直下でランナーをビルドし、タイトル画面の設定ボタンを確認します。既定は NeoForge です。[Fabric](docs/spec.md#loader) を使う場合は `run` に `--loader fabric` を追加してください。Windows（PowerShell 7）では次のように実行します。
 

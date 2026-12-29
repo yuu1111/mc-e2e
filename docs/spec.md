@@ -12,28 +12,43 @@ Minecraft 26.4.1 / NeoForge 26.4.1.7-beta / Fabric Loader 0.20.1 / Fabric API 0.
 
 <!-- end:environment -->
 
-[mc-multiver](https://github.com/yuu1111/mc-multiver/tree/b0c79ca494c392d7867b4f813db9b4669a11b77c) の設定プラグイン `io.github.yuu1111.mcmultiver` を使う。リンク先のコミットを兄弟ディレクトリ `../mc-multiver` に置く。場所を変更する場合は `ORG_GRADLE_PROJECT_multiverRoot` に絶対パスを指定する。`./gradlew verifyAll build :packages:runner-cli:runnerJar` でノードの検査とランナーの組み立てを行う。`26.4.1-neoforge` は client・server・test-mod、`26.4.1-fabric` は Fabric の統合プロジェクトを `node` で束ねる。6 ノードとも `node` の第 3 引数に既存プロジェクトのリストを渡す。依存解決と Mod メタデータにはプロファイル由来の `nodeDependency` を使う。配布試験に対応した版では配布物の版とハッシュは独立して固定し、実効版と異なるときは仕様生成とテストで停止する。プロトコルとランナーはゲームに依存しない共有プロジェクト。
+[mc-multiver](https://github.com/yuu1111/mc-multiver/tree/7a6fa0645bd25b7e2eb9dcd7ef5f22208431f43d) の設定プラグイン `io.github.yuu1111.mcmultiver` を使う。リンク先のコミットを兄弟ディレクトリ `../mc-multiver` に置く。場所を変更する場合は `ORG_GRADLE_PROJECT_multiverRoot` に絶対パスを指定する。`./gradlew verifyAll build :packages:runner-cli:runnerJar` でノードの検査とランナーの組み立てを行う。`26.4.1-neoforge` は client・server・test-mod、`26.4.1-fabric` は Fabric の統合プロジェクトを `node` で束ねる。6 ノードとも `node` の第 3 引数に既存プロジェクトのリストを渡す。依存解決と Mod メタデータにはプロファイル由来の `nodeDependency` を使う。配布試験に対応した版では配布物の版とハッシュは独立して固定し、実効版と異なるときは仕様生成とテストで停止する。プロトコルとランナーはゲームに依存しない共有プロジェクト。
 
-新しい版を追加するときは、先に mc-multiver のプロファイルと実 JAR のリネーム表を更新する。次に `settings.gradle` でローダー別にノードと専用プロジェクトを宣言し、共通処理からゲーム固有の引数や登録手順を互換 API に切り出す。名前の置換だけでは扱えない型・Mixin・メタデータは版別に置く。`node` の先頭プロジェクトには生成ノードと同じ共有ソース処理が入る。`src/main` の `ClientWorld` は `ResourceKey.identifier()` を使い、1.21.1 では記号解決後に `location()` に変換する。`SectionVisibility` は `src/version` の実装を `compat` で選ぶ。現行版は可視性も判定し、旧版はコンパイル済みかだけを返す。`ClientWorld` の描画キュー取得と目の位置の明るさ計算も共有する。旧版では `sectionRenderDispatcher()` を `getSectionRenderDispatcher()` に、`Lightmap` を `LightTexture` に変換する。画面参照・通知消去・ビネット設定はフィールドとメソッドの違いに加えて所有オブジェクトが違うため、`ClientHud` の実装を `src/version` で切り替える。ローカルのソースと追加モジュールは書き換えない。IDE 用スタブは配布物に含めず、各モジュールの JAR と別途宣言したテスト Mod も検査する。新規環境で `verifyAll`、配布物比較、両ローダーのタイトル・統合・専用シナリオ、suite、drive を順に検証してから対応版を明記する。
+新しい版を追加するときは、先に mc-multiver のプロファイルと実 JAR のリネーム表を更新する。次に `settings.gradle` でローダー別にノードと専用プロジェクトを宣言し、共通処理からゲーム固有の引数や登録手順を互換 API に切り出す。名前の置換だけでは扱えない型・Mixin・メタデータは版別に置く。`node` の先頭プロジェクトには生成ノードと同じ共有ソース処理が入る。`src/main` の `ClientWorld` は `ResourceKey.identifier()` を使い、1.21.1 では記号解決後に `location()` に変換する。`SectionVisibility` は `src/version` の実装を `compat` で選ぶ。現行版は可視性も判定し、旧版はコンパイル済みかだけを返す。`ClientWorld` の描画キュー取得と目の位置の明るさ計算も共有する。1.21.1 では `sectionRenderDispatcher()` を `getSectionRenderDispatcher()` に、`Lightmap` を `LightTexture` に変換する。画面参照・通知消去・ビネット設定はフィールドとメソッドの違いに加えて所有オブジェクトが違うため、`ClientHud` の実装を `src/version` で切り替える。ローカルのソースと追加モジュールは書き換えない。IDE 用スタブは配布物に含めず、各モジュールの JAR と別途宣言したテスト Mod も検査する。新規環境で `verifyAll`、配布物比較、両ローダーのタイトル・統合・専用シナリオ、suite、drive を順に検証してから対応版を明記する。
 
 <a id="bridge120"></a>
 ### Minecraft 1.20.1
 
-Java 17 の開発用 GameTest サーバーで砂の落下を検証する。NeoForge は `net.neoforged:forge` を `legacyForge.enable` の `neoForgeVersion` で選び、Fabric は Loom の `fabric-api.gametest` を使う。どちらも `nodeDependency` で版を受け取る。
+1.20.1 では Java 17 と OpenGL を使う。Gradle とランナーは Java 25 のまま、`JDK17` または `JAVA_HOME_17_X64` に JDK 17 のルートを指定する。`run`・`run-suite`・`drive` の各呼び出しで `MCE2E_MINECRAFT=1.20.1` を設定する。
+
+1.20.1 では `tickFreeze=true` と `read --target recipe` は使えない。専用サーバーに接続する際、NeoForge では TCP 接続直後に初回パケットを送るとプロトコルの初期化と競合するため、Netty のイベントループでチャネルの有効化を待つ。
+
+[統合ワールド](../packages/scenario/1.20.1/integrated.json) と [専用サーバー](../packages/scenario/1.20.1/dedicated.json) のシナリオは、レバーと設置後の金ブロックを確認し、砂が落ちる GameTest `mce2e120.sandfalls` の成功イベントを待つ。このテストはブリッジに含まれるため `--test-mod` は付けない。NeoForge と Fabric の両方でクライアントと専用サーバーを配布版にする手順は[配布用 JAR での起動](#production)を参照。
+
+ビルド後、次の例では Fabric の開発環境で[タイトル画面・統合・専用の suite](../packages/scenario/1.20.1/suite.json) を実行する。[drive の検査](../scripts/check-drive120.py) は `JAVA_HOME` の Java 25 でランナーを起動する。`--mode` には `title`、`integrated`、`dedicated` を指定できる。
+
+```bash
+export MCE2E_MINECRAFT=1.20.1
+jar=(packages/runner-cli/build/libs/runner-cli-*-all.jar)
+java -jar "$jar" run-suite --loader fabric --headless --suite packages/scenario/1.20.1/suite.json
+python3 scripts/check-drive120.py --loader neoforge --mode title
+```
+
+クライアントを起動せずに砂の落下だけを調べる場合は、開発用 GameTest サーバーを使う。NeoForge は `net.neoforged:forge` を `legacyForge.enable` の `neoForgeVersion` で選び、Fabric は Loom の `fabric-api.gametest` を使う。どちらも `nodeDependency` で版を受け取る。
 
 ```sh
 ./gradlew :packages:bridge120:neo:runGameTestServer --no-configuration-cache
 ./gradlew :packages:bridge120:fabric:runGameTestServer --no-configuration-cache
 ```
 
-両方で `mce2e120:sand_falls passed` と必須テストの成功を確認する。石の上に砂が落ち、元の位置から消えることを検査する。NeoForge は `pack_format` 15 の `pack.mcmeta` と `data/mce2e120/structures/` の空構造物、Fabric は API の空構造物を使う。共有クライアント処理はコンパイルまで。描画キュー取得は `getChunkRenderDispatcher()`、コンパイル済み判定は `isChunkCompiled()` を使い、Java 17 にない `Math.clamp` は版別に置く。
+両方で `mce2e120:sand_falls passed` と必須テストの成功を確認する。石の上に砂が落ち、元の位置から消えることを検査する。NeoForge は `pack_format` 15 の `pack.mcmeta` と `data/mce2e120/structures/` の空構造物、Fabric は API の空構造物を使う。クライアントの描画キュー取得は `getChunkRenderDispatcher()`、コンパイル済み判定は `isChunkCompiled()` を使い、Java 17 にない `Math.clamp` は版別に置く。
 
-この版はランナーの `MCE2E_MINECRAFT` の選択肢ではない。クライアント接続、シナリオ、suite、drive、production は 1.21.1 と 26.4.1 のみ。配布検証へ進むときは両ローダーの起動引数とインストーラ・プロファイルの固定値を揃え、開発依存版との一致も検査する。
+開発環境での直接起動には `packages/bridge120/build/direct/<loader>/` の `client.args` と `server.args` を使う。NeoForge では同じディレクトリの `mod-classes.txt` から `MOD_CLASSES` を設定する。`--gradle-launch` を指定すると、各モジュールの `runBridgeClient`・`runBridgeServer` を使う。
 
 <a id="bridge121"></a>
 ### Minecraft 1.21.1
 
-全版のビルドには JDK 17・21・25 が必要。Gradle とランナーには Java 25 を使う。`JDK21`（または `JAVA_HOME_21_X64`）に Java 21 の JDK ルートを指定し、Gradle が自動検出しない場合は `-Dorg.gradle.java.installations.fromEnv=JDK21,JAVA_HOME` を付ける。1.21.1 は OpenGL を使う。`MCE2E_MINECRAFT=1.21.1` を `run`・`run-suite`・`drive` の各呼び出しで指定する。未設定または `26.4.1` が既定版。
+全版のビルドには JDK 17・21・25 が必要。Gradle とランナーには Java 25 を使う。`JDK21`（または `JAVA_HOME_21_X64`）に Java 21 の JDK ルートを指定し、Gradle が自動検出しない場合は `-Dorg.gradle.java.installations.fromEnv=JDK17,JDK21,JAVA_HOME` を付ける。1.21.1 は OpenGL を使う。`MCE2E_MINECRAFT=1.21.1` を `run`・`run-suite`・`drive` の各呼び出しで指定する。未設定または `26.4.1` が既定版。
 
 ```bash
 ./gradlew verifyAll build test :packages:runner-cli:runnerJar
@@ -476,7 +491,8 @@ headless は SDL ウィンドウを隠す方式で、GPU を使わないオフ�
 
 通常表示では撮影時にマウスを左上へ移す。非表示時はゲーム内の座標だけを動かす。OS 全体を隔離する機能ではない。
 
-### 配布用 jar での起動
+<a id="production"></a>
+### 配布用 JAR での起動
 
 Windows / Linux x64、Python 3.11 以上、Java 25 で、リポジトリルートから次を実行する。[配布環境の準備スクリプト](../scripts/prepare-production.py) は既定で公式 NeoForge インストーラと依存ライブラリを取得・検証し、配布環境用の Java 引数を生成する。起動用の Minecraft メタデータはインストーラの取得時期で変わるため、両ローダーとも SHA-1 で固定した公式 URL から取得し、ハッシュを照合する。既定の Java が異なる場合は `--java` で Java 25 の実行ファイルを指定する。
 
@@ -493,20 +509,24 @@ java -jar $jar run --loader fabric --headless --test-mod `
   --production-client artifacts/production-fabric/client.args
 ```
 
-ランナーはプロファイルの `client/mods/` に NeoForge なら両 Mod、Fabric なら両エージェントをまとめた jar をコピーする。Fabric は公式プロファイルの可変日時を除いた内容と各配布物のハッシュを照合し、独立した Minecraft、Loader、ライブラリで KnotClient を起動する。Fabric API は引数ファイルから読み込む。DevLaunch や Mod のクラスディレクトリを使わない。アセットのみ開発環境のキャッシュを再利用する。指定ファイルは Java の起動オプションを含むため、自分で生成したものだけを使う。公式ランチャーの GUI、アカウント認証、オンライン接続は検証しない。`--production-server` を省略した専用サーバーは開発環境の直接起動になる。NeoForge の配布環境では `neoforge.enableGameTest` だけではテストが進まない。NeoForge が GameTest を進めない場合に限り、サーバーエージェントが通常進行中の tick の末尾で `GameTestTicker` を呼ぶ。
+26.4.1 では、ランナーはプロファイルの `client/mods/` に NeoForge なら両 Mod、Fabric なら両エージェントをまとめた jar をコピーする。Fabric は公式プロファイルの可変日時を除いた内容と各配布物のハッシュを照合し、独立した Minecraft、Loader、ライブラリで KnotClient を起動する。Fabric API は引数ファイルから読み込む。DevLaunch や Mod のクラスディレクトリを使わない。アセットのみ開発環境のキャッシュを再利用する。指定ファイルは Java の起動オプションを含むため、自分で生成したものだけを使う。公式ランチャーの GUI、アカウント認証、オンライン接続は検証しない。`--production-server` を省略した専用サーバーは開発環境の直接起動になる。NeoForge の配布環境では `neoforge.enableGameTest` だけではテストが進まない。NeoForge が GameTest を進めない場合に限り、サーバーエージェントが通常進行中の tick の末尾で `GameTestTicker` を呼ぶ。
 
 `--production-server FILE` は専用サーバーだけを配布版で起動する。`--production-client FILE` を併記すれば両側とも配布版になる。`--gradle-launch` とは排他。専用シナリオを含まない実行ではサーバー指定を拒否し、混合 suite では専用グループだけに適用する。`drive start` では `--server dedicated` と併用する。Java 引数ファイルはコードの実行を許すため、自分で準備したものだけを指定する。専用サーバーの起動には Minecraft EULA への同意が必要。
 
-次の例はビルド後、Java 25 を既定とし、`JDK21` に旧版 JDK を指定した環境で実行する。NeoForge では公式インストーラからサーバーを構築する。Fabric ではサーバー用プロファイル・公式バンドル・API を使い `KnotServer` を起動する。プロファイルの `server/mods` には現行 NeoForge の場合サーバー用 JAR、他は統合 JAR を置く。`--test-mod` を指定するとテスト用 JAR も置く。旧版 Fabric の配布側は intermediary 版を使う。
+次の例では、ビルド後に Java 25 を既定とし、`JDK17` と `JDK21` にそれぞれの JDK ルートを指定する。NeoForge では公式インストーラからサーバーを構築する。Fabric ではサーバー用プロファイル・公式バンドル・API を使い `KnotServer` を起動する。
+
+プロファイルの `server/mods` には 26.4.1 の NeoForge ならサーバー用 JAR、他の構成ならクライアントとサーバーをまとめた JAR を置く。26.4.1 と 1.21.1 では `--test-mod` でテスト用 JAR も追加する。1.21.1 の Fabric 配布版では intermediary 版を使う。
 
 ```bash
 set -e
 jar=(packages/runner-cli/build/libs/runner-cli-*-all.jar)
-for mc in 26.4.1 1.21.1; do
-  jdk=java; suffix=; scenario=examples/gametest-dedicated
-  if [ "$mc" = 1.21.1 ]; then
-    jdk="$JDK21/bin/java"; suffix=-1.21.1; scenario=1.21.1/dedicated
-  fi
+for mc in 26.4.1 1.21.1 1.20.1; do
+  test_mod=(--test-mod)
+  case "$mc" in
+    26.4.1) jdk=java; suffix=; scenario=examples/gametest-dedicated ;;
+    1.21.1) jdk="$JDK21/bin/java"; suffix=-$mc; scenario=$mc/dedicated ;;
+    1.20.1) jdk="$JDK17/bin/java"; suffix=-$mc; scenario=$mc/dedicated; test_mod=() ;;
+  esac
   for loader in neoforge fabric; do
     dir=artifacts/production
     if [ "$loader" = fabric ]; then dir=$dir-fabric; fi
@@ -514,7 +534,7 @@ for mc in 26.4.1 1.21.1; do
     prepare=(python3 scripts/prepare-production.py --loader "$loader" --minecraft "$mc" --java "$jdk")
     "${prepare[@]}"
     "${prepare[@]}" --server
-    MCE2E_MINECRAFT=$mc java -jar "$jar" run --loader "$loader" --test-mod --headless \
+    MCE2E_MINECRAFT=$mc java -jar "$jar" run --loader "$loader" "${test_mod[@]}" --headless \
       --production-server "$dir/server.args" --production-client "$dir/client.args" \
       --scenario "packages/scenario/$scenario.json"
   done
@@ -1373,13 +1393,15 @@ Fabric の開発用クライアントは配布版と NeoForge に合わせて `-
 <a id="ci"></a>
 ## GitHub Actions
 
-[CI](../.github/workflows/ci.yml) は push、pull request、手動実行で Ubuntu 24.04 x64 と Temurin 21・25 を使う。`./gradlew --no-daemon verifyAll build test :packages:runner-cli:runnerJar` で単体テスト・仕様の再生成との差分・同梱本文・リンクを検査する。CI で正本は書き換えない。Python の構文、トレース差分、プリセット生成も確認する。
+[CI](../.github/workflows/ci.yml) は push、pull request、手動実行で Ubuntu 24.04 x64 と Temurin 17・21・25 を使う。`./gradlew --no-daemon verifyAll build test :packages:runner-cli:runnerJar` で単体テスト・仕様の再生成との差分・同梱本文・リンクを検査する。CI で正本は書き換えない。Python の構文、トレース差分、プリセット生成も確認する。
 
 GPU がない標準ランナーでは Mesa のソフトウェア Vulkan と Xvfb を使う。この版の Minecraft は既定で CPU デバイスを除外するため、ゲーム起動ステップだけ `JAVA_TOOL_OPTIONS=-Drenderpearl.vulkan.allowcpudevice=true` を指定する。`VK_DRIVER_FILES` は Mesa の Lavapipe ICD、`SDL_VIDEODRIVER` は `x11` に設定する。Xvfb だけでは Vulkan デバイスは用意できない。
 
 [タイトル画面](../packages/scenario/examples/title-screen.json) を実際に開き、フェード完了、設定ボタンの翻訳キー、ワールド外の状態を照合する。両ローダーでタイトル画面、統合ワールド、専用サーバーへの接続と停止を検査する。統合・専用ともバニラとテスト Mod の GameTest 完了イベントを確認する。外部 Mod と画像比較はこのチェックに含めない。CI には秘密情報を渡さず、ワールドや診断データもアップロードしない。
 
-[配布版の検査](../scripts/check-production.py) は同じビルドで生成した JAR を使い、26.4.1 と 1.21.1 のそれぞれで NeoForge と Fabric を試す。両側に配布版を指定し、専用サーバーへの参加と GameTest 成功に加え、実行記録の `serverMode=dedicated`、`launchMode=production`、ローダー名を照合する。26.4.1 は Lavapipe、1.21.1 は `LIBGL_ALWAYS_SOFTWARE=true` を指定した Mesa OpenGL で描画する。各構成は 1 回だけ実行し、準備や起動に失敗しても後続の構成を試す。1 件でも失敗したら CI を失敗にする。
+[配布版の検査](../scripts/check-production.py) は同じビルドで生成した JAR を使い、26.4.1、1.21.1、1.20.1 のそれぞれで NeoForge と Fabric を試す。両側に配布版を指定し、専用サーバーへの参加と GameTest 成功に加え、実行記録の `serverMode=dedicated`、`launchMode=production`、ローダー名を照合する。26.4.1 は Lavapipe、1.21.1 と 1.20.1 は `LIBGL_ALWAYS_SOFTWARE=true` を指定した Mesa OpenGL で描画する。各構成は 1 回だけ実行し、準備や起動に失敗しても後続の構成を試す。1 件でも失敗したら CI を失敗にする。
+
+1.20.1 では、さらに mc-multiver の `packages/sample/build/libs/hello-multiver-1.20.1-<loader>.jar` を配布クライアントに読み込む。タイトル画面の到達、`ResourceKey` への Mixin とアクセス変更（NeoForge は AT、Fabric は AW）のログ、言語プロバイダーが生成した `assets/hello_multiver/lang/en_us.json` の `hello_multiver.greeting` を照合する。
 
 <a id="maintenance"></a>
 ## 仕様の更新
