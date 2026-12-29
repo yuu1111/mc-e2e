@@ -14,7 +14,6 @@ public final class FabricTests {
             if (GameTestRegistry.findTestFunction(name).isPresent()) {
                 return;
             }
-            // The 1.20.1 production SNBT fallback treats a namespace colon as an invalid Windows path.
             GameTestRegistry.getAllTestFunctions().add(new TestFunction("defaultBatch", name,
                     name, 100, 0L, true, run));
         });

@@ -54,7 +54,6 @@ final class ProcessDiagnostics {
         try {
             return ScopedValue.where(ACTIVE, children).call(run);
         } finally {
-            // Process.onExit can overflow the Windows JVM reaper stack with StackShadowPages=32.
             for (ProcessDiagnostics child : children) {
                 child.detach();
             }
@@ -173,7 +172,6 @@ final class ProcessDiagnostics {
         return false;
     }
 
-    // Redacting known token names would still expose arbitrary mod arguments and player messages.
     private static List<String> tail(Path file, Map<String, Long> markers, Map<String, Object> report) {
         if (!Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)) {
             return List.of();

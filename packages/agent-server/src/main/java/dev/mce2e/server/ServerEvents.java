@@ -31,7 +31,6 @@ final class ServerEvents {
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, ServerEvents::death);
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, ServerEvents::breakBlock);
         NeoForge.EVENT_BUS.addListener(ServerEvents::confirmBreaks);
-        // The enableGameTest property cannot turn on the vanilla ticker in production.
         if (!GameTestHooks.isGametestEnabled()) {
             NeoForge.EVENT_BUS.addListener((ServerTickEvent.Post event) -> {
                 if (event.getServer().tickRateManager().runsNormally()) {

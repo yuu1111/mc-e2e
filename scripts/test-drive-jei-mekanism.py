@@ -5,7 +5,6 @@ from contextlib import redirect_stdout
 from pathlib import Path
 from unittest.mock import Mock, call
 
-
 check_pickaxe = runpy.run_path(str(Path(__file__).with_name("drive-jei-mekanism.py")))["check_pickaxe"]
 
 

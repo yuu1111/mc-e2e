@@ -23,7 +23,6 @@ public final class FabricBridge implements ModInitializer {
             ArgumentTypeRegistry.registerArgumentType(new ResourceLocation("test_class"),
                     TestClassNameArgument.class, SingletonArgumentInfo.contextFree(TestClassNameArgument::testClassName));
         }
-        // The release bundle omits the GameTest module that advances tests in Loom.
         if (!net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("fabric-gametest-api-v1")) {
             net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents.END_SERVER_TICK.register(server -> {
                 if (!net.minecraft.SharedConstants.IS_RUNNING_IN_IDE) {

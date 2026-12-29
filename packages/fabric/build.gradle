@@ -173,7 +173,6 @@ def gameJava = javaToolchains.launcherFor(java.toolchain)
         executable gameJava.get().executablePath.asFile
         workingDir gameDir
         doFirst {
-            // The client Gradle build may replace the jar while Knot is loading server classes lazily.
             def isolated = new File(gameDir, '.mce2e-launch')
             Files.createDirectories(isolated.toPath())
             def source = agent.get().asFile

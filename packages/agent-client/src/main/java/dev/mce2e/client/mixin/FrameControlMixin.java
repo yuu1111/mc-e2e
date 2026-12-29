@@ -10,7 +10,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(Minecraft.class)
 abstract class FrameControlMixin {
-    // RenderFrameEvent.Post fires before the swap chain presents the image.
     @Inject(method = "renderFrame(Z)V", at = @At(value = "INVOKE", shift = At.Shift.AFTER,
             target = "Lcom/mojang/renderpearl/api/device/GpuSurface;present()V"))
     private void mce2e$presented(boolean normalTick, CallbackInfo ci) {
