@@ -1,11 +1,13 @@
 package dev.mce2e.legacy.server;
 
+import java.lang.reflect.Constructor;
 import java.lang.reflect.MalformedParameterizedTypeException;
 import java.lang.reflect.Modifier;
 import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.Type;
 import java.lang.reflect.TypeVariable;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.function.Predicate;
 
@@ -27,11 +29,27 @@ final class RecipeInputType {
             if (!Modifier.isPublic(modifiers) || Modifier.isAbstract(modifiers)) {
                 return null;
             }
-            C input = type.getConstructor(stacks.getClass()).newInstance((Object) stacks);
-            return valid.test(input) ? input : null;
+            C input = construct(type, stacks);
+            return input != null && valid.test(input) ? input : null;
         } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
             return null;
         }
+    }
+
+    private static <C> C construct(Class<C> type, Object[] stacks) throws ReflectiveOperationException {
+        Constructor<C> array;
+        try {
+            array = type.getConstructor(stacks.getClass());
+        } catch (NoSuchMethodException absent) {
+            Constructor<C> list = type.getConstructor(List.class);
+            Type parameter = list.getGenericParameterTypes()[0];
+            if (!(parameter instanceof ParameterizedType items) || items.getRawType() != List.class
+                    || items.getActualTypeArguments()[0] != stacks.getClass().getComponentType()) {
+                return null;
+            }
+            return list.newInstance(List.of(stacks));
+        }
+        return array.newInstance((Object) stacks);
     }
 
     private static Class<?> resolve(Type type, Class<?> contract, Map<TypeVariable<?>, Type> bindings) {

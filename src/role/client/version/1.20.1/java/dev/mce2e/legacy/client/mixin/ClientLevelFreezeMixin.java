@@ -21,6 +21,12 @@ abstract class ClientLevelFreezeMixin implements FrozenLevel {
     @Shadow @Final private ClientPacketListener connection;
     @Unique private TickFreeze.ClientTick mce2e$previous;
     @Unique private boolean mce2e$paused;
+    @Unique private int mce2e$weatherTicks;
+
+    @Override
+    public int mce2e$weatherTicks() {
+        return mce2e$weatherTicks;
+    }
 
     @Override
     public boolean mce2e$paused() {
@@ -28,17 +34,20 @@ abstract class ClientLevelFreezeMixin implements FrozenLevel {
     }
 
     // Sampling the server pause flag per entity could split a frame or replay a step twice.
-    @Inject(method = "tickEntities", at = @At("HEAD"))
-    private void mce2e$beginTick(CallbackInfo ci) {
+    @Override
+    public void mce2e$beginTick() {
         MinecraftServer server = Minecraft.getInstance().getSingleplayerServer();
         if (server == null) {
             mce2e$paused = ((TickFreeze.Remote) connection).mce2e$pauseClientTick();
-            return;
+        } else {
+            TickFreeze.ClientTick tick = TickFreeze.of(server).clientTick();
+            mce2e$paused = tick.frozen()
+                    && (mce2e$previous == null || mce2e$previous.steps() == tick.steps());
+            mce2e$previous = tick;
         }
-        TickFreeze.ClientTick tick = TickFreeze.of(server).clientTick();
-        mce2e$paused = tick.frozen()
-                && (mce2e$previous == null || mce2e$previous.steps() == tick.steps());
-        mce2e$previous = tick;
+        if (!mce2e$paused) {
+            mce2e$weatherTicks++;
+        }
     }
 
     @Inject(method = "tickNonPassenger", at = @At("HEAD"), cancellable = true)

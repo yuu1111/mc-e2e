@@ -8,6 +8,7 @@
     "ClientLevelFreezeMixin",
     "ClientPacketFreezeMixin",
     "ParticleFreezeMixin",
+    "WeatherFreezeMixin",
     "MinecraftMixin",
     "PanoramaMixin",
     "KeyboardAccess",
