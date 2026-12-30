@@ -13,7 +13,11 @@ from zipfile import ZipFile
 
 from scripts.production import common, releases
 from scripts.production.fabric import prepare_fabric
-from scripts.production.forge import install, prepare_forge_server
+from scripts.production.forge import (
+    install,
+    prepare_forge_server,
+    seed_server_libraries,
+)
 from scripts.production.prepare import main
 
 
@@ -156,6 +160,29 @@ class ProductionClientTest(unittest.TestCase):
 
 
 class ProductionServerTest(unittest.TestCase):
+    def test_only_pinned_downloads_are_copied_to_forge_server(self):
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            client = root / "client/libraries"
+            client.mkdir(parents=True)
+            installer = root / "installer.jar"
+            with ZipFile(installer, "w") as archive:
+                for name, jar in (("install_profile.json", "tool.jar"), ("version.json", "runtime.jar")):
+                    (client / jar).write_bytes(b"verified")
+                    artifact = {"url": "https://example.org/" + jar, "path": jar,
+                                "sha1": hashlib.sha1(b"verified").hexdigest()}
+                    archive.writestr(name, json.dumps({"libraries": [{"downloads": {"artifact": artifact}}]}))
+            (client / "client-only.jar").touch()
+            (client / "runtime.jar").write_bytes(b"corrupt")
+            with self.assertRaisesRegex(ValueError, "Hash mismatch"):
+                seed_server_libraries(installer, root)
+            server = root / "server/libraries"
+            self.assertFalse((server / "runtime.jar").exists())
+            (client / "runtime.jar").write_bytes(b"verified")
+            seed_server_libraries(installer, root)
+            self.assertEqual({p.name for p in server.iterdir()}, {"tool.jar", "runtime.jar"})
+            self.assertFalse((server / "runtime.jar").samefile(client / "runtime.jar"))
+
     def test_failed_install_reports_both_log_tails_without_retry(self):
         def fail(*args, stdout, stderr, **kwargs):
             stdout.write(b"old line\n" + b"progress\n" * 20 + b"failed download\n")

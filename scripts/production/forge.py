@@ -1,5 +1,6 @@
 import json
 import os
+import shutil
 import subprocess
 import urllib.request
 from collections import deque
@@ -31,12 +32,34 @@ def forge_installer(root: Path, release: Release) -> Path:
     return jar
 
 
+def seed_server_libraries(installer: Path, root: Path) -> None:
+    with ZipFile(installer) as archive:
+        for profile in ("install_profile.json", "version.json"):
+            for library in json.loads(archive.read(profile))["libraries"]:
+                artifact = library.get("downloads", {}).get("artifact")
+                if not artifact or not artifact.get("url"):
+                    continue
+                path = Path(artifact["path"])
+                if path.anchor or ".." in path.parts:
+                    raise ValueError(f"Invalid library path: {path}")
+                source = root / "client/libraries" / path
+                target = root / "server/libraries" / path
+                if not source.is_file() or target.exists():
+                    continue
+                verify(source, artifact["sha1"])
+                target.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(source, target)
+                verify(target, artifact["sha1"])
+
+
 def install(java: Path, release: Release, root: Path, side: str = "client") -> None:
     target = root / side
     target.mkdir(parents=True, exist_ok=True)
     installer = forge_installer(root, release)
     if side == "client":
         (target / "launcher_profiles.json").write_text('{"profiles":{}}\n', encoding="utf-8")
+    elif release.forge_loader == "forge" and (root / "client/libraries").is_dir():
+        seed_server_libraries(installer, root)
     env = os.environ.copy()
     for key in ("HOME", "APPDATA", "LOCALAPPDATA", "USERPROFILE"):
         env[key] = str(root)
