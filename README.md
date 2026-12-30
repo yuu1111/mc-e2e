@@ -6,7 +6,7 @@ Minecraft Java Edition の Mod 開発向けに、実際のゲームを起動し�
 
 全バージョンをビルドするには JDK 8・16・17・21・25 が必要です。Gradle とランナーには Java 25 を使います。既定の Minecraft 26.4.1 には Vulkan、1.21.1・1.20.1・1.19.2・1.18.2・1.17.1・1.16.5 には OpenGL が必要です。`--headless` でウィンドウを隠しても描画は行います。
 
-[mc-multiver](https://github.com/yuu1111/mc-multiver/tree/7a6c26e232fbf3ca29be2529048398dc8bce8c93) を `../mc-multiver` にチェックアウトしてください。別の場所を使う場合は環境変数 `ORG_GRADLE_PROJECT_multiverRoot` に絶対パスを指定します。
+[mc-multiver](https://github.com/yuu1111/mc-multiver/tree/fb6a5a4602d05f40718efdb6924db4231d8edd39) を `../mc-multiver` にチェックアウトしてください。別の場所を使う場合は環境変数 `ORG_GRADLE_PROJECT_multiverRoot` に絶対パスを指定します。
 
 Mojang が同じバージョンの配布情報を改訂したかどうかは、`python3 -m scripts.production.check_mojang` で確認できます。固定値は自動更新しません。改訂があれば終了コード 1、取得や検証に失敗した場合は 2 を返します。
 
