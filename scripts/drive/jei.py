@@ -131,7 +131,6 @@ def open_recipes(drive, key):
     screen = drive.key(key)["screenAfter"]
     if screen != "RecipesGui":
         raise RuntimeError(f"JEI key={key} run={drive.run_id}: screenAfter={screen!r}")
-    # The key callback sees the new screen before its first completed draw.
     wait = drive("wait", "--frames", "2", "--timeout-ms", "5000")
     if wait["frames"] != 2:
         raise RuntimeError(f"JEI key={key} run={drive.run_id}: incomplete frame wait {wait}")

@@ -72,7 +72,6 @@ def client_artifacts(libraries: list[dict], system: str):
 
 
 def game_manifest(root: Path, release: Release) -> dict:
-    # The installer follows mutable metadata even when the game version stays the same.
     path = root / "manifests" / f"{release.base_sha1}.json"
     url = f"https://piston-meta.mojang.com/v1/packages/{release.base_sha1}/{release.minecraft}.json"
     fetch(path, url, release.base_sha1)

@@ -122,7 +122,6 @@ MC_1_18_2 = Release(
     "2cfff2b3a7543bccc30196918c71c97f6980f920783da150a4c192646fc579fd",
     "afbf434b74088e550e38691265f28431279cd8a13aa0ba9cb5512c9e96e2743e",
     "c81ff5f544881baa84eb5b04720805bb9fed40494715688fc881655cdf4b352e",
-    # The Maven aggregate lacks the nested runtime modules on this release.
     api_distribution="https://cdn.modrinth.com/data/P7dR8mSH/versions/qk28POfr/",
 )
 

@@ -26,7 +26,6 @@ def fabric_profile(path: Path, release: Release, server: bool) -> dict:
         url = f"https://meta.fabricmc.net/v2/versions/loader/{release.minecraft}/{FABRIC_LOADER}/{endpoint}/json"
         with urllib.request.urlopen(url, timeout=120) as response:
             profile = json.load(response)
-        # Fabric Meta regenerates timestamps even for an unchanged loader release.
         profile.pop("time", None)
         profile.pop("releaseTime", None)
         canonical = json.dumps(profile, sort_keys=True, separators=(",", ":")).encode()

@@ -95,7 +95,6 @@ def fetch_mod(version_id: str, path: Path, sha256: str) -> None:
         with request(urls[0]) as response, download.open("wb") as file:
             shutil.copyfileobj(response, file)
         verify(download, sha256)
-        # rename() can overwrite a concurrently created destination on POSIX.
         path.hardlink_to(download)
     print(f"Downloaded and verified {path.name}")
 

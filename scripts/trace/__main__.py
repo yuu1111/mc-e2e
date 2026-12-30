@@ -43,7 +43,6 @@ def read_events(drive, side, cursor):
     while until is None or cursor[side] < until:
         after = cursor[side]
         page = drive("events", "--side", side, "--after", after, "--limit", 512)
-        # 最新の連番を追い続けると、イベントが途切れない場合に終了できない。
         if until is None:
             until = page["latest"]
         if page["dropped"]:
@@ -63,7 +62,6 @@ def read_events(drive, side, cursor):
 
 
 def overlap(before, now):
-    # 集合では同じミリ秒に繰り返したログまで消えてしまう。
     for size in range(min(len(before), len(now)), 0, -1):
         if before[-size:] == now[:size]:
             return size
