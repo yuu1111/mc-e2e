@@ -48,7 +48,7 @@ class RepositoryContractTest {
             assertEquals(System.getProperty("mce2e." + mc + ".fabric"), catalog.getProperty(mc + ".fabricApi"));
             versions.add(mc);
         }
-        assertEquals(java.util.Set.of(properties.getProperty("minecraft_version"), "1.21.1", "1.20.1", "1.19.2", "1.18.2", "1.17.1"), versions);
+        assertEquals(java.util.Set.of(properties.getProperty("minecraft_version"), "1.21.1", "1.20.1", "1.19.2", "1.18.2", "1.17.1", "1.16.5"), versions);
     }
 
     @Test

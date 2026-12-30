@@ -10,10 +10,7 @@ class ServerBridgeMethods {
         BridgeHttpServer bridge = new BridgeHttpServer(settings, "mce2e120", "0.2.0");
         try {
             CommandDispatcher<CommandSourceStack> dispatcher = server.getCommands().getDispatcher();
-            if (dispatcher.getRoot().getChild("test") == null) {
-                TestCommand.register(dispatcher);
-            }
-            TickFreeze.register(dispatcher);
+            registerCommands(dispatcher);
             registerRoutes(bridge, server);
             int port = bridge.start();
             active = bridge;
@@ -22,6 +19,17 @@ class ServerBridgeMethods {
             bridge.stop();
             throw new IllegalStateException("Failed to start mc-e2e server bridge", e);
         }
+    }
+
+    private static void registerCommands(CommandDispatcher<CommandSourceStack> dispatcher) {
+        if (dispatcher.getRoot().getChild("test") == null) {
+            TestCommand.register(dispatcher);
+        }
+        TickFreeze.register(dispatcher);
+    }
+
+    private static CommandSourceStack commandSource(CommandSourceStack base, CommandSource collector) {
+        return base.withSource(collector);
     }
 
     private static Api.CommandResult executeCommand(MinecraftServer server, String command) {
@@ -33,7 +41,7 @@ class ServerBridgeMethods {
             throw BridgeException.conflict(Protocol.NO_SERVER, "Server command source is not available");
         }
         CommandSource collector = new CommandOutput(output);
-        CommandSourceStack source = base.withSource(collector)
+        CommandSourceStack source = commandSource(base, collector)
                 .withCallback((context, ok, value) -> {
                     success.set(ok);
                     result.set(value);

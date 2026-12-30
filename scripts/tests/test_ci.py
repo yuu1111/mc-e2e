@@ -23,7 +23,10 @@ class Coverage(unittest.TestCase):
         commands, servers, saves = self.commands()
         self.assertTrue(any("verifyAll" in c and "test" in c for c in commands))
         self.assertTrue(any("unittest" in c for c in commands))
-        self.assertTrue(any("--minecraft-jars" in c for c in commands))
+        renames, = [c for c in commands if "--minecraft-jars" in c]
+        games = renames[renames.index("--minecraft-jars") + 1:]
+        self.assertEqual(len(games), len(ci.production.releases()))
+        self.assertEqual(games[0], ci.production.REPO / "build/packages/1.16.5/forge/forgegradle/minecraft.jar")
         launches = [c for c in commands if "-jar" in c]
         self.assertEqual([c[c.index("--loader") + 1] for c in launches], ["neoforge", "fabric"])
         for command in launches:
@@ -33,11 +36,15 @@ class Coverage(unittest.TestCase):
 
     def test_manual_tracks_cover_every_release_once_and_both_classic_loaders(self):
         versions = []
-        for track in ("26.4.1+1.21.1", "1.20.1", "1.19.2", "1.18.2", "1.17.1"):
+        for track in ("26.4.1+1.21.1", "1.20.1", "1.19.2", "1.18.2", "1.17.1", "1.16.5"):
             commands, servers, saves = self.commands(track)
             production, = [c for c in commands if "scripts.production.check_production" in c]
             versions.extend(production[production.index("--minecraft") + 1:])
-            if track in ci.production.CLASSIC_RELEASES:
+            if track == "1.16.5":
+                self.assertEqual((servers, saves), (0, 0))
+                self.assertIn(":1.16.5-forge:verifyArtifacts", sum(commands, ()))
+                self.assertIn(":1.16.5-fabric:verifyArtifacts", sum(commands, ()))
+            elif track in ci.production.CLASSIC_RELEASES:
                 self.assertEqual(servers, 2)
                 self.assertEqual(saves, 0 if track == "1.20.1" else 2)
                 for action in ("run-suite", "scripts.drive.check_drive"):

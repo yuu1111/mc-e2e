@@ -18,7 +18,7 @@ class ServerBridgeMethods {
         if (target != null) {
             // A full chunk on the client does not imply that the server is ticking its entities.
             long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(15);
-            while (!mainThread.call(() -> server.overworld().isPositionEntityTicking(target))) {
+            while (!mainThread.call(() -> entityTicking(server.overworld(), target))) {
                 if (System.nanoTime() - deadline >= 0) {
                     throw BridgeException.timeout("Fixture target is not entity ticking: " + target);
                 }
@@ -31,6 +31,10 @@ class ServerBridgeMethods {
             }
         }
         return Map.of("applied", true);
+    }
+
+    private static boolean entityTicking(ServerLevel level, BlockPos target) {
+        return level.isPositionEntityTicking(target);
     }
 
     private static boolean movePlayer(ServerPlayer player, ServerLevel level, double x, double y, double z, float yaw, float pitch) {

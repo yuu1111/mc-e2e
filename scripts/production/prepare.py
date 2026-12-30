@@ -30,7 +30,8 @@ def main() -> None:
         parser.error(f"Java executable not found: {args.java}")
     java = Path(executable).absolute()
     version = subprocess.run([java, "-version"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, check=False)
-    if version.returncode or not re.search(rf'version "{release.java}[."]'.encode(), version.stdout):
+    major = "1[.]8" if release.java == 8 else str(release.java)
+    if version.returncode or not re.search(rf'version "{major}[."]'.encode(), version.stdout):
         parser.error(f"Java {release.java} is required for Minecraft {release.minecraft}")
     if args.loader == "fabric":
         prepare_fabric(system, release, args.server)

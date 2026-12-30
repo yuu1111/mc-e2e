@@ -24,6 +24,10 @@ import net.minecraft.network.chat.contents.PlainTextContents;
 import net.minecraft.network.chat.contents.TranslatableContents;
 
 final class ClientUiTree {
+    static boolean enabled(AbstractWidget widget) {
+        return widget.isActive();
+    }
+
     private ClientUiTree() {}
 
     record ElementRef(String path, GuiEventListener element, String type, String label) {}
@@ -66,7 +70,7 @@ final class ClientUiTree {
             width = rectangle.width();
             height = rectangle.height();
         }
-        boolean enabled = !(element instanceof AbstractWidget widget) || widget.isActive();
+        boolean enabled = !(element instanceof AbstractWidget widget) || enabled(widget);
         boolean visible = !(element instanceof AbstractWidget widget) || widget.visible;
         boolean focused = focused(element);
         String value = element instanceof EditBox editBox ? editBox.getValue() : null;

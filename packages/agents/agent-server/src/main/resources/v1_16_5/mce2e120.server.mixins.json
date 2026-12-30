@@ -1,0 +1,32 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "refmap": "mce2e120.refmap.json",
+  "package": "dev.mce2e.game.server.mixin",
+  "compatibilityLevel": "JAVA_8",
+  "mixins": [
+    "BlockItemMixin",
+    "BreakMixin",
+    "ChunkMapAccess",
+    "CombatTrackerMixin",
+    "ConnectionAccess",
+    "CraftingContainerAccess",
+    "DeathMixin",
+    "ItemEntityMixin",
+    "OverworldBiomeAccess",
+    "PayloadAccess",
+    "PlayerAdvancementsMixin",
+    "PlayerFreezeMixin",
+    "PlayerListMixin",
+    "ServerChunkCacheMixin",
+    "ServerFreezeMixin",
+    "ServerFunctionMixin",
+    "ServerLevelMixin",
+    "ServerResourcesAccess",
+    "UpgradeRecipeAccess",
+    "WorldSettingsAccess"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

@@ -23,6 +23,7 @@ class Release(NamedTuple):
     intermediary_sha256: str = ""
     api_distribution: str = ""
     forge_game_test: bool = True
+    game_test: bool = True
 
     @property
     def java(self) -> int:
@@ -137,11 +138,25 @@ MC_1_17_1 = Release(
     api_distribution="https://cdn.modrinth.com/data/P7dR8mSH/versions/0.46.1%2B1.17/",
     forge_game_test=False,
 )
+MC_1_16_5 = Release(
+    "1.16.5", "fba9f7833e858a1257d810d21a3a9e3c967f9077",
+    "53b73dbbcc486f38726e76ce923b13381044984c83c762847c7193340f97130f",
+    "2f8050c2d423a74e7361902224e0231810ce2b5b",
+    "3df8dd503f35aa0ac9fab8ad9f9a369fdfd0b1ab544af19a3d626d948fb4586c",
+    "c6d29b17621f2719433b845a4a14c2de20e7504b7ac760ca07915863b702e77e",
+    "60ae50138e9d773c876d800a48a8537b16dce95d9b125419aca0659145b211a2",
+    "81ce6ae1ac18393416227a0afb805b1923b88a3aed308966ccc3f1badf61d4e2",
+    api_distribution="https://cdn.modrinth.com/data/P7dR8mSH/versions/0.42.0%2B1.16/",
+    forge_game_test=False,
+    game_test=False,
+)
 
 
 def releases() -> dict[str, Release]:
-    return {release.minecraft: release for release in (CURRENT, MC_1_21_1, MC_1_20_1, MC_1_19_2, MC_1_18_2, MC_1_17_1)}
+    return {release.minecraft: release for release in (
+        CURRENT, MC_1_21_1, MC_1_20_1, MC_1_19_2, MC_1_18_2, MC_1_17_1, MC_1_16_5,
+    )}
 
 
 JAVA17_RELEASES = {mc: release for mc, release in releases().items() if release.java == 17}
-CLASSIC_RELEASES = {r.minecraft: r for r in (MC_1_20_1, MC_1_19_2, MC_1_18_2, MC_1_17_1)}
+CLASSIC_RELEASES = {r.minecraft: r for r in (MC_1_20_1, MC_1_19_2, MC_1_18_2, MC_1_17_1, MC_1_16_5)}

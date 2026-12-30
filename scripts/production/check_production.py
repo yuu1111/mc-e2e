@@ -1,4 +1,4 @@
-"""Run each Linux production pair once against the JARs from the current build."""
+"""Run each production pair once against the JARs from the current build."""
 
 import argparse
 import json
@@ -53,7 +53,7 @@ def run_pair(release, loader, runner):
     opengl = release != production.CURRENT
     classic = mc in production.CLASSIC_RELEASES
     java_home = "JAVA_HOME" if release == production.CURRENT else f"JAVA_HOME_{release.java}_X64"
-    java = Path(os.environ[java_home]) / "bin/java"
+    java = Path(os.environ[java_home], "bin", "java.exe" if os.name == "nt" else "java")
     root = release.root(loader)
     prepare = [sys.executable, "-m", "scripts.production.prepare", "--minecraft", mc, "--loader", loader, "--java", java]
     subprocess.run(prepare, check=True)
@@ -63,13 +63,17 @@ def run_pair(release, loader, runner):
     if opengl:
         env["LIBGL_ALWAYS_SOFTWARE"] = "true"
         name = "mc1.17.1-1.20.1-dedicated" if classic else "mc1.21.1-dedicated"
+        if not release.game_test:
+            name = "mc1.16.5-dedicated"
+            print(f"{mc} {loader}: GameTest unsupported; verifying sand fall on a dedicated server", flush=True)
         scenario = f"examples/smoke/{name}"
     else:
         env.update(JAVA_TOOL_OPTIONS="-Drenderpearl.vulkan.allowcpudevice=true", SDL_VIDEODRIVER="x11")
         scenario, name = "examples/test-mod/gametest-dedicated", "gametest-dedicated"
     run_id = f"ci-{root.name}".replace(".", "-")
     client = [
-        "xvfb-run", "-a", "java", "-jar", runner, "run", "--loader", loader, "--headless",
+        *([] if os.name == "nt" else ["xvfb-run", "-a"]),
+        "java", "-jar", runner, "run", "--loader", loader, "--headless",
         "--production-client", root / "client.args",
     ]
     subprocess.run([

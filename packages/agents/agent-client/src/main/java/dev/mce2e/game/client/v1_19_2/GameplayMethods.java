@@ -14,7 +14,7 @@ class GameplayMethods {
     }
 
     private double distanceToSqr(AABB box) {
-        Vec3 eye = player.getEyePosition();
+        Vec3 eye = eyePosition();
         double x = Math.max(0, Math.max(box.minX - eye.x, eye.x - box.maxX));
         double y = Math.max(0, Math.max(box.minY - eye.y, eye.y - box.maxY));
         double z = Math.max(0, Math.max(box.minZ - eye.z, eye.z - box.maxZ));

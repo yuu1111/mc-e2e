@@ -184,6 +184,27 @@ public final class Gameplay {
         result.completeExceptionally(error);
     }
 
+    static float yaw(LocalPlayer player) {
+        return player.getYRot();
+    }
+
+    static float pitch(LocalPlayer player) {
+        return player.getXRot();
+    }
+
+    static void rotate(LocalPlayer player, float yaw, float pitch) {
+        player.setYRot(yaw);
+        player.setXRot(pitch);
+    }
+
+    private Vec3 eyePosition() {
+        return player.getEyePosition();
+    }
+
+    private static boolean removed(Entity target) {
+        return target.isRemoved();
+    }
+
     private void start() {
         switch (text("action")) {
             case "look" -> {
@@ -192,11 +213,10 @@ public final class Gameplay {
                 if (!Float.isFinite(yaw) || pitch < -90 || pitch > 90) {
                     throw invalid("rotation");
                 }
-                player.setYRot(yaw);
-                player.setXRot(pitch);
-                JsonObject state = response(player.getYRot() == yaw && player.getXRot() == pitch, "rotation_mismatch");
-                state.addProperty("yaw", player.getYRot());
-                state.addProperty("pitch", player.getXRot());
+                rotate(player, yaw, pitch);
+                JsonObject state = response(yaw(player) == yaw && pitch(player) == pitch, "rotation_mismatch");
+                state.addProperty("yaw", yaw(player));
+                state.addProperty("pitch", pitch(player));
                 finish(state);
             }
             case "move" -> move();
@@ -241,7 +261,7 @@ public final class Gameplay {
             throw new IllegalArgumentException("key_already_down");
         }
         Vec3 start = player.position();
-        Vec3 axis = Vec3.directionFromRotation(0, player.getYRot() + offset);
+        Vec3 axis = Vec3.directionFromRotation(0, yaw(player) + offset);
         held = key;
         held.setDown(true);
         check = elapsed -> {
@@ -281,7 +301,7 @@ public final class Gameplay {
         }
         Vec3 center = shape.bounds().getCenter().add(support.getX(), support.getY(), support.getZ());
         Vec3 aim = place ? Vec3.atCenterOf(support).add(Vec3.atLowerCornerOf(face.getNormal()).scale(0.499)) : center;
-        BlockHitResult hit = level.clip(new ClipContext(player.getEyePosition(), aim,
+        BlockHitResult hit = level.clip(new ClipContext(eyePosition(), aim,
                 ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, player));
         if (hit.getType() != HitResult.Type.BLOCK || !hit.getBlockPos().equals(support)) {
             throw new IllegalArgumentException("block_not_visible");
@@ -387,7 +407,7 @@ public final class Gameplay {
             throw new IllegalArgumentException("entity_not_visible");
         }
         if (!attack) {
-            Vec3 hit = target.getBoundingBox().clip(player.getEyePosition(), target.getBoundingBox().getCenter())
+            Vec3 hit = target.getBoundingBox().clip(eyePosition(), target.getBoundingBox().getCenter())
                     .orElse(target.getBoundingBox().getCenter());
             InteractionResult used = mc.gameMode.interactAt(player, target, new EntityHitResult(target, hit), HAND);
             if (!used.consumesAction()) {
@@ -408,7 +428,7 @@ public final class Gameplay {
         swing();
         check = elapsed -> {
             boolean damaged = living.getHealth() < health || living.isDeadOrDying();
-            if (!damaged && elapsed < 30 && !living.isRemoved()) {
+            if (!damaged && elapsed < 30 && !removed(living)) {
                 return null;
             }
             JsonObject state = entityState(living);

@@ -5,21 +5,11 @@ import com.google.gson.JsonParser;
 import dev.mce2e.protocol.Protocol;
 import dev.mce2e.protocol.execution.MainThreadExecutor;
 import java.io.IOException;
-import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.time.Duration;
 import net.minecraft.client.Minecraft;
 
 final class ServerActions {
-    private static final HttpClient HTTP = HttpClient.newBuilder()
-            .version(HttpClient.Version.HTTP_1_1)
-            .connectTimeout(Duration.ofSeconds(2))
-            .build();
-
     private ServerActions() {}
 
     static JsonObject navigate(JsonObject body, MainThreadExecutor mainThread) {
@@ -91,27 +81,24 @@ final class ServerActions {
         if (port < 1 || port > 65535 || token == null || token.isBlank()) {
             return failure("server_bridge_not_configured");
         }
-        HttpRequest request = HttpRequest.newBuilder(URI.create("http://" + Protocol.HOST + ":" + port + "/gameplay"))
-                .header(Protocol.AUTH_HEADER, Protocol.AUTH_PREFIX + token)
-                .header("Content-Type", "application/json")
-                .timeout(Duration.ofMillis(Protocol.SERVER_TIMEOUT_MS))
-                .POST(HttpRequest.BodyPublishers.ofString(body.toString())).build();
         try {
-            HttpResponse<String> response = HTTP.send(request, HttpResponse.BodyHandlers.ofString());
-            JsonObject envelope = new JsonParser().parse(response.body()).getAsJsonObject();
-            if (response.statusCode() == 200 && envelope.has("data")) {
-                return envelope.getAsJsonObject("data");
-            }
-            if (envelope.has("error")) {
-                return failure(envelope.getAsJsonObject("error").get("message").getAsString());
-            }
-            return failure("server_http_" + response.statusCode());
+            return GameplayHttp.post(port, token, body);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             return failure("interrupted");
         } catch (IOException | RuntimeException e) {
             return failure("server_bridge_unavailable: " + e.getClass().getSimpleName());
         }
+    }
+
+    static JsonObject unwrap(int status, JsonObject envelope) {
+        if (status == 200 && envelope.has("data")) {
+            return envelope.getAsJsonObject("data");
+        }
+        if (envelope.has("error")) {
+            return failure(envelope.getAsJsonObject("error").get("message").getAsString());
+        }
+        return failure("server_http_" + status);
     }
 
     private static JsonObject failure(String reason) {

@@ -6,13 +6,13 @@ dependencies {
     modImplementation "net.fabricmc.fabric-api:fabric-api:${nodeDependency}"
 }
 
-if (classicTests) {
+if (classicTests || !gameTests) {
     loom {
         mixin {
             useLegacyMixinAp = true
             defaultRefmapName = 'mce2e120.refmap.json'
         }
-        runs {
+        if (project.gameTests) runs {
             gameTestServer {
                 server()
                 vmArg '-Dfabric-api.gametest'
@@ -30,6 +30,7 @@ if (classicTests) {
 }
 
 def logConfig = rootProject.file('gradle/log4j2.xml')
+def enableTests = project.gameTests
 def runtime = sourceSets.main.runtimeClasspath
 def launchConfig = tasks.named('generateDLIConfig').map { it.outputs.files.files.find { f -> f.name == 'launch.cfg' } }
 def output = parent.layout.buildDirectory.dir('direct/fabric')
@@ -46,10 +47,11 @@ def prepare = tasks.register('prepareBridgeLaunch') {
         }
         config.setText(linesDli.join('\n') + '\n', 'UTF-8')
         ['client', 'server'].each { side ->
-            def lines = ['-Dfabric-api.gametest.command=true', "-Dfabric.dli.env=${side}",
+            def lines = ["-Dfabric.dli.env=${side}",
                 quote('-Dfabric.dli.config=' + config.absolutePath),
                 '-Dfabric.dli.main=net.fabricmc.loader.impl.launch.knot.Knot' + side.capitalize(),
                 '-classpath', quote(runtime.asPath), 'net.fabricmc.devlaunchinjector.Main']
+            if (enableTests) lines.add(0, '-Dfabric-api.gametest.command=true')
             output.get().file(side + '.args').asFile.setText(lines.join('\n') + '\n', 'UTF-8')
         }
     }

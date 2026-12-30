@@ -229,8 +229,8 @@ public final class ClientBridge {
                     minecraft.player == null ? null : minecraft.player.getX(),
                     minecraft.player == null ? null : minecraft.player.getY(),
                     minecraft.player == null ? null : minecraft.player.getZ(),
-                    minecraft.player == null ? null : minecraft.player.getYRot(),
-                    minecraft.player == null ? null : minecraft.player.getXRot(),
+                    minecraft.player == null ? null : Gameplay.yaw(minecraft.player),
+                    minecraft.player == null ? null : Gameplay.pitch(minecraft.player),
                     loadedChunks,
                     null,
                     renderDistance,
@@ -363,7 +363,7 @@ public final class ClientBridge {
         if (element == screen) {
             throw BridgeException.unprocessable(Protocol.NOT_CLICKABLE, "Target is not a clickable element");
         }
-        if (element instanceof AbstractWidget widget && !widget.isActive()) {
+        if (element instanceof AbstractWidget widget && !ClientUiTree.enabled(widget)) {
             throw BridgeException.unprocessable(Protocol.ELEMENT_DISABLED, "Target element is disabled or not visible");
         }
         ClientUiTree.Bounds rectangle = ClientUiTree.bounds(element);
@@ -397,7 +397,7 @@ public final class ClientBridge {
             if (!(target.element() instanceof EditBox editBox)) {
                 throw BridgeException.unprocessable(Protocol.NOT_TEXT_INPUT, "Target element is not a text input");
             }
-            if (!editBox.isActive()) {
+            if (!ClientUiTree.enabled(editBox)) {
                 throw BridgeException.unprocessable(Protocol.ELEMENT_DISABLED, "Target element is disabled or not visible");
             }
             focus(screen, editBox);

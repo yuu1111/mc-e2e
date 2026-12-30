@@ -80,7 +80,7 @@ def prepare_fabric(system: str, release: Release, server: bool) -> None:
     shutil.copyfile(releases.REPO / "gradle/log4j2.xml", log_config)
     jvm = [*loader["arguments"].get("jvm", []), f"-Dlog4j.configurationFile={log_config.as_uri()}",
            f"-Dfabric.addMods={(libraries / api).as_posix()}"]
-    if release != releases.CURRENT:
+    if release.minecraft != releases.CURRENT.minecraft and release.game_test:
         jvm.append("-Dfabric-api.gametest.command=true")
     if server:
         write_server(root, [*jvm, "-cp", os.pathsep.join([*paths, jar.as_posix()]),

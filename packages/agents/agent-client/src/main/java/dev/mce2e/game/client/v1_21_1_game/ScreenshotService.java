@@ -42,7 +42,7 @@ public final class ScreenshotService {
     private record Pending(CompletableFuture<BinaryResponse> future, int settleFrames,
                            boolean freezePanorama, ShotOptions options, Map<String, byte[]> layers) {}
     private static int remaining;
-    private static TextureTarget uiTarget;
+    private static RenderTarget uiTarget;
 
     public static boolean freeze() {
         return pending != null && pending.freezePanorama && Minecraft.getInstance().screen instanceof TitleScreen;
@@ -98,12 +98,20 @@ public final class ScreenshotService {
                 && (request.options.stage().equals(layer) || request.options.stage().equals("all"));
     }
 
+    private static RenderTarget createTarget(RenderTarget main) {
+        return new TextureTarget(main.width, main.height, true, Minecraft.ON_OSX);
+    }
+
+    private static NativeImage captureTarget(RenderTarget target) {
+        return Screenshot.takeScreenshot(target);
+    }
+
     public static void world() {
         Pending request = pending;
         if (!wants(request, "world")) {
             return;
         }
-        try (NativeImage image = Screenshot.takeScreenshot(Minecraft.getInstance().getMainRenderTarget())) {
+        try (NativeImage image = captureTarget(Minecraft.getInstance().getMainRenderTarget())) {
             save(request, "world", image);
         } catch (Exception e) {
             fail(request, e);
@@ -117,9 +125,9 @@ public final class ScreenshotService {
         }
         Minecraft mc = Minecraft.getInstance();
         RenderTarget main = mc.getMainRenderTarget();
-        TextureTarget target = null;
+        RenderTarget target = null;
         try {
-            target = new TextureTarget(main.width, main.height, true, Minecraft.ON_OSX);
+            target = createTarget(main);
             target.setClearColor(0, 0, 0, 0);
             target.clear(Minecraft.ON_OSX);
             target.bindWrite(true);
@@ -212,7 +220,7 @@ public final class ScreenshotService {
             int height = target.height;
             Rect region = ScreenshotRegion.resolve(current.options.region(), width, height);
             if (wants(current, "final")) {
-                try (NativeImage image = Screenshot.takeScreenshot(target)) {
+                try (NativeImage image = captureTarget(target)) {
                     save(current, "final", image);
                 }
             }

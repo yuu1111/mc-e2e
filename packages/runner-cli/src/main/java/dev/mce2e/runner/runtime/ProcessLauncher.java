@@ -1,6 +1,7 @@
 package dev.mce2e.runner.runtime;
 
 import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -229,8 +230,33 @@ public final class ProcessLauncher {
     }
 
     private static ProcessBuilder javaProcess(Path args, Path directory) throws IOException {
-        Path java = GameRuntime.selected().javaExecutable(System.getenv());
-        return new ProcessBuilder(java.toString(), "@" + args.toAbsolutePath()).directory(directory.toFile());
+        GameRuntime runtime = GameRuntime.selected();
+        Path java = runtime.javaExecutable(System.getenv());
+        ProcessBuilder builder = new ProcessBuilder(java.toString()).directory(directory.toFile());
+        if (runtime == GameRuntime.MC116) {
+            addJava8Arguments(builder, args);
+        } else {
+            builder.command().add("@" + args.toAbsolutePath());
+        }
+        return builder;
+    }
+
+    static void addJava8Arguments(ProcessBuilder builder, Path args) throws IOException {
+        boolean classpath = false;
+        for (String line : Files.readAllLines(args)) {
+            String value = line.startsWith("\"") ? JsonParser.parseString(line).getAsString() : line;
+            if (classpath) {
+                builder.environment().put("CLASSPATH", value);
+                classpath = false;
+            } else if (value.equals("-cp") || value.equals("-classpath")) {
+                classpath = true;
+            } else {
+                builder.command().add(value);
+            }
+        }
+        if (classpath) {
+            throw new IOException("Missing classpath in " + args);
+        }
     }
 
     static List<String> clientCommand(

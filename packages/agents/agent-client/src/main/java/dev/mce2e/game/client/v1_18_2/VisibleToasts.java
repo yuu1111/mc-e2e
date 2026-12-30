@@ -21,9 +21,10 @@ final class VisibleToasts {
                 visible = field;
             }
         }
-        if (visible == null || !visible.trySetAccessible()) {
+        if (visible == null) {
             throw new IllegalStateException("Cannot access visible toast array");
         }
+        visible.setAccessible(true);
         return visible;
     }
 

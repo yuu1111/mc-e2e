@@ -15,9 +15,12 @@ class DedicatedServerManagerTest {
                 "{\"source\":\"new\",\"worldName\":\"dedicated-world\",\"generation\":{\"seed\":123,\"worldType\":\"void\",\"structures\":false,\"bonusChest\":true,\"gameMode\":\"hardcore\",\"difficulty\":\"hard\",\"allowCheats\":true}}",
                 "test");
         String properties = DedicatedServerManager.serverProperties(fixture, 25565, GameRuntime.CURRENT);
-        String old = DedicatedServerManager.serverProperties(fixture, 25565, GameRuntime.MC117);
-        assertTrue(old.contains("level-type=flat"));
-        assertFalse(old.contains("structure_overrides"));
+        for (GameRuntime runtime : java.util.List.of(GameRuntime.MC116, GameRuntime.MC117)) {
+            String old = DedicatedServerManager.serverProperties(fixture, 25565, runtime);
+            assertTrue(old.contains("level-type=flat"));
+            assertFalse(old.contains("structure_overrides"));
+            assertTrue(old.contains("\"structures\":{\"structures\":{}}"));
+        }
         assertTrue(properties.contains("server-port=25565"));
         assertTrue(properties.contains("server-ip=127.0.0.1"));
         assertTrue(properties.contains("online-mode=false"));

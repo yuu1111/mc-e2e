@@ -13,8 +13,9 @@ if __package__:
 else:
     from production import releases as production
 
-GRADLE = ("./gradlew", "--no-daemon", "-Dorg.gradle.internal.http.socketTimeout=120000",
-          "-Dorg.gradle.java.installations.fromEnv=JAVA_HOME_16_X64,JAVA_HOME_17_X64,JAVA_HOME_21_X64,JAVA_HOME")
+JDKS = ("-Dorg.gradle.java.installations.fromEnv=JAVA_HOME_8_X64,JAVA_HOME_16_X64,"
+        "JAVA_HOME_17_X64,JAVA_HOME_21_X64,JAVA_HOME")
+GRADLE = ("./gradlew", "--no-daemon", "-Dorg.gradle.internal.http.socketTimeout=120000", JDKS)
 XVFB = ("xvfb-run", "-a")
 PYTHON = sys.executable
 
@@ -48,6 +49,8 @@ def build_classic(release):
         ":packages:runner-cli:runnerJar")
     run(*GRADLE, "--max-workers=2", "-p", "packages/sample",
         *(f":{mc}-{loader}:verifyArtifacts" for loader in release.loaders), cwd=production.MULTIVER)
+    if not release.game_test:
+        return
     Path("build").mkdir(exist_ok=True)
     for project in projects:
         check_gametest([*GRADLE, "--no-configuration-cache",
@@ -60,6 +63,9 @@ def check_renames():
     releases = production.releases()
     for mc in sorted(releases, key=lambda v: tuple(map(int, v.split(".")))):
         release = releases[mc]
+        if release == production.MC_1_16_5:
+            games.append(release.forge_build_directory / "forgegradle/minecraft.jar")
+            continue
         name = "minecraft-patched" if release == production.CURRENT else release.forge_artifact
         games.append(release.forge_build_directory / "moddev/artifacts" / f"{name}-{release.forge_version}.jar")
     run(PYTHON, production.MULTIVER / "scripts/renames/check.py", "--minecraft-jars", *games)
@@ -187,6 +193,9 @@ def main():
     else:
         build_all(args.track != "smoke")
     install_rendering_tools()
+    if release and not release.game_test:
+        run(PYTHON, "-m", "scripts.production.check_production", "--minecraft", release.minecraft)
+        return
     runner, = Path("build/packages/runner-cli/libs").glob("runner-cli-*-all.jar")
     if release:
         check_classic(str(runner), release)

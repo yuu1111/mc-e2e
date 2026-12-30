@@ -2,6 +2,15 @@ import java.time.Duration
 
 def loader = project.nodeLoader
 def forgeToolchain = project.hasProperty('nodeForgeToolchain')
+def bridgeMixins = ['mce2e120.tick.mixins.json', 'mce2e120.server.mixins.json', 'mce2e120.client.mixins.json', 'mce2e120.window.mixins.json']
+if (project.nodeForgeGradle) {
+    dependencies {
+        annotationProcessor 'org.spongepowered:mixin:0.8.5:processor'
+    }
+    multiverArtifacts.forgeMixin('mce2e120.refmap.json')
+    jar { manifest.attributes('MixinConfigs': bridgeMixins.join(',')) }
+    return
+}
 if (forgeToolchain) {
     apply plugin: 'net.neoforged.moddev.legacyforge'
 
@@ -42,7 +51,6 @@ if (forgeToolchain) {
         compileOnly 'org.apache.logging.log4j:log4j-core:2.19.0'
     }
 
-    def bridgeMixins = ['mce2e120.tick.mixins.json', 'mce2e120.server.mixins.json', 'mce2e120.client.mixins.json', 'mce2e120.window.mixins.json']
     mixin {
         add sourceSets.main, 'mce2e120.refmap.json'
         bridgeMixins.each { name -> config name }

@@ -7,6 +7,11 @@ import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.client.multiplayer.resolver.ServerAddress;
 
 class ClientBridgeMethods {
+    private static void connect(TitleScreen title, Minecraft minecraft, String address) {
+        ConnectScreen.startConnecting(title, minecraft, ServerAddress.parseString(address),
+                new ServerData(address, address, false));
+    }
+
     private static void registerWorldRoutes(BridgeHttpServer server, Minecraft minecraft) {
         server.register("POST", "/world/create", new IntegratedWorldCreator(minecraft)::create);
         MainThreadExecutor mainThread = new MainThreadExecutor(minecraft::execute, 120_000L);
@@ -18,8 +23,7 @@ class ClientBridgeMethods {
             return mainThread.call(() -> {
                 TitleScreen title = idleTitle(minecraft);
                 String address = Protocol.HOST + ":" + port;
-                ConnectScreen.startConnecting(title, minecraft, ServerAddress.parseString(address),
-                        new ServerData(address, address, false));
+                connect(title, minecraft, address);
                 return Map.of("connecting", true);
             });
         });

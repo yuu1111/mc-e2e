@@ -210,9 +210,29 @@ public final class ServerBridge {
         return noise.stable(preset);
     }
 
+    static Inventory inventory(ServerPlayer player) {
+        return player.getInventory();
+    }
+
+    private static int mainSlots(Inventory inventory) {
+        return Inventory.INVENTORY_SIZE;
+    }
+
+    private static float yaw(ServerPlayer player) {
+        return player.getYRot();
+    }
+
+    private static float pitch(ServerPlayer player) {
+        return player.getXRot();
+    }
+
+    private static boolean canStack(ItemStack stack, ItemStack existing) {
+        return ItemStack.isSameItemSameComponents(stack, existing);
+    }
+
     private static Api.PlayerInfo playerInfo(ServerPlayer player) {
         ServerLevel level = player.serverLevel();
-        Inventory inventory = player.getInventory();
+        Inventory inventory = inventory(player);
         Map<String, String> items = new LinkedHashMap<>();
         for (int i = 0; i < inventory.getContainerSize(); i++) {
             ItemStack stack = inventory.getItem(i);
@@ -230,8 +250,8 @@ public final class ServerBridge {
                 player.getX(),
                 player.getY(),
                 player.getZ(),
-                player.getYRot(),
-                player.getXRot(),
+                yaw(player),
+                pitch(player),
                 player.gameMode.getGameModeForPlayer().getName(),
                 player.getHealth(),
                 player.getAttackStrengthScale(0.0F) >= 1.0F,
@@ -270,11 +290,11 @@ public final class ServerBridge {
         if (count < 1 || count > stack.getMaxStackSize()) {
             return Map.of("success", false, "reason", "invalid_count");
         }
-        Inventory inventory = player.getInventory();
+        Inventory inventory = inventory(player);
         int slot;
         if (request.has("slot")) {
             slot = requiredInt(request, "slot");
-            if (slot < 0 || slot >= Inventory.INVENTORY_SIZE) {
+            if (slot < 0 || slot >= mainSlots(inventory)) {
                 return Map.of("success", false, "reason", "invalid_slot");
             }
         } else {
@@ -284,7 +304,7 @@ public final class ServerBridge {
             }
         }
         ItemStack existing = inventory.getItem(slot);
-        if (!existing.isEmpty() && (!ItemStack.isSameItemSameComponents(stack, existing)
+        if (!existing.isEmpty() && (!canStack(stack, existing)
                 || existing.getCount() > stack.getMaxStackSize() - count)) {
             return Map.of("success", false, "reason", "slot_occupied");
         }
@@ -299,8 +319,8 @@ public final class ServerBridge {
         double x = requiredDouble(request, "x");
         double y = requiredDouble(request, "y");
         double z = requiredDouble(request, "z");
-        float yaw = optionalFloat(request, "yaw", player.getYRot());
-        float pitch = optionalFloat(request, "pitch", player.getXRot());
+        float yaw = optionalFloat(request, "yaw", yaw(player));
+        float pitch = optionalFloat(request, "pitch", pitch(player));
         ServerLevel level = player.serverLevel();
         if (!Double.isFinite(x) || !Double.isFinite(y) || !Double.isFinite(z)
                 || !Float.isFinite(yaw) || !Float.isFinite(pitch) || Math.abs(pitch) > 90
@@ -311,7 +331,7 @@ public final class ServerBridge {
             return Map.of("success", false, "reason", "teleport_failed");
         }
         return Map.of("success", true, "reason", "ok", "x", player.getX(), "y", player.getY(), "z", player.getZ(),
-                "yaw", player.getYRot(), "pitch", player.getXRot());
+                "yaw", yaw(player), "pitch", pitch(player));
     }
 
     private static Api.CommandResult command(MainThreadExecutor mainThread, MinecraftServer server, JsonObject request) {
@@ -479,8 +499,8 @@ public final class ServerBridge {
                 double targetX = x == null ? player.getX() : x;
                 double targetY = y == null ? player.getY() : y;
                 double targetZ = z == null ? player.getZ() : z;
-                float targetYaw = yaw == null ? player.getYRot() : yaw;
-                float targetPitch = pitch == null ? player.getXRot() : pitch;
+                float targetYaw = yaw == null ? yaw(player) : yaw;
+                float targetPitch = pitch == null ? pitch(player) : pitch;
                 movePlayer(player, server.overworld(), targetX, targetY, targetZ, targetYaw, targetPitch);
             }
             if (gameType != null) {
@@ -496,13 +516,13 @@ public final class ServerBridge {
                 player.getFoodData().setSaturation(saturationValue.floatValue());
             }
             if (shouldClear) {
-                player.getInventory().clearContent();
+                inventory(player).clearContent();
             }
             for (Map.Entry<Integer, ItemStack> entry : stacks.entrySet()) {
-                player.getInventory().setItem(entry.getKey(), entry.getValue().copy());
+                inventory(player).setItem(entry.getKey(), entry.getValue().copy());
             }
             if (selectedSlot != null) {
-                player.getInventory().selected = selectedSlot;
+                inventory(player).selected = selectedSlot;
                 player.connection.send(new net.minecraft.network.protocol.game.ClientboundSetCarriedItemPacket(selectedSlot));
             }
             if (shouldClear || !stacks.isEmpty()) {

@@ -37,6 +37,7 @@ class ProcessLauncherTest {
         checkVersionedLaunch("1.19.2", RunnerOptions.Loader.FORGE, "forge");
         checkVersionedLaunch("1.18.2", RunnerOptions.Loader.FORGE, "forge");
         checkVersionedLaunch("1.17.1", RunnerOptions.Loader.FORGE, "forge");
+        checkVersionedLaunch("1.16.5", RunnerOptions.Loader.FORGE, "forge");
     }
 
     private void checkVersionedLaunch(String minecraft, RunnerOptions.Loader primary, String primaryModule) {
@@ -47,7 +48,12 @@ class ProcessLauncherTest {
             boolean fabric = loader == RunnerOptions.Loader.FABRIC;
             String module = fabric ? "fabric" : primaryModule;
             for (String side : List.of("Client", "Server")) {
-                assertEquals(":packages:" + minecraft + ":" + module + ":runBridge" + side, runtime.gradleTask(loader, side));
+                if (runtime == GameRuntime.MC116 && !fabric) {
+                    assertThrows(IllegalArgumentException.class, () -> runtime.gradleTask(loader, side));
+                    assertThrows(IllegalArgumentException.class, () -> runtime.bridgeArguments(tempDir, loader, side));
+                } else {
+                    assertEquals(":packages:" + minecraft + ":" + module + ":runBridge" + side, runtime.gradleTask(loader, side));
+                }
             }
             Path libs = tempDir.resolve("build/packages/" + minecraft + "/" + module + "/libs");
             assertEquals(libs.resolve("mce2e-" + minecraft + "-" + module + "-4.5.6.jar"),
@@ -76,7 +82,7 @@ class ProcessLauncherTest {
         Path java = Files.createDirectories(tempDir.resolve("bin")).resolve(ProcessLauncher.isWindows() ? "java.exe" : "java");
         Files.createFile(java);
         if (!ProcessLauncher.isWindows()) assertTrue(java.toFile().setExecutable(true));
-        for (var game : Map.of(GameRuntime.MC117, 16, GameRuntime.MC118, 17, GameRuntime.MC121, 21).entrySet()) {
+        for (var game : Map.of(GameRuntime.MC116, 8, GameRuntime.MC117, 16, GameRuntime.MC118, 17, GameRuntime.MC121, 21).entrySet()) {
             GameRuntime runtime = game.getKey();
             int version = game.getValue();
             assertThrows(IOException.class, () -> runtime.javaExecutable(Map.of()));
@@ -86,10 +92,20 @@ class ProcessLauncherTest {
             Path release = tempDir.resolve("release");
             Files.writeString(release, "JAVA_VERSION=" + (version + 1));
             assertThrows(IOException.class, () -> runtime.javaExecutable(ci));
-            Files.writeString(release, "JAVA_VERSION=\"" + version + ".0.2\"");
+            Files.writeString(release, "JAVA_VERSION=\"" + (version == 8 ? "1.8.0_442" : version + ".0.2") + "\"");
             assertEquals(java, runtime.javaExecutable(ci));
             assertEquals(java, runtime.javaExecutable(Map.of(local, tempDir.toString())));
         }
+    }
+
+    @Test
+    void java8KeepsQuotedArgumentsAndUsesTheEnvironmentForLongClasspaths() throws IOException {
+        Path args = tempDir.resolve("client.args");
+        Files.write(args, List.of("\"-cp\"", "\"path with spaces/lib.jar\"", "\"Main\"", "\"\"", "\"player one\""));
+        ProcessBuilder builder = new ProcessBuilder("java");
+        ProcessLauncher.addJava8Arguments(builder, args);
+        assertEquals(List.of("java", "Main", "", "player one"), builder.command());
+        assertEquals("path with spaces/lib.jar", builder.environment().get("CLASSPATH"));
     }
 
     @Test

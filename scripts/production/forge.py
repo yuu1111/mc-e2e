@@ -88,6 +88,21 @@ def prepare_forge_server(java: Path, system: str, release: Release) -> None:
     platform_args = "win_args.txt" if system == "windows" else "unix_args.txt"
     neo = libraries / release.group_path / release.forge_artifact / release.forge_version
     name = f"{release.forge_artifact}-{release.forge_version}"
+    if release.minecraft == "1.16.5":
+        launcher = root / "server" / f"{name}.jar"
+        if not launcher.exists():
+            install(java, release, root, "server")
+        with ZipFile(forge_installer(root, release)) as installer:
+            profile = json.loads(installer.read("version.json"))
+            setup = json.loads(installer.read("install_profile.json"))
+        artifacts = {lib["name"]: lib["downloads"]["artifact"]
+                     for lib in profile["libraries"] + setup["libraries"]}
+        module = ":".join(release.module)
+        verify(launcher, artifacts[module]["sha1"])
+        verify(neo / f"{name}-universal.jar", artifacts[module + ":universal"]["sha1"])
+        verify(neo / f"{name}-server.jar", setup["data"]["PATCHED_SHA"]["server"].strip("'"))
+        write_server(root, ["-jar", launcher.as_posix()], release)
+        return
     if not (neo / platform_args).exists():
         install(java, release, root, "server")
     with ZipFile(forge_installer(root, release)) as installer:
@@ -144,6 +159,8 @@ def prepare_forge_client(java: Path, system: str, release: Release) -> None:
     jvm = [arg.replace("${library_directory}", libraries.as_posix())
               .replace("${classpath_separator}", os.pathsep)
               .replace("${version_name}", release.minecraft) for arg in loader["arguments"]["jvm"]]
+    if release.java == 8:
+        jvm = [arg for arg in jvm if not arg.startswith(("--add-exports=", "--add-opens="))]
     if release.forge_artifact == "forge" and release.forge_game_test:
         jvm.append("-Dforge.enableGameTest=true")
     write_launch(root, base["assetIndex"], loader, paths, jar, jvm, neo, release)

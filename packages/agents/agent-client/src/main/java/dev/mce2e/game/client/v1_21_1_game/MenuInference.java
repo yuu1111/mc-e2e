@@ -195,6 +195,15 @@ final class MenuInference {
         return ClientUiTree.typeName(menu.getClass());
     }
 
+    private static boolean playerSlot(Slot slot, LocalPlayer player) {
+        return slot.container == player.getInventory();
+    }
+
+    private static boolean click(Screen screen, double x, double y) {
+        screen.afterMouseAction();
+        return screen.mouseClicked(x, y, 0);
+    }
+
     private static void slots(AbstractContainerScreen<?> screen, List<Map<String, Object>> elements,
                               net.minecraft.world.item.ItemStack probe) {
         ContainerAccess access = (ContainerAccess) screen;
@@ -211,7 +220,7 @@ final class MenuInference {
             entry.put("kind", "slot");
             entry.put("slot", slot.index);
             LocalPlayer player = Minecraft.getInstance().player;
-            entry.put("inventory", player != null && slot.container == player.getInventory() ? "player" : "menu");
+            entry.put("inventory", player != null && playerSlot(slot, player) ? "player" : "menu");
             if (!probe.isEmpty() && slot.isActive() && slot.mayPlace(probe)) {
                 entry.put("accepts", BuiltInRegistries.ITEM.getKey(probe.getItem()).toString());
             }
@@ -316,8 +325,7 @@ final class MenuInference {
             if (mc.screen != screen) {
                 return rejected("screen_changed");
             }
-            screen.afterMouseAction();
-            boolean handled = screen.mouseClicked(x, y, 0);
+            boolean handled = click(screen, x, y);
             if (mc.screen == screen) {
                 screen.mouseReleased(x, y, 0);
             }

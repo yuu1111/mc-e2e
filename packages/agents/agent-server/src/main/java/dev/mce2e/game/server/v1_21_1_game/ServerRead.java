@@ -72,7 +72,7 @@ final class ServerRead {
                 case "player" -> player == null ? failure("single_player_required")
                         : projection.success(entityState(player, projection));
                 case "entity" -> entity(level, player, request, projection);
-                case "gametest" -> GameTestRead.list(server, projection);
+                case "gametest" -> gameTests(server, projection);
                 case "recipe" -> RecipeRead.query(level, request, projection);
                 case "blockEntity", "inspect" -> {
                     BlockPos pos = new BlockPos(requiredInt(request, "x"), requiredInt(request, "y"), requiredInt(request, "z"));
@@ -97,6 +97,10 @@ final class ServerRead {
         } catch (RuntimeException | StackOverflowError e) {
             return failure("serialization_failed");
         }
+    }
+
+    private static Map<String, ?> gameTests(MinecraftServer server, NbtProjection projection) {
+        return GameTestRead.list(server, projection);
     }
 
     static <T> T solePlayer(List<T> players) {
@@ -168,7 +172,7 @@ final class ServerRead {
         }
         if (entity instanceof ServerPlayer player) {
             state.put("food", player.getFoodData().getFoodLevel());
-            state.put("selectedSlot", player.getInventory().selected);
+            state.put("selectedSlot", ServerBridge.inventory(player).selected);
             state.put("gameMode", player.gameMode.getGameModeForPlayer().getName());
         }
         state.put("nbt", projection.project(entity.saveWithoutId(new CompoundTag())));

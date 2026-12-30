@@ -11,7 +11,7 @@ class MenuInferenceMethods {
             return List.of();
         }
         ArrayList<String> lines = new ArrayList<String>();
-        for (Tag line : display.getList("Lore", Tag.TAG_STRING)) {
+        for (Tag line : display.getList("Lore", 8)) {
             try {
                 MutableComponent text = Component.Serializer.fromJson(line.getAsString());
                 if (text != null) {

@@ -1,0 +1,13 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "refmap": "mce2e120.refmap.json",
+  "package": "dev.mce2e.game.server.mixin",
+  "compatibilityLevel": "JAVA_8",
+  "mixins": [
+    "LevelTickEventMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

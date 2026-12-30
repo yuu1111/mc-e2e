@@ -14,7 +14,8 @@ public enum GameRuntime {
     MC120("1.20.1", 17, RunnerOptions.Loader.NEOFORGE, true),
     MC119("1.19.2", 17, RunnerOptions.Loader.FORGE, false),
     MC118("1.18.2", 17, RunnerOptions.Loader.FORGE, false),
-    MC117("1.17.1", 16, RunnerOptions.Loader.FORGE, false);
+    MC117("1.17.1", 16, RunnerOptions.Loader.FORGE, false),
+    MC116("1.16.5", 8, RunnerOptions.Loader.FORGE, false);
 
     final String minecraft;
     private final int javaVersion;
@@ -50,7 +51,7 @@ public enum GameRuntime {
                 return runtime;
             }
         }
-        throw new IllegalArgumentException("Expected MCE2E_MINECRAFT=26.4.1, 1.21.1, 1.20.1, 1.19.2, 1.18.2 or 1.17.1");
+        throw new IllegalArgumentException("Expected MCE2E_MINECRAFT=26.4.1, 1.21.1, 1.20.1, 1.19.2, 1.18.2, 1.17.1 or 1.16.5");
     }
 
     RunnerOptions.Loader defaultLoader() {
@@ -86,7 +87,15 @@ public enum GameRuntime {
         };
     }
 
+    private void requireDevelopmentLaunch(RunnerOptions.Loader loader) {
+        if (this == MC116 && loader == RunnerOptions.Loader.FORGE) {
+            throw new IllegalArgumentException("MinecraftForge 1.16.5 requires production launch arguments; "
+                    + "use --production-client and --production-server for a dedicated world");
+        }
+    }
+
     String gradleTask(RunnerOptions.Loader loader, String side) {
+        requireDevelopmentLaunch(loader);
         if (this != CURRENT) {
             return ":packages:" + minecraft + ":" + module(loader) + ":runBridge" + side;
         }
@@ -131,7 +140,8 @@ public enum GameRuntime {
             }
         }
         String version = release.getProperty("JAVA_VERSION", "").replace("\"", "");
-        if (!Files.isRegularFile(java) || !Files.isExecutable(java) || !version.matches(javaVersion + "([.+-].*)?")) {
+        String expected = javaVersion == 8 ? "(?:1[.])?8([._+-].*)?" : javaVersion + "([.+-].*)?";
+        if (!Files.isRegularFile(java) || !Files.isExecutable(java) || !version.matches(expected)) {
             throw new IOException("Expected a Java " + javaVersion + " JDK at " + jdk
                     + " (" + jdkVariable() + " or " + javaHomeVariable() + ")");
         }
@@ -143,6 +153,7 @@ public enum GameRuntime {
     }
 
     Path bridgeArguments(Path root, RunnerOptions.Loader loader, String side) throws IOException {
+        requireDevelopmentLaunch(loader);
         Path args = bridgeDirect(root).resolve(loader.name().toLowerCase(Locale.ROOT)).resolve(side + ".args");
         if (!Files.isRegularFile(args) || Files.size(args) == 0) {
             throw new IOException("Missing Minecraft " + minecraft + " launch arguments: " + root.relativize(args));

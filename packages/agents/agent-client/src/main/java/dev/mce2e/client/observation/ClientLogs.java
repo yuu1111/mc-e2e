@@ -22,7 +22,6 @@ import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.core.LogEvent;
 import org.apache.logging.log4j.core.Logger;
 import org.apache.logging.log4j.core.appender.AbstractAppender;
-import org.apache.logging.log4j.core.config.Property;
 
 public final class ClientLogs {
     private static final int MAX_BYTES = 1 << 20;
@@ -47,7 +46,8 @@ public final class ClientLogs {
                 return null;
             }
             GameEvents.Logs logs = new GameEvents.Logs();
-            AbstractAppender appender = new AbstractAppender("mc-e2e-log-stream", null, null, true, Property.EMPTY_ARRAY) {
+            @SuppressWarnings("deprecation")
+            AbstractAppender appender = new AbstractAppender("mc-e2e-log-stream", null, null, true) {
                 @Override
                 public void append(LogEvent event) {
                     logs.record(event.getTimeMillis(), safe(event.getLevel().name()),

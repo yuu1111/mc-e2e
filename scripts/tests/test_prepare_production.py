@@ -22,6 +22,25 @@ from scripts.production.prepare import main
 
 
 class ProductionClientTest(unittest.TestCase):
+    def test_assets_download_without_launcher_and_detect_stale_cache(self):
+        sound = b"sound"
+        key = hashlib.sha1(sound).hexdigest()
+        data = json.dumps({"objects": {"sound.ogg": {"hash": key}}}).encode()
+        index = {"id": "1.16", "url": "https://example.org/index", "sha1": hashlib.sha1(data).hexdigest()}
+        body = {index["url"]: data, f"https://resources.download.minecraft.net/{key[:2]}/{key}": sound}
+        with (
+            TemporaryDirectory() as folder,
+            patch.dict(os.environ, APPDATA=folder),
+            patch("urllib.request.urlopen", side_effect=lambda url, **_: io.BytesIO(body[url])),
+        ):
+            cache = Path(folder, "assets")
+            assets = common.mojang_assets(index, cache)
+            obj = assets / "objects" / key[:2] / key
+            self.assertEqual(obj.read_bytes(), sound)
+            obj.write_bytes(b"bad")
+            with self.assertRaisesRegex(ValueError, "Hash mismatch"):
+                common.mojang_assets(index, cache)
+
     def test_verified_fabric_launch_is_isolated_and_rejects_modified_api(self):
         profile = {
             "id": "fabric-client",
@@ -99,6 +118,7 @@ class ProductionClientTest(unittest.TestCase):
             ("MC_1_19_2", "1.19.2", 17, "net/minecraftforge", "forge", "1.19.2-forge-43.5.0"),
             ("MC_1_18_2", "1.18.2", 17, "net/minecraftforge", "forge", "1.18.2-forge-40.3.12"),
             ("MC_1_17_1", "1.17.1", 16, "net/minecraftforge", "forge", "1.17.1-forge-37.1.1"),
+            ("MC_1_16_5", "1.16.5", 8, "net/minecraftforge", "forge", "1.16.5-forge-36.2.34"),
         ):
             with self.subTest(minecraft=mc):
                 self.check_forge_client(name, mc, java, group, artifact, profile)
@@ -111,7 +131,10 @@ class ProductionClientTest(unittest.TestCase):
             "mainClass": "BootstrapLauncher", "libraries": [],
             "arguments": {"game": [], "jvm": [
                 "-DignoreList=client-extra,${version_name}.jar",
-                "-p", "${library_directory}/a.jar${classpath_separator}${library_directory}/b.jar"]},
+                *(["--add-exports=java.base/sun.security.util=ALL-UNNAMED",
+                   "--add-opens=java.base/java.util.jar=ALL-UNNAMED"] if java_version == 8 else [
+                    "-p", "${library_directory}/a.jar${classpath_separator}${library_directory}/b.jar",
+                ])]},
         }).encode()
         release = getattr(releases, name)._replace(
             base_sha1=hashlib.sha1(vanilla).hexdigest(), profile_sha1=hashlib.sha1(loader).hexdigest())
@@ -133,7 +156,8 @@ class ProductionClientTest(unittest.TestCase):
             with self.assertRaises(SystemExit):
                 main()
             self.assertFalse(root.exists())
-            java.return_value.stdout = f'openjdk version "{java_version}.0.2"'.encode()
+            java.return_value.stdout = (b'openjdk version "1.8.0_514"' if java_version == 8 else
+                                        f'openjdk version "{java_version}.0.2"'.encode())
             versions = root / "client/versions"
             (versions / profile).mkdir(parents=True)
             (versions / profile / (profile + ".json")).write_bytes(loader)
@@ -155,9 +179,12 @@ class ProductionClientTest(unittest.TestCase):
             self.assertIn(f"-DignoreList=client-extra,{mc}.jar", args)
             self.assertEqual(args[args.index("--version") + 1], profile)
             self.assertEqual("--enable-native-access=ALL-UNNAMED" in args, java_version >= 17)
-            self.assertEqual("-Dforge.enableGameTest=true" in args, artifact == "forge" and mc != "1.17.1")
-            self.assertEqual(args[args.index("-p") + 1].split(os.pathsep),
-                             [(libraries / name).as_posix() for name in ("a.jar", "b.jar")])
+            self.assertEqual("-Dforge.enableGameTest=true" in args, artifact == "forge" and java_version >= 17)
+            if java_version == 8:
+                self.assertFalse(any(s.startswith("--add-") for s in args))
+            else:
+                self.assertEqual(args[args.index("-p") + 1].split(os.pathsep),
+                                 [(libraries / name).as_posix() for name in ("a.jar", "b.jar")])
 
 
 class ProductionServerTest(unittest.TestCase):
@@ -236,7 +263,7 @@ class ProductionServerTest(unittest.TestCase):
                     prepare_forge_server(Path("java"), system, release)
 
     def test_fabric_server_uses_bundle_without_client_assets_or_client_libraries(self):
-        for version in (releases.CURRENT, releases.MC_1_18_2, releases.MC_1_17_1):
+        for version in (releases.CURRENT, releases.MC_1_18_2, releases.MC_1_17_1, releases.MC_1_16_5):
             with self.subTest(version=version.minecraft):
                 self.check_server_bundle(version)
 
@@ -264,6 +291,10 @@ class ProductionServerTest(unittest.TestCase):
                 self.assertEqual(url, "https://cdn.modrinth.com/data/P7dR8mSH/versions/0.46.1%2B1.17/"
                                       "fabric-api-0.46.1%2B1.17.jar")
                 return io.BytesIO(b"api")
+            if version == releases.MC_1_16_5:
+                self.assertEqual(url, "https://cdn.modrinth.com/data/P7dR8mSH/versions/0.42.0%2B1.16/"
+                                      "fabric-api-0.42.0%2B1.16.jar")
+                return io.BytesIO(b"api")
             if url.startswith(releases.FABRIC_MAVEN):
                 return io.BytesIO(b"api")
             self.fail(url)
@@ -279,6 +310,8 @@ class ProductionServerTest(unittest.TestCase):
             self.assertFalse((root / "client.args").exists())
             args = [json.loads(line) for line in (root / "server.args").read_text(encoding="utf-8").splitlines()]
             self.assertEqual(args[-1], "KnotServer")
+            self.assertEqual("-Dfabric-api.gametest.command=true" in args,
+                             version in (releases.MC_1_17_1, releases.MC_1_18_2))
             self.assertEqual("--enable-native-access=ALL-UNNAMED" in args, version.java >= 17)
             self.assertEqual(Path(args[args.index("-cp") + 1]).read_bytes(), b"server")
             api, = [Path(arg.split("=", 1)[1]) for arg in args if arg.startswith("-Dfabric.addMods=")]

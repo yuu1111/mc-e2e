@@ -5,6 +5,7 @@ import re
 import shutil
 import tempfile
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from .releases import Release
@@ -29,8 +30,35 @@ def fetch(path: Path, url: str | urllib.request.Request, expected: str, algorith
         temp.replace(path)
 
 
+def mojang_assets(index: dict, cache: Path) -> Path:
+    launcher = Path(os.environ.get("APPDATA", Path.home())) / ".minecraft/assets"
+    relative = Path("indexes", f"{index['id']}.json")
+    local = (launcher / relative).is_file()
+    if local:
+        verify(launcher / relative, index["sha1"])
+    else:
+        fetch(cache / relative, index["url"], index["sha1"])
+    source = (launcher if local else cache) / relative
+    objects = {item["hash"] for item in json.loads(source.read_bytes())["objects"].values()}
+    paths = {f"{key[:2]}/{key}": key for key in objects}
+    if local and all((launcher / "objects" / name).is_file() for name in paths):
+        for name, key in paths.items():
+            verify(launcher / "objects" / name, key)
+        return launcher
+    if local:
+        fetch(cache / relative, index["url"], index["sha1"])
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        jobs = [pool.submit(fetch, cache / "objects" / name,
+                            f"https://resources.download.minecraft.net/{name}", key) for name, key in paths.items()]
+        for job in jobs:
+            job.result()
+    return cache
+
+
 def assets_root(index: dict, release: Release) -> Path:
     project = release.forge_build_directory
+    if release.minecraft == "1.16.5":
+        return mojang_assets(index, project.parent / "assets")
     props = project / "moddev/minecraft_assets.properties"
     for line in props.read_text(encoding="utf-8").splitlines():
         if line.startswith("assets_root="):
@@ -93,7 +121,7 @@ def write_launch(root: Path, index: dict, loader: dict, paths: list[str], jar: P
     classpath = os.pathsep.join(dict.fromkeys(paths))
     launch = [
         "-Xmx4G", "-Duser.home=.", "-XX:StackShadowPages=32", *native_access(release),
-        "--add-exports", "java.base/jdk.internal.misc=ALL-UNNAMED",
+        *(["--add-exports", "java.base/jdk.internal.misc=ALL-UNNAMED"] if release.java >= 9 else []),
         "-Djava.library.path=./natives/java", "-Djna.tmpdir=./natives/jna",
         "-Dorg.lwjgl.system.SharedLibraryExtractPath=./natives/lwjgl", "-Dio.netty.native.workdir=./natives/netty",
         *jvm, "-cp", classpath, loader["mainClass"],

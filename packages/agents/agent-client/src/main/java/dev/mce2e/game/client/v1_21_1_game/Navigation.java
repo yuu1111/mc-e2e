@@ -124,6 +124,10 @@ final class Navigation {
         return reply.isCancelled() || System.nanoTime() - deadline >= 0;
     }
 
+    private static boolean stopped(LocalPlayer player) {
+        return player.getDeltaMovement().horizontalDistanceSqr() < 0.001;
+    }
+
     private void walk() {
         if (route.isEmpty()) {
             if (!player.onGround()) {
@@ -144,7 +148,7 @@ final class Navigation {
             mc.options.keyJump.setDown(false);
             mc.options.keyUp.setDown(false);
             if (next.equals(goal)) {
-                if (player.getDeltaMovement().horizontalDistanceSqr() < 0.001) {
+                if (stopped(player)) {
                     finish("ok");
                 }
                 return;
@@ -158,8 +162,7 @@ final class Navigation {
             finish("unreachable");
             return;
         }
-        player.setYRot((float) Math.toDegrees(Math.atan2(-dx, dz)));
-        player.setXRot(0);
+        Gameplay.rotate(player, (float) Math.toDegrees(Math.atan2(-dx, dz)), 0);
         mc.options.keyJump.setDown(grounded && next.getY() - player.getY() > 0.5);
         mc.options.keyUp.setDown(grounded || distance > 0.35);
     }

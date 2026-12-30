@@ -4,15 +4,15 @@ Minecraft Java Edition の Mod 開発向けに、実際のゲームを起動し�
 
 ## ビルドの準備
 
-全バージョンをビルドするには JDK 16・17・21・25 が必要です。Gradle とランナーには Java 25 を使います。既定の Minecraft 26.4.1 には Vulkan、1.21.1・1.20.1・1.19.2・1.18.2 には OpenGL が必要です。`--headless` でウィンドウを隠しても描画は行います。
+全バージョンをビルドするには JDK 8・16・17・21・25 が必要です。Gradle とランナーには Java 25 を使います。既定の Minecraft 26.4.1 には Vulkan、1.21.1・1.20.1・1.19.2・1.18.2・1.17.1・1.16.5 には OpenGL が必要です。`--headless` でウィンドウを隠しても描画は行います。
 
-[mc-multiver](https://github.com/yuu1111/mc-multiver/tree/cdcfee6ecf05787ca285e4da2061cabab7bab835) を `../mc-multiver` にチェックアウトしてください。別の場所を使う場合は環境変数 `ORG_GRADLE_PROJECT_multiverRoot` に絶対パスを指定します。
+[mc-multiver](https://github.com/yuu1111/mc-multiver/tree/7a6c26e232fbf3ca29be2529048398dc8bce8c93) を `../mc-multiver` にチェックアウトしてください。別の場所を使う場合は環境変数 `ORG_GRADLE_PROJECT_multiverRoot` に絶対パスを指定します。
 
 Mojang が同じバージョンの配布情報を改訂したかどうかは、`python3 -m scripts.production.check_mojang` で確認できます。固定値は自動更新しません。改訂があれば終了コード 1、取得や検証に失敗した場合は 2 を返します。
 
 1. `assetIndex`、`libraries`、クライアントとサーバー本体の差分を確認します。
 2. 改訂の採用が承認されたら、`scripts/production/releases.py` で対象バージョンの `base_sha1` を表示された新しい SHA-1 に手動で変更します。
-3. 下記の CI 手順で両ローダーの配布版を検証します。`--track` には `1.17.1`、`1.18.2`、`1.19.2`、`1.20.1`、`26.4.1+1.21.1` のいずれかを指定します。
+3. 下記の CI 手順で両ローダーの配布版を検証します。`--track` には `1.16.5`、`1.17.1`、`1.18.2`、`1.19.2`、`1.20.1`、`26.4.1+1.21.1` のいずれかを指定します。
 
 ## ソースの配置
 
@@ -53,7 +53,7 @@ python3 -m scripts.external.fetch_mods --minecraft 26.4.1 --loader neoforge
 
 ## タイトル画面で設定ボタンを確認する
 
-リポジトリ直下でランナーをビルドし、[タイトル画面のシナリオ](packages/scenario/examples/smoke/title-screen.json) を実行します。1.17.1・1.18.2・1.19.2 では MinecraftForge（`--loader forge`）、それ以外では NeoForge（`--loader neoforge`）を使います。1.20.1 の配布元は NeoForged です。Fabric を使う場合は `run` に `--loader fabric` を追加してください。
+リポジトリ直下でランナーをビルドし、[タイトル画面のシナリオ](packages/scenario/examples/smoke/title-screen.json) を実行します。1.16.5・1.17.1・1.18.2・1.19.2 では MinecraftForge（`--loader forge`）、それ以外では NeoForge（`--loader neoforge`）を使います。1.20.1 の配布元は NeoForged です。Fabric を使う場合は `run` に `--loader fabric` を追加してください。
 
 Windows（PowerShell 7）
 
@@ -87,7 +87,7 @@ java -jar "$jar" drive stop --run-id demo
 
 `java -jar "$jar" drive --help` で操作一覧を表示します。スクリプトから結果を読むには、操作に `--json` を付けてください。
 
-1.17.1〜1.21.1 で実行する場合は、各コマンドで環境変数 `MCE2E_MINECRAFT` を同じ値に設定してください。`1.21.1` では `JDK21` に JDK 21 のルートを、`1.20.1`・`1.19.2`・`1.18.2` では `JDK17` に JDK 17 のルートを、`1.17.1` では `JDK16` に JDK 16 のルートを指定します。
+1.16.5〜1.21.1 で実行する場合は、各コマンドで環境変数 `MCE2E_MINECRAFT` を同じ値に設定してください。`1.21.1` では `JDK21` に JDK 21 のルートを、`1.20.1`・`1.19.2`・`1.18.2` では `JDK17` に JDK 17 のルートを、`1.17.1` では `JDK16` に JDK 16 のルートを、`1.16.5` では `JDK8` に JDK 8 のルートを指定します。1.16.5 の MinecraftForge は開発起動に対応しないため、配布版の引数を指定してください。
 
 ## 保存済みのワールドをコピーして開く
 
@@ -110,6 +110,8 @@ push と pull request では全ノードをビルドし、単体テストと実 
 ```sh
 python3 scripts/ci.py
 ```
+
+1.16.5 は MinecraftForge 36.2.34、Fabric Loader 0.20.1 ＋ Fabric API 0.42.0+1.16 のどちらも GameTest 非対応です。`python3 scripts/ci.py --track 1.16.5` は [専用サーバーのシナリオ](packages/scenario/examples/smoke/mc1.16.5-dedicated.json) でワールドのシードを確認し、石と砂を配置します。更新を再開した後、砂の着地と元の位置が空気になったことを検査します。
 
 MinecraftForge 1.17.1 には GameTest 専用の起動設定がないため、`runGameTestServer` は通常の専用サーバーで Minecraft 本体の GameTest を実行します。CI は砂の落下テストと `MultipleTestTracker` の両方の成功ログを確認し、異常終了も失敗として扱います。
 
