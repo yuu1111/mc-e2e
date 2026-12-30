@@ -24,7 +24,7 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
           repository: yuu1111/mc-multiver
-          ref: 799ee3b3c7d5c72fd446acc542aaf2995c1ba859
+          ref: 4c601f587893940be76acd842ec905b1f41256eb
           path: build/mc-multiver
           persist-credentials: false
       - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961
