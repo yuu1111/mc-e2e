@@ -3,6 +3,7 @@ package dev.mce2e.runner.runtime;
 import static dev.mce2e.runner.runtime.ProcessLauncher.ModSide.CLIENT;
 import static dev.mce2e.runner.runtime.ProcessLauncher.ModSide.SERVER;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -58,12 +59,12 @@ class ProcessLauncherTest {
     }
 
     @Test
-    void forgeUsesJava17AndThePreQuickPlayServerOptions() {
+    void forgeUsesJava17AndWaitsForTheTitleScreenBeforeJoining() {
         for (String version : List.of("1.18.2", "1.19.2")) {
             var runtime = GameRuntime.fromEnvironment(Map.of("MCE2E_MINECRAFT", version));
             assertEquals("JDK17", runtime.jdkVariable());
             assertThrows(IllegalArgumentException.class, () -> runtime.validateLoader(RunnerOptions.Loader.NEOFORGE));
-            assertEquals(List.of("--server", "127.0.0.1", "--port", "54321"), runtime.joinArguments("127.0.0.1:54321"));
+            assertFalse(runtime.nativeQuickPlay());
         }
     }
 

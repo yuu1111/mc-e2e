@@ -28,6 +28,7 @@ public final class ProcessLauncher {
         GameRuntime runtime = GameRuntime.selected();
         if (!runtime.nativeQuickPlay()) {
             quickPlayWorld = null;
+            quickPlayMultiplayer = null;
         }
         installMods(options, profile.clientGameDir(), ModSide.CLIENT);
         ProcessBuilder builder;
@@ -47,7 +48,7 @@ public final class ProcessLauncher {
                 builder.command().addAll(List.of("--quickPlaySingleplayer", quickPlayWorld));
             }
             if (quickPlayMultiplayer != null && !quickPlayMultiplayer.isBlank()) {
-                builder.command().addAll(runtime.joinArguments(quickPlayMultiplayer));
+                builder.command().addAll(List.of("--quickPlayMultiplayer", quickPlayMultiplayer));
             }
         }
         builder.redirectErrorStream(true);

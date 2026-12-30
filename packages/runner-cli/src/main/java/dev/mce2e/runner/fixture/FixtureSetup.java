@@ -58,7 +58,20 @@ public final class FixtureSetup {
 
     public void setup(Path artifactsDir, Map<String, Long> timings) {
         boolean create = fixture.source() == WorldFixture.Source.NEW;
-        if (serverMode != Scenario.ServerMode.DEDICATED && (create || !GameRuntime.selected().nativeQuickPlay())) {
+        if (serverMode == Scenario.ServerMode.DEDICATED) {
+            if (!GameRuntime.selected().nativeQuickPlay()) {
+                long start = System.nanoTime();
+                waitForTitle();
+                JsonObject request = new JsonObject();
+                try {
+                    request.addProperty("port", DedicatedServerManager.gamePort(server));
+                } catch (IOException e) {
+                    throw new StepFailure(e.getMessage(), null, null, null);
+                }
+                client.postData("/world/join", request, 30_000L);
+                timings.put("fixtureWorldJoinMs", elapsedMs(start));
+            }
+        } else if (create || !GameRuntime.selected().nativeQuickPlay()) {
             long start = System.nanoTime();
             startWorld(create);
             timings.put(create ? "fixtureWorldCreateMs" : "fixtureWorldOpenMs", elapsedMs(start));
@@ -107,11 +120,15 @@ public final class FixtureSetup {
         timings.put("fixtureReportMs", elapsedMs(reportStart));
     }
 
-    private void startWorld(boolean create) {
+    private void waitForTitle() {
         JsonObject title = new JsonObject();
         title.addProperty("screen", "TitleScreen");
         title.add("overlay", JsonNull.INSTANCE);
         waitForClientState(title, 60_000L, "title screen");
+    }
+
+    private void startWorld(boolean create) {
+        waitForTitle();
         JsonObject request = new JsonObject();
         request.addProperty("worldName", fixture.worldName());
         if (!create) {

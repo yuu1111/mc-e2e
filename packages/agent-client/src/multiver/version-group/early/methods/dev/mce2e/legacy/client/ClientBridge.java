@@ -2,21 +2,34 @@ package dev.mce2e.legacy.client;
 
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
+import net.minecraft.client.gui.screens.ConnectScreen;
+import net.minecraft.client.multiplayer.ServerData;
+import net.minecraft.client.multiplayer.resolver.ServerAddress;
 
 class ClientBridge {
     private static void registerWorldRoutes(BridgeHttpServer server, Minecraft minecraft) {
         server.register("POST", "/world/create", new IntegratedWorldCreator(minecraft)::create);
         MainThreadExecutor mainThread = new MainThreadExecutor(minecraft::execute, 120_000L);
+        server.register("POST", "/world/join", request -> {
+            int port = optionalInt(request, "port", 0, 1, 65535);
+            if (port == 0) {
+                throw BridgeException.badRequest(Protocol.INVALID_REQUEST, "Missing port");
+            }
+            return mainThread.call(() -> {
+                TitleScreen title = idleTitle(minecraft);
+                String address = Protocol.HOST + ":" + port;
+                ConnectScreen.startConnecting(title, minecraft, ServerAddress.parseString(address),
+                        new ServerData(address, address, false));
+                return Map.of("connecting", true);
+            });
+        });
         server.register("POST", "/world/open", request -> {
             String name = requiredString(request, "worldName");
             if (!name.matches("[A-Za-z0-9._-]+") || name.endsWith(".")) {
                 throw BridgeException.badRequest(Protocol.INVALID_REQUEST, "Invalid worldName");
             }
             return mainThread.call(() -> {
-                if (!(minecraft.screen instanceof TitleScreen title) || minecraft.level != null
-                        || minecraft.getSingleplayerServer() != null) {
-                    throw BridgeException.conflict("WORLD_NOT_IDLE", "World loading requires an idle title screen");
-                }
+                TitleScreen title = idleTitle(minecraft);
                 Path saves = minecraft.getLevelSource().getBaseDir();
                 Path world = saves.resolve(name);
                 if (Files.isSymbolicLink(saves) || Files.isSymbolicLink(world)) {
@@ -29,6 +42,14 @@ class ClientBridge {
                 return Map.of("opened", true);
             });
         });
+    }
+
+    private static TitleScreen idleTitle(Minecraft minecraft) {
+        if (!(minecraft.screen instanceof TitleScreen title) || minecraft.getOverlay() != null
+                || minecraft.level != null || minecraft.getSingleplayerServer() != null) {
+            throw BridgeException.conflict("WORLD_NOT_IDLE", "World loading requires an idle title screen");
+        }
+        return title;
     }
 
     private static void openWorld(Minecraft minecraft, TitleScreen title, String name) {

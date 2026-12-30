@@ -4,7 +4,6 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Properties;
@@ -66,14 +65,6 @@ public enum GameRuntime {
             throw new IllegalArgumentException("Minecraft " + minecraft + " requires --loader "
                     + defaultLoader().name().toLowerCase(Locale.ROOT) + " or fabric");
         }
-    }
-
-    List<String> joinArguments(String address) {
-        if (nativeQuickPlay()) {
-            return List.of("--quickPlayMultiplayer", address);
-        }
-        int separator = address.lastIndexOf(':');
-        return List.of("--server", address.substring(0, separator), "--port", address.substring(separator + 1));
     }
 
     static void validateLaunch(boolean gradle, Path production, String flag) {
