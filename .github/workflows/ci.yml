@@ -10,7 +10,7 @@ permissions:
 jobs:
   linux:
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: ${{ matrix.track == 'bridge118' && 60 || 45 }}
     strategy:
       fail-fast: false
       matrix:
