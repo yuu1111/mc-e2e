@@ -22,14 +22,14 @@ if (java17Bridge) {
     }
 } else {
     processResources {
-        from(rootProject.file('packages/neoforge/src/multiver/version/1.21.1/resources/data/mce2e121/structure/mce2e121.empty.nbt')) {
+        from(rootProject.file('packages/loaders/forge-family/src/multiver/version/1.21.1/resources/data/mce2e121/structure/mce2e121.empty.nbt')) {
             into 'data/mce2e121/structure'
             rename { 'empty.nbt' }
         }
     }
 }
 
-def logConfig = rootProject.file('packages/fabric/log4j2.xml')
+def logConfig = rootProject.file('packages/loaders/fabric/log4j2.xml')
 def runtime = sourceSets.main.runtimeClasspath
 def launchConfig = tasks.named('generateDLIConfig').map { it.outputs.files.files.find { f -> f.name == 'launch.cfg' } }
 def output = parent.layout.buildDirectory.dir('direct/fabric')

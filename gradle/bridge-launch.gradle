@@ -1,6 +1,6 @@
 import java.nio.file.Files
 
-def loader = project.name == 'neo' ? 'neoforge' : project.name
+def loader = project.nodeLoader
 def gameJava = javaToolchains.launcherFor(java.toolchain)
 def direct = parent.layout.buildDirectory.dir('direct/' + loader)
 

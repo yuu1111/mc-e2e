@@ -1,6 +1,6 @@
-def loader = name == 'neo' ? 'neoforge' : name
-def java17Bridge = project.java17Bridge
-if (java17Bridge) {
+def loader = project.nodeLoader
+def legacyForgeNode = project.hasProperty('nodeLegacyForge')
+if (legacyForgeNode) {
     apply plugin: 'net.neoforged.moddev.legacyforge'
 
     legacyForge {
@@ -53,9 +53,9 @@ if (java17Bridge) {
         doLast {
             def quote = { String s -> groovy.json.JsonOutput.toJson(s.replace('\\', '/')) }
             def lines = vm.get().asFile.readLines('UTF-8') + modArgs.collect(quote)
-            lines += [java17Bridge ? '-Dfile.encoding=UTF-8' : '-Dneoforge.enableGameTest=true', '-classpath', quote(runtime.asPath), main.get()]
+            lines += [legacyForgeNode ? '-Dfile.encoding=UTF-8' : '-Dneoforge.enableGameTest=true', '-classpath', quote(runtime.asPath), main.get()]
             lines += args.get().asFile.readLines('UTF-8')
-            if (java17Bridge && side == 'client') lines += ['--username', 'Mce2eDev', '--uuid', '00000000-0000-4000-8000-000000000009']
+            if (legacyForgeNode && side == 'client') lines += ['--username', 'Mce2eDev', '--uuid', '00000000-0000-4000-8000-000000000009']
             output.get().asFile.setText(lines.join('\n') + '\n', 'UTF-8')
         }
     }
@@ -64,7 +64,7 @@ if (java17Bridge) {
 
 apply from: rootProject.file('gradle/bridge-launch.gradle')
 
-if (java17Bridge) {
+if (legacyForgeNode) {
     def modClasses = sourceSets.main.output.files.collect { 'mce2e120%%' + it.absolutePath }.join(File.pathSeparator)
     def modFile = parent.layout.buildDirectory.file("direct/${loader}/mod-classes.txt")
     def recordMods = tasks.register('recordModClasses') {

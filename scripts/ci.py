@@ -1,6 +1,5 @@
 import argparse
 import hashlib
-import importlib
 import json
 import os
 import shlex
@@ -9,7 +8,11 @@ import sys
 import tempfile
 from pathlib import Path
 
-production = importlib.import_module("prepare-production")
+if __package__:
+    from .production import releases as production
+else:
+    from production import releases as production
+
 GRADLE = ("./gradlew", "--no-daemon")
 XVFB = ("xvfb-run", "-a")
 PYTHON = sys.executable
@@ -52,12 +55,11 @@ def build_bridge(release):
 
 
 def build_main():
-    run(PYTHON, "scripts/check-mojang.py", "--warn-on-revision")
+    run(PYTHON, "-m", "scripts.production.check_mojang", "--warn-on-revision")
     run(*GRADLE, "verifyAll", "build", "test", ":packages:runner-cli:runnerJar")
     run(PYTHON, "-m", "compileall", "-q", "scripts")
-    for test in ("trace", "prepare-production", "check-mojang", "drive-jei-mekanism", "ci"):
-        run(PYTHON, f"scripts/test-{test}.py")
-    run(PYTHON, "scripts/generate-preset-suites.py", "--server", "dedicated")
+    run(PYTHON, "-m", "unittest", "discover", "-s", "scripts/tests")
+    run(PYTHON, "-m", "scripts.generate_preset_suites", "--server", "dedicated")
 
 
 def install_rendering_tools():
@@ -107,7 +109,7 @@ def check_saved_world(runner, loader, prefix, env):
         run(*client, "--scenario", str(scenario), "--run-id", f"{prefix}-{loader}-reopen", env=env)
         if save_hashes(Path(save)) != original:
             raise RuntimeError(f"run modified the source template: {save}")
-        run(*XVFB, PYTHON, "scripts/check-drive120.py", "--loader", loader,
+        run(*XVFB, PYTHON, "-m", "scripts.drive.check_drive", "--minecraft", env["MCE2E_MINECRAFT"], "--loader", loader,
             "--mode", "integrated", "--saved-fixture", str(fixture), env=env)
         if save_hashes(Path(save)) != original:
             raise RuntimeError(f"drive modified the source template: {save}")
@@ -129,8 +131,8 @@ def check_bridge(runner, release):
         ), env)
         run(*XVFB, "java", "-jar", runner, "run-suite", "--loader", loader, "--headless",
             "--suite", "packages/scenario/1.20.1/suite.json", "--run-id", f"{prefix}-{loader}-suite", env=env)
-        run(*XVFB, PYTHON, "scripts/check-drive120.py", "--loader", loader, env=env)
-    run(PYTHON, "scripts/check-production.py", "--minecraft", mc)
+        run(*XVFB, PYTHON, "-m", "scripts.drive.check_drive", "--minecraft", mc, "--loader", loader, env=env)
+    run(PYTHON, "-m", "scripts.production.check_production", "--minecraft", mc)
 
 
 def check_main(runner):
@@ -152,7 +154,7 @@ def check_main(runner):
             "1.21.1/packs-integrated", "1.21.1/packs-dedicated", "1.21.1/render-menu",
             "examples/test-mod/machine-integrated",
         ), opengl)
-    run(PYTHON, "scripts/check-production.py", "--minecraft", "26.4.1", "1.21.1", env=production_env)
+    run(PYTHON, "-m", "scripts.production.check_production", "--minecraft", "26.4.1", "1.21.1", env=production_env)
 
 
 def main():

@@ -173,8 +173,8 @@ class RunnerOptionsTest {
 
     private Path createRepo() throws Exception {
         Files.writeString(tempDir.resolve("settings.gradle"), "rootProject.name = 'test'\n");
-        Files.createDirectories(tempDir.resolve("packages/agent-client"));
-        Files.createDirectories(tempDir.resolve("packages/fabric"));
+        Files.createDirectories(tempDir.resolve("packages/agents/agent-client"));
+        Files.createDirectories(tempDir.resolve("packages/loaders/fabric"));
         Files.writeString(tempDir.resolve("gradlew"), "#!/bin/sh\n");
         return tempDir;
     }

@@ -21,10 +21,10 @@ class BuildFreshnessTest {
 
     @Test
     void clientChangesLeaveServerFreshButServerChangesAffectBoth() throws IOException {
-        Path client = write("packages/agent-client/src/multiver/main/java/Client.java", "class A {}");
+        Path client = write("packages/agents/agent-client/src/multiver/main/java/Client.java", "class A {}");
         record("client");
         record("server");
-        write("packages/agent-client/src/test/java/Test.java", "class Test {}");
+        write("packages/agents/agent-client/src/test/java/Test.java", "class Test {}");
         write("src/Old.java", "class Old {}");
         assertEquals("", warnings("client"));
 
@@ -33,13 +33,13 @@ class BuildFreshnessTest {
         assertEquals("", warnings("server"));
 
         record("client");
-        write("packages/agent-server/src/multiver/main/resources/config.json", "{}");
+        write("packages/agents/agent-server/src/multiver/main/resources/config.json", "{}");
         assertStale("client");
         assertStale("server");
 
         record("client");
         record("server");
-        write("packages/test-mod/src/multiver/main/java/MachineState.java", "class MachineState {}");
+        write("packages/support/test-mod/src/multiver/main/java/MachineState.java", "class MachineState {}");
         assertStale("client");
         assertStale("server");
     }
@@ -85,7 +85,7 @@ class BuildFreshnessTest {
 
     @Test
     void fabricTracksBothLaunchFilesAndSharedSources() throws IOException {
-        var path = "packages/fabric/build/direct/";
+        var path = "packages/loaders/fabric/build/direct/";
         var agent = write("lib/fabric.jar", "agent");
         String args = "\"-Dfabric.addMods=" + agent + "\"\n-classpath\n\"classes\"\n";
         write(path + "client.args", args);
@@ -99,7 +99,7 @@ class BuildFreshnessTest {
         Files.writeString(agent, "updated");
         assertStale("fabric");
         BuildFreshness.main(record);
-        write("packages/agent-client/src/main/java/Client.java", "class Client {}");
+        write("packages/agents/agent-client/src/main/java/Client.java", "class Client {}");
         assertStale("fabric");
     }
 
@@ -113,13 +113,13 @@ class BuildFreshnessTest {
         String[] record = {root.toString(), target, root.resolve(path + "inputs.sha256").toString()};
         BuildFreshness.main(record);
         assertEquals("", warnings(target));
-        write("packages/fabric/src/multiver/version-group/java17/java/Mod.java", "class Mod {}");
+        write("packages/loaders/fabric/src/multiver/version-group/java17/java/Mod.java", "class Mod {}");
         assertStale(target);
         BuildFreshness.main(record);
-        write("packages/connect/src/multiver/version-group/early/methods/ConnectMixin.java", "class ConnectMixin {}");
+        write("packages/agents/connect/src/multiver/version-group/early/methods/ConnectMixin.java", "class ConnectMixin {}");
         assertStale(target);
         BuildFreshness.main(record);
-        write("packages/neoforge/src/multiver/version-group/java17/resources/"
+        write("packages/loaders/forge-family/src/multiver/version-group/java17/resources/"
                 + "data/mce2e120/structures/mce2e120.empty.nbt", "nbt");
         assertStale(target);
     }
@@ -149,7 +149,7 @@ class BuildFreshnessTest {
         Path jar = root.resolve("lib/dependency.jar");
         if (Files.notExists(jar)) write("lib/dependency.jar", "jar");
         String classpath = root.resolve("classes") + File.pathSeparator + jar;
-        Path args = write("packages/agent-" + side + "/build/direct/launch.args",
+        Path args = write("packages/agents/agent-" + side + "/build/direct/launch.args",
                 "-classpath\n\"" + classpath.replace("\\", "\\\\") + "\"\nMain\n");
         BuildFreshness.main(new String[] {root.toString(), side, args.resolveSibling("inputs.sha256").toString()});
         return args;

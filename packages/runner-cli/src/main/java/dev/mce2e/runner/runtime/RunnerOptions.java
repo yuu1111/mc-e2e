@@ -62,7 +62,7 @@ public record RunnerOptions(
                         && Files.isRegularFile(root.resolve("gradle/legacy.gradle"));
             }
             return Files.isRegularFile(root.resolve("settings.gradle"))
-                    && Files.isDirectory(root.resolve(this == FABRIC ? "packages/fabric" : "packages/agent-client"));
+                    && Files.isDirectory(root.resolve(this == FABRIC ? "packages/loaders/fabric" : "packages/agents/agent-client"));
         }
     }
 
@@ -236,10 +236,10 @@ public record RunnerOptions(
             return List.of(runtime.bridgeJar(repoRoot, loader, version));
         }
         if (loader == Loader.FABRIC) {
-            return List.of(repoRoot.resolve("packages/fabric/build/libs/mce2e-fabric-" + version + ".jar"));
+            return List.of(repoRoot.resolve("packages/loaders/fabric/build/libs/mce2e-fabric-" + version + ".jar"));
         }
         return (client ? List.of("client", "server") : List.of("server")).stream().map(side -> repoRoot.resolve(
-                "packages/agent-" + side + "/build/libs/mce2e-" + side + "-" + version + ".jar")).toList();
+                "packages/agents/agent-" + side + "/build/libs/mce2e-" + side + "-" + version + ".jar")).toList();
     }
 
     Path testModJar(boolean client) throws IOException {
@@ -251,8 +251,8 @@ public record RunnerOptions(
             return runtime.bridgeTestJar(repoRoot, loader, (client ? productionClient : productionServer) != null);
         }
         return repoRoot.resolve(loader == Loader.FABRIC
-                ? "packages/fabric/build/libs/mce2e-test-fabric-" + modVersion() + ".jar"
-                : "packages/test-mod/build/libs/mce2e-test.jar");
+                ? "packages/loaders/fabric/build/libs/mce2e-test-fabric-" + modVersion() + ".jar"
+                : "packages/support/test-mod/build/libs/mce2e-test.jar");
     }
 
     public void requireServerMode(boolean dedicated) {
@@ -296,7 +296,7 @@ public record RunnerOptions(
         if (runtime != GameRuntime.CURRENT) {
             protectInput(runtime.bridgeDirect(repoRoot));
         } else if (loader == Loader.FABRIC) {
-            protectInput(repoRoot.resolve("packages/fabric/build/direct"));
+            protectInput(repoRoot.resolve("packages/loaders/fabric/build/direct"));
         }
         if (templateOutput != null) {
             protectInput(templateRoot().resolve(templateOutput));

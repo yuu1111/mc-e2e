@@ -52,22 +52,22 @@ final class BuildFreshness {
             return root.resolve(".multiver/legacy/" + side.substring(0, separator) + "/build/direct")
                     .resolve(side.substring(separator + 1));
         }
-        String module = side.equals("fabric") ? "fabric" : "agent-" + side;
+        String module = side.equals("fabric") ? "loaders/fabric" : "agents/agent-" + side;
         return root.resolve("packages/" + module + "/build/direct");
     }
 
     private static String fingerprint(Path root, String target) throws IOException {
         List<String> modules = switch (target) {
-            case "client" -> List.of("protocol", "agent-server", "agent-client", "test-mod");
-            case "fabric" -> List.of("protocol", "agent-server", "agent-client", "fabric", "test-mod");
-            case "server" -> List.of("protocol", "agent-server", "test-mod");
+            case "client" -> List.of("protocol", "agents/agent-server", "agents/agent-client", "support/test-mod");
+            case "fabric" -> List.of("protocol", "agents/agent-server", "agents/agent-client", "loaders/fabric", "support/test-mod");
+            case "server" -> List.of("protocol", "agents/agent-server", "support/test-mod");
             case "runner" -> List.of("protocol", "scenario", "runner-cli");
             case "1.18.2/forge", "1.19.2/forge", "1.20.1/neoforge", "1.21.1/neoforge" ->
-                    List.of("protocol", "agent-client", "agent-server", "neoforge", "connect", "test-mod");
+                    List.of("protocol", "agents/agent-client", "agents/agent-server", "loaders/forge-family", "agents/connect", "support/test-mod");
             case "1.18.2/fabric", "1.19.2/fabric" ->
-                    List.of("protocol", "agent-client", "agent-server", "fabric", "neoforge", "connect", "test-mod");
+                    List.of("protocol", "agents/agent-client", "agents/agent-server", "loaders/fabric", "loaders/forge-family", "agents/connect", "support/test-mod");
             case "1.20.1/fabric", "1.21.1/fabric" ->
-                    List.of("protocol", "agent-client", "agent-server", "fabric", "neoforge", "test-mod");
+                    List.of("protocol", "agents/agent-client", "agents/agent-server", "loaders/fabric", "loaders/forge-family", "support/test-mod");
             default -> throw new IllegalArgumentException("Unknown build target");
         };
         MessageDigest digest = sha256();
@@ -83,15 +83,15 @@ final class BuildFreshness {
         if (!target.equals("runner")) {
             digest.update(root.toRealPath().toString().getBytes(UTF_8));
             if (target.equals("fabric")) {
-                include(digest, root, "packages/fabric/src/testMod");
-                include(digest, root, "packages/fabric/log4j2.xml");
+                include(digest, root, "packages/loaders/fabric/src/testMod");
+                include(digest, root, "packages/loaders/fabric/log4j2.xml");
             }
             boolean bridge = target.contains("/");
             if (bridge) {
-                include(digest, root, "packages/test-mod/src/version");
-                include(digest, root, "packages/test-mod/src/node");
+                include(digest, root, "packages/support/test-mod/src/version");
+                include(digest, root, "packages/support/test-mod/src/node");
                 if (target.endsWith("/fabric")) {
-                    include(digest, root, "packages/fabric/log4j2.xml");
+                    include(digest, root, "packages/loaders/fabric/log4j2.xml");
                     include(digest, root, root.relativize(direct(root, target)).resolve("launch.cfg").toString());
                 } else if (target.equals("1.20.1/neoforge") || target.endsWith("/forge")) {
                     include(digest, root, root.relativize(direct(root, target)).resolve("mod-classes.txt").toString());

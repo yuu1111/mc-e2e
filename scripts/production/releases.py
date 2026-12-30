@@ -1,0 +1,125 @@
+import os
+from pathlib import Path
+from typing import NamedTuple
+
+REPO = Path(__file__).resolve().parents[2]
+MULTIVER = Path(os.environ.get("ORG_GRADLE_PROJECT_multiverRoot", REPO.parent / "mc-multiver"))
+CATALOG = MULTIVER / "packages/plugin/src/main/resources/io/github/yuu1111/mcmultiver/minecraft.properties"
+VERSIONS = dict(line.strip().split("=", 1) for line in CATALOG.read_text(encoding="utf-8").splitlines()
+                if line.strip() and not line.lstrip().startswith(("#", "!")))
+FABRIC_LOADER = VERSIONS["fabric.loader"]
+FABRIC_MAVEN = "https://maven.fabricmc.net/"
+FABRIC_LOADER_SHA256 = "d0c5a082e07410aaff9de7ab196aa6b4236002870f9ba3ad5c1260fcce5110ad"
+
+
+class Release(NamedTuple):
+    minecraft: str
+    base_sha1: str
+    installer_sha256: str
+    profile_sha1: str
+    api_sha256: str
+    fabric_profile_sha256: str
+    server_profile_sha256: str
+    intermediary_sha256: str = ""
+    api_distribution: str = ""
+
+    @property
+    def java(self) -> int:
+        return int(VERSIONS[f"{self.minecraft}.java"])
+
+    @property
+    def fabric_api(self) -> str:
+        return VERSIONS[f"{self.minecraft}.fabricApi"]
+
+    @property
+    def forge_loader(self) -> str:
+        return VERSIONS[f"{self.minecraft}.forgeLoader"]
+
+    @property
+    def loaders(self) -> tuple[str, str]:
+        return self.forge_loader, "fabric"
+
+    @property
+    def forge_project(self) -> str:
+        return "neo" if self.forge_loader == "neoforge" else self.forge_loader
+
+    @property
+    def module(self) -> list[str]:
+        return VERSIONS[f"{self.minecraft}.forgeModule"].split(":")
+
+    @property
+    def group_path(self) -> str:
+        return self.module[0].replace(".", "/")
+
+    @property
+    def forge_version(self) -> str:
+        return self.module[2]
+
+    @property
+    def forge_artifact(self) -> str:
+        return self.module[1]
+
+    @property
+    def forge_profile(self) -> str:
+        if self.forge_artifact == "forge":
+            return self.forge_version.replace("-", "-forge-", 1)
+        return f"neoforge-{self.forge_version}"
+
+    def root(self, loader: str) -> Path:
+        suffix = "-fabric" if loader == "fabric" else ""
+        if self.minecraft != CURRENT.minecraft:
+            suffix += "-" + self.minecraft
+        return REPO / "artifacts" / ("production" + suffix)
+
+
+CURRENT = Release(
+    "26.4.1", "9e644161ef390571bf01f72f722d6a428aedbbfd",
+    "48b18a9dc94dc87e201bd9b8f3db4207efe09640c05c321e8ce7d0b87014c2df",
+    "c4f0965ecef9d202ce82988584403706596d8d9c",
+    "f12968c58ba86ada3840f3cab59db7e695974498b7aa85f7b8c759201a1f977b",
+    "f1584f648c8beba6409d19561a64696b9452a6f085383edaaaaf54d6ab714621",
+    "266f2ab087116e4e40e4bffb984711503d3eafd84e41dd33a3e6b23e1a59ff66",
+)
+LEGACY = Release(
+    "1.21.1", "46a0d7e24a0c94496e0390bbe6e6c416d1ee16be",
+    "055acc0e97ab089923f47359a3d1395e11a5e571fe152ace0af1f27745d3696c",
+    "733647e2fa285d4960626d09bb75fb2749810683",
+    "45eaea339da225d036151f1781566fd57359679f565e4677e040e448617db86d",
+    "700c0bd619805246f3146c7cccbcae6e822f403e45cea99ece1b4e65812128b4",
+    "d0fc7f7b42d492260bc247e87d5f989b5ee1c6dc01dad44a2c418fe36c372e8f",
+    "6059157dfb4a536ec151697004f74f6004b7d346b289c2f89849e0e585aa36fa",
+)
+BRIDGE120 = Release(
+    "1.20.1", "1b7bc59c96a8f0461b9adc15cbe7d3985b2d6004",
+    "c1ea1c3be532c4444004efd7f9cc71e1590d010ff44845b93effba61e3bd1526",
+    "18e149830d498b5137259861e07c0c87f69a85f1",
+    "a3800ddf4f17e659702a3dd3df7cf8422d7362be257bbe56770b530487f682ca",
+    "df9679415b86b7ba669c07a7049f835333e19d1dc3ac7042f6d5aa82b4353f23",
+    "ea99befee8c5a8552893e50ed7dfc6be4539e50a713059fc3fc025645eb7f3a9",
+    "caa3fd87dd353fc826a109a2d16f886d6519b47422e3a77cfa0ba8be5829a21e",
+)
+BRIDGE119 = Release(
+    "1.19.2", "9ffd2bd611f007a11d9f1429f74b3d01bb8e84eb",
+    "4869e60456321e99eb5120ae39171c382c27a05858cdfd4b90ff123e3750e681",
+    "d1a543f2917ce6335c5d91724c3addc4ed008d7f",
+    "0fc62744a38f629fe0840893713e6a111ed1263719f93e499c990688811824ec",
+    "84c06f6416ee0edbff26908d65ffd654cacc9eff3ac37b7144f093c80e9c082f",
+    "2396edfc28ac8a80cbb9fa6f6fb86e8d4c0127a9833867712e237c288729f803",
+    "a98525d120f1fca94c224253ebf6f0206a0e401f1797139c40977cc6bdf58e07",
+)
+BRIDGE118 = Release(
+    "1.18.2", "1a561f13f2d007d968f01636e726bbb5aabbf01f",
+    "dcff493f6c2212bdf6ae087f98029cd317a79759ab1009dce23e63e7dba0e216",
+    "42f08586622d91cd9e0c5613bb4118ebb9099038",
+    "6f822fb5aa481b4a6c1cfb8612bbfecc62a58e69d2c792f61a0eafa580e75999",
+    "2cfff2b3a7543bccc30196918c71c97f6980f920783da150a4c192646fc579fd",
+    "afbf434b74088e550e38691265f28431279cd8a13aa0ba9cb5512c9e96e2743e",
+    "c81ff5f544881baa84eb5b04720805bb9fed40494715688fc881655cdf4b352e",
+    # The Maven aggregate lacks the nested runtime modules on this release.
+    api_distribution="https://cdn.modrinth.com/data/P7dR8mSH/versions/qk28POfr/",
+)
+BRIDGES = {"bridge120": BRIDGE120, "bridge119": BRIDGE119, "bridge118": BRIDGE118}
+
+
+def releases() -> dict[str, Release]:
+    return {release.minecraft: release for release in (CURRENT, LEGACY, BRIDGE120, BRIDGE119, BRIDGE118)}

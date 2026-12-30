@@ -84,7 +84,7 @@ class ProcessLauncherTest {
 
     @Test
     void missingLegacyArgumentsNeverFallBackToCurrentOrAnotherLoader() throws Exception {
-        Path current = Files.createDirectories(tempDir.resolve("packages/fabric/build/direct"));
+        Path current = Files.createDirectories(tempDir.resolve("packages/loaders/fabric/build/direct"));
         for (var loader : List.of(RunnerOptions.Loader.NEOFORGE, RunnerOptions.Loader.FABRIC)) {
             String folder = loader == RunnerOptions.Loader.FABRIC ? "fabric" : "neoforge";
             Path dir = Files.createDirectories(tempDir.resolve(".multiver/legacy/1.21.1/build/direct").resolve(folder));
@@ -158,7 +158,7 @@ class ProcessLauncherTest {
         Files.createFile(root.resolve("gradlew"));
         Files.writeString(root.resolve("gradle.properties"), "mod_version=7.8.9");
         Path scenario = Files.writeString(root.resolve("scenario.json"), "{}");
-        Path build = root.resolve("packages/fabric/build");
+        Path build = root.resolve("packages/loaders/fabric/build");
         Path direct = Files.createDirectories(build.resolve("direct"));
         Path jar = Files.createDirectories(build.resolve("libs")).resolve("mce2e-test-fabric-7.8.9.jar");
         Files.writeString(jar, "test mod");
@@ -187,7 +187,7 @@ class ProcessLauncherTest {
         Files.createFile(tempDir.resolve("settings.gradle"));
         Files.createFile(tempDir.resolve("gradlew"));
         Files.writeString(tempDir.resolve("gradle.properties"), "mod_version=4.5.6");
-        Path libs = Files.createDirectories(tempDir.resolve("packages/fabric/build/libs"));
+        Path libs = Files.createDirectories(tempDir.resolve("packages/loaders/fabric/build/libs"));
         Path file = Files.writeString(tempDir.resolve("scenario.json"), "{}");
         var profile = ProfileManager.prepare(tempDir.resolve("game"), ProfileManager.defaultProfile());
         var gradle = RunnerOptions.parse(new String[]{"run", "--loader", "fabric", "--gradle-launch",
@@ -204,15 +204,15 @@ class ProcessLauncherTest {
     void productionServerUsesItsOwnArgumentFileAndOnlyServerJars() throws Exception {
         Files.createFile(tempDir.resolve("settings.gradle"));
         Files.createFile(tempDir.resolve("gradlew"));
-        Files.createDirectories(tempDir.resolve("packages/agent-client"));
+        Files.createDirectories(tempDir.resolve("packages/agents/agent-client"));
         Files.writeString(tempDir.resolve("gradle.properties"), "mod_version=1.2.3");
         Path suite = Files.writeString(tempDir.resolve("suite.json"), "{}");
         Path classes = Path.of(ArgumentPrinter.class.getProtectionDomain().getCodeSource().getLocation().toURI());
         Path args = Files.writeString(tempDir.resolve("server args.txt"), "-cp \"" + classes.toString().replace('\\', '/')
                     + "\" " + ArgumentPrinter.class.getName() + " distribution");
-        Path jar = Files.createDirectories(tempDir.resolve("packages/agent-server/build/libs")).resolve("mce2e-server-1.2.3.jar");
+        Path jar = Files.createDirectories(tempDir.resolve("packages/agents/agent-server/build/libs")).resolve("mce2e-server-1.2.3.jar");
         Files.writeString(jar, "server");
-        Files.writeString(Files.createDirectories(tempDir.resolve("packages/test-mod/build/libs")).resolve("mce2e-test.jar"), "fixture");
+        Files.writeString(Files.createDirectories(tempDir.resolve("packages/support/test-mod/build/libs")).resolve("mce2e-test.jar"), "fixture");
         var options = RunnerOptions.parse(new String[]{"run-suite", "--suite", suite.toString(), "--repo-root", tempDir.toString(),
                 "--production-server", args.toString(), "--test-mod"});
         assertEquals("direct", options.launchMode(false));
@@ -236,7 +236,7 @@ class ProcessLauncherTest {
     @Test
     void buildsClientCommandWithProfileProperties() throws Exception {
         Files.writeString(tempDir.resolve("settings.gradle"), "rootProject.name = 'test'\n");
-        Files.createDirectories(tempDir.resolve("packages/agent-client"));
+        Files.createDirectories(tempDir.resolve("packages/agents/agent-client"));
         Files.writeString(tempDir.resolve("gradlew"), "#!/bin/sh\n");
         Path scenario = tempDir.resolve("scenario.json");
         Files.writeString(scenario, "{}");

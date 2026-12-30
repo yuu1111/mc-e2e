@@ -23,13 +23,10 @@ application {
 def catalog = new File(gradle.includedBuild('mc-multiver').projectDir,
         'packages/plugin/src/main/resources/io/github/yuu1111/mcmultiver/minecraft.properties')
 def nodeVersions = [:]
-[neoforge: ['agent-client', '1.21.1:neo', '1.20.1:neo'],
- forge: ['1.19.2:forge', '1.18.2:forge'],
- fabric: ['fabric', '1.21.1:fabric', '1.20.1:fabric', '1.19.2:fabric', '1.18.2:fabric']].each { loader, paths ->
-    paths.each { path ->
-        def mod = project(":packages:${path}")
-        nodeVersions["mce2e.${mod.nodeMinecraft}.${loader}".toString()] = mod.nodeDependency
-    }
+rootProject.subprojects.findAll { it.hasProperty('nodeMinecraft') }.each { mod ->
+    def key = "mce2e.${mod.nodeMinecraft}.${mod.nodeLoader}".toString()
+    def previous = nodeVersions.put(key, mod.nodeDependency)
+    if (previous != null && previous != mod.nodeDependency) throw new GradleException("Conflicting dependencies for ${key}")
 }
 
 test {
@@ -39,7 +36,7 @@ test {
     useJUnitPlatform()
     systemProperty "mce2e.root", rootProject.projectDir.absolutePath
     inputs.dir(rootProject.file("packages/scenario/examples"))
-    inputs.files(rootProject.files("scripts/prepare-production.py", "scripts/fetch-mods.py",
+    inputs.files(rootProject.files("scripts/production/releases.py", "scripts/external/fetch_mods.py",
         "gradle.properties", "README.md", "LICENSE",
         "packages/runner-cli/src/main/java/dev/mce2e/runner/runtime/RunnerOptions.java"))
 }

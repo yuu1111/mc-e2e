@@ -64,7 +64,7 @@ class DriveTest {
     @Test
     void fabricStartRejectsConflictingLaunchesBeforeCreatingSessionAndLooksForFabricArguments() throws Exception {
         Files.createFile(root.resolve("settings.gradle"));
-        Files.createDirectories(root.resolve("packages/fabric"));
+        Files.createDirectories(root.resolve("packages/loaders/fabric"));
         var invalid = run(2, "start", "--loader", "fabric", "--gradle-launch",
                 "--production-client", root.resolve("settings.gradle").toString(), "--run-id", "session");
         assertTrue(invalid.get("message").getAsString().contains("--gradle-launch"));
@@ -122,7 +122,7 @@ class DriveTest {
 
     @Test
     void fabricDevelopmentLaunchesAreIndependentSessions() throws Exception {
-        Path base = root.resolve("packages/fabric/run");
+        Path base = root.resolve("packages/loaders/fabric/run");
         open(base.resolve("client"), "fabric");
         assertEquals("fabric", run(0, "state").get("screen").getAsString());
         Path game = Files.createDirectories(base.resolve("server"));
@@ -133,7 +133,7 @@ class DriveTest {
         servers.add(server);
         assertEquals(2, run(0, "list").getAsJsonArray("sessions").size());
         assertTrue(run(1, "state").get("message").getAsString().contains("Multiple"));
-        assertTrue(run(0, "state", "--profile", "packages/fabric/run/server").get("dedicated").getAsBoolean());
+        assertTrue(run(0, "state", "--profile", "packages/loaders/fabric/run/server").get("dedicated").getAsBoolean());
     }
 
     @Test

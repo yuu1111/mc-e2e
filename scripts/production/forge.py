@@ -1,0 +1,116 @@
+import json
+import os
+import subprocess
+import urllib.request
+from pathlib import Path
+from zipfile import ZipFile
+
+from . import releases
+from .common import (
+    client_artifacts,
+    fetch,
+    game_manifest,
+    verify,
+    write_launch,
+    write_server,
+)
+from .releases import VERSIONS, Release
+
+
+def forge_installer(root: Path, release: Release) -> Path:
+    jar = root / f"{release.forge_artifact}-{release.forge_version}-installer.jar"
+    repo = VERSIONS[f"{release.forge_loader}.repository"].rstrip("/")
+    url = f"{repo}/{release.group_path}/{release.forge_artifact}/{release.forge_version}/{jar.name}"
+    fetch(
+        jar,
+        urllib.request.Request(url, headers={"User-Agent": "mc-e2e/1.0 (+https://github.com/yuu1111/mc-e2e)"}),
+        release.installer_sha256,
+        "sha256",
+    )
+    return jar
+
+
+def install(java: Path, release: Release, root: Path, side: str = "client") -> None:
+    target = root / side
+    target.mkdir(parents=True, exist_ok=True)
+    installer = forge_installer(root, release)
+    if side == "client":
+        (target / "launcher_profiles.json").write_text('{"profiles":{}}\n', encoding="utf-8")
+    env = os.environ.copy()
+    for key in ("HOME", "APPDATA", "LOCALAPPDATA", "USERPROFILE"):
+        env[key] = str(root)
+    for key in ("JAVA_TOOL_OPTIONS", "JDK_JAVA_OPTIONS", "_JAVA_OPTIONS"):
+        env.pop(key, None)
+    log, err = root / f"install-{side}.log", root / f"install-{side}.err"
+    with log.open("wb") as stdout, err.open("wb") as stderr:
+        result = subprocess.run(
+            [java, "-Duser.home=.", "-jar", installer, "--install" + side.capitalize(), side],
+            cwd=root, env=env, stdout=stdout, stderr=stderr, check=False,
+        )
+    if result.returncode:
+        raise RuntimeError(f"{release.forge_loader} installation failed; see {log} and {err}")
+
+
+def prepare_forge_server(java: Path, system: str, release: Release) -> None:
+    root = release.root(release.forge_loader)
+    libraries = root / "server/libraries"
+    platform_args = "win_args.txt" if system == "windows" else "unix_args.txt"
+    neo = libraries / release.group_path / release.forge_artifact / release.forge_version
+    name = f"{release.forge_artifact}-{release.forge_version}"
+    if not (neo / platform_args).exists():
+        install(java, release, root, "server")
+    with ZipFile(forge_installer(root, release)) as installer:
+        template = installer.read("data/" + platform_args).decode("utf-8")
+    patched = (neo / f"{name}-server.jar" if release != releases.CURRENT else
+               libraries / release.group_path / "minecraft-server-patched" / release.forge_version /
+               f"minecraft-server-patched-{release.forge_version}.jar")
+    for jar in (patched, neo / f"{name}-universal.jar"):
+        if not jar.is_file():
+            raise ValueError(f"Missing installed {jar}")
+    args = [f"-D{release.forge_artifact}.enableGameTest=true"] if release != releases.CURRENT else []
+    for arg in template.split():
+        if arg == "-DlibraryDirectory=libraries":
+            arg = "-DlibraryDirectory=" + libraries.as_posix()
+        elif "libraries/" in arg:
+            prefix, sep, value = arg.rpartition("=")
+            paths = [root / "server" / p for p in value.split(os.pathsep)]
+            for path in paths:
+                if not path.is_file():
+                    raise ValueError(f"Missing installed {path}")
+            arg = prefix + sep + os.pathsep.join(path.as_posix() for path in paths)
+        args.append(arg)
+    write_server(root, args)
+
+
+def prepare_forge_client(java: Path, system: str, release: Release) -> None:
+    root = release.root(release.forge_loader)
+    client = root / "client"
+    libraries = client / "libraries"
+    neo = release.forge_profile
+    client.mkdir(parents=True, exist_ok=True)
+    vanilla = client / "versions" / release.minecraft / f"{release.minecraft}.json"
+    jar = vanilla.with_suffix(".jar")
+    profile = client / "versions" / neo / f"{neo}.json"
+    if not profile.exists():
+        install(java, release, root)
+    verify(profile, release.profile_sha1)
+    base = game_manifest(root, release)
+    loader = json.loads(profile.read_bytes())
+    verify(jar, base["downloads"]["client"]["sha1"])
+    patched = (release.forge_artifact, "-client") if release != releases.CURRENT else ("minecraft-client-patched", "")
+    for artifact, suffix in (patched, (release.forge_artifact, "-universal")):
+        folder = libraries / release.group_path / artifact / release.forge_version
+        if not (folder / f"{artifact}-{release.forge_version}{suffix}.jar").is_file():
+            raise ValueError(f"Missing installed {artifact}")
+
+    paths = []
+    for download in client_artifacts(loader["libraries"] + base["libraries"], system):
+        path = libraries / download["path"]
+        fetch(path, download.get("url", ""), download["sha1"])
+        paths.append(path.as_posix())
+    jvm = [arg.replace("${library_directory}", libraries.as_posix())
+              .replace("${classpath_separator}", os.pathsep)
+              .replace("${version_name}", release.minecraft) for arg in loader["arguments"]["jvm"]]
+    if release.forge_artifact == "forge":
+        jvm.append("-Dforge.enableGameTest=true")
+    write_launch(root, base["assetIndex"], loader, paths, jar, jvm, neo, release)

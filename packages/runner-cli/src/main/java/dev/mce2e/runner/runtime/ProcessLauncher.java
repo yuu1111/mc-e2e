@@ -204,8 +204,8 @@ public final class ProcessLauncher {
             return builder;
         }
         boolean fabric = options.loader() == RunnerOptions.Loader.FABRIC;
-        Path args = root.resolve(fabric ? "packages/fabric/build/direct/" + side + ".args"
-                : "packages/agent-" + side + "/build/direct/launch.args");
+        Path args = root.resolve(fabric ? "packages/loaders/fabric/build/direct/" + side + ".args"
+                : "packages/agents/agent-" + side + "/build/direct/launch.args");
         if (!Files.isRegularFile(args) || Files.size(args) == 0) {
             if (fabric) {
                 throw new IOException("Missing Fabric " + side + " launch arguments: " + root.relativize(args));

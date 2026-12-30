@@ -37,8 +37,8 @@ record DriveSession(String profile, Endpoint client, Endpoint server, boolean de
                 }
             }
             for (String side : List.of("client", "server")) {
-                for (Path game : List.of(root.resolve("packages/agent-" + side + "/run"),
-                        root.resolve("packages/fabric/run/" + side))) {
+                for (Path game : List.of(root.resolve("packages/agents/agent-" + side + "/run"),
+                        root.resolve("packages/loaders/fabric/run/" + side))) {
                     add(found, root, game, game, game);
                 }
             }

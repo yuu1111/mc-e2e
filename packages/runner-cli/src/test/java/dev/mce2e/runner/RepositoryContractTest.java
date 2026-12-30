@@ -33,7 +33,7 @@ class RepositoryContractTest {
         }
         assertEquals(properties.getProperty("fabric_loader"), catalog.getProperty("fabric.loader"));
         var releases = Pattern.compile("(?m)^(CURRENT|LEGACY|BRIDGE[0-9]+) = Release[(]\\s*\"([^\"]+)\"")
-                .matcher(read(ROOT.resolve("scripts/prepare-production.py")));
+                .matcher(read(ROOT.resolve("scripts/production/releases.py")));
         var versions = new java.util.HashSet<String>();
         while (releases.find()) {
             String mc = releases.group(2);
@@ -49,10 +49,10 @@ class RepositoryContractTest {
     }
 
     @Test
-    void externalModDownloadsPinSevenArtifactsBySha256() throws IOException {
+    void externalModDownloadsPinAllArtifactsBySha256() throws IOException {
         var files = Pattern.compile("\"([A-Za-z0-9]+)\",\\s*\"(?:client/)?([^\"/]+[.]jar)\",\\s*\"([0-9a-f]{64})\"")
-                .matcher(read(ROOT.resolve("scripts/fetch-mods.py")));
-        assertEquals(7, files.results().count());
+                .matcher(read(ROOT.resolve("scripts/external/fetch_mods.py")));
+        assertEquals(12, files.results().count());
     }
 
     @Test

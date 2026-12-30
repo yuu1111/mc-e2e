@@ -170,7 +170,7 @@ class FixtureManagerTest {
 
     private Path createRepo() throws Exception {
         Path repo = tempDir.resolve("repo");
-        Files.createDirectories(repo.resolve("packages/agent-client"));
+        Files.createDirectories(repo.resolve("packages/agents/agent-client"));
         Files.writeString(repo.resolve("settings.gradle"), "rootProject.name = 'test'\n");
         Files.writeString(repo.resolve("gradlew"), "#!/bin/sh\n");
         return repo;
