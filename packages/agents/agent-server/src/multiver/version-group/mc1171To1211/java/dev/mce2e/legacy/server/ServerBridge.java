@@ -407,7 +407,6 @@ public final class ServerBridge {
         if (commands != null) {
             JsonObject position = player == null ? null : optionalObject(player, "position");
             if (position != null && commands.size() > 0) {
-                // Spawn tickets do not cover a distant fixture until after the player teleports.
                 int cx = (int) Math.floor(requiredDouble(position, "x")) >> 4;
                 int cz = (int) Math.floor(requiredDouble(position, "z")) >> 4;
                 for (int x = cx - 1; x <= cx + 1; x++) {
