@@ -63,8 +63,10 @@ def build_main():
 
 
 def install_rendering_tools():
-    run("sudo", "apt-get", "update", "-qq")
-    run("sudo", "apt-get", "install", "-y", "mesa-vulkan-drivers", "vulkan-tools", "mesa-utils", "xvfb", "xauth")
+    apt = ("sudo", "timeout", "--kill-after=15s", "180s", "apt-get",
+           "-o", "Acquire::Retries=0", "-o", "Acquire::http::Timeout=30", "-o", "Acquire::https::Timeout=30")
+    run(*apt, "update", "--error-on=any")
+    run(*apt, "install", "-y", "mesa-vulkan-drivers", "vulkan-tools", "mesa-utils", "xvfb", "xauth")
     run(*XVFB, "glxinfo", "-B", env=dict(os.environ, LIBGL_ALWAYS_SOFTWARE="true"))
 
 
