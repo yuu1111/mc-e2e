@@ -118,6 +118,10 @@ public final class ScreenshotService {
         }
     }
 
+    private static int colorTexture(RenderTarget target) {
+        return target.getColorTextureId();
+    }
+
     public static void ui(float partialTick, boolean normal) {
         Pending request = pending;
         if (!wants(request, "ui")) {
@@ -134,7 +138,7 @@ public final class ScreenshotService {
             uiTarget = target;
             replay(mc, partialTick, normal);
             try (NativeImage image = new NativeImage(main.width, main.height, false)) {
-                RenderSystem.bindTexture(target.getColorTextureId());
+                RenderSystem.bindTexture(colorTexture(target));
                 image.downloadTexture(0, false);
                 image.flipY();
                 save(request, "ui", image);

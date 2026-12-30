@@ -278,6 +278,18 @@ public final class Gameplay {
         };
     }
 
+    private static Vec3 faceCenter(BlockPos support, Direction face) {
+        return Vec3.atCenterOf(support).add(Vec3.atLowerCornerOf(face.getNormal()).scale(0.499));
+    }
+
+    private static boolean sameBlock(BlockState current, BlockState before) {
+        return current.is(before.getBlock());
+    }
+
+    private static boolean died(LivingEntity living) {
+        return living.isDeadOrDying();
+    }
+
     private void useBlock(String action) {
         BlockPos pos = position();
         boolean place = action.equals("place");
@@ -300,7 +312,7 @@ public final class Gameplay {
             throw new IllegalArgumentException("empty_shape");
         }
         Vec3 center = shape.bounds().getCenter().add(support.getX(), support.getY(), support.getZ());
-        Vec3 aim = place ? Vec3.atCenterOf(support).add(Vec3.atLowerCornerOf(face.getNormal()).scale(0.499)) : center;
+        Vec3 aim = place ? faceCenter(support, face) : center;
         BlockHitResult hit = level.clip(new ClipContext(eyePosition(), aim,
                 ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, player));
         if (hit.getType() != HitResult.Type.BLOCK || !hit.getBlockPos().equals(support)) {
@@ -336,7 +348,7 @@ public final class Gameplay {
                 if (elapsed > GameInput.MAX_TICKS) {
                     return failure("mining_timeout");
                 }
-                if (!level.getBlockState(pos).is(before.getBlock()) || !mc.gameMode.isDestroying()
+                if (!sameBlock(level.getBlockState(pos), before) || !mc.gameMode.isDestroying()
                         || !mc.gameMode.continueDestroyBlock(pos, hit.getDirection())) {
                     return failure("mining_interrupted");
                 }
@@ -427,7 +439,7 @@ public final class Gameplay {
         mc.gameMode.attack(player, target);
         swing();
         check = elapsed -> {
-            boolean damaged = living.getHealth() < health || living.isDeadOrDying();
+            boolean damaged = living.getHealth() < health || died(living);
             if (!damaged && elapsed < 30 && !removed(living)) {
                 return null;
             }

@@ -150,13 +150,25 @@ MC_1_16_5 = Release(
     forge_game_test=False,
     game_test=False,
 )
+MC_1_15_2 = Release(
+    "1.15.2", "e9d0adb8f642abe422909ede50f651b2b58a3573",
+    "84fd49a743978421b26f62ac78222289fe892a46f996cf11cb5e05b7441a7773",
+    "0fb00034d7dbb10657025c6a12a25b930ced6256",
+    "9670b45607d2944a1e48e492c3b40f23d5ac871941f08d7d01f1cada0e77c0aa",
+    "abb3e0a1f5cb4d52aa55c6b5c4c5bcaf0cc71682d31b061ecea4145ef5039fa0",
+    "43b04a2a865f996ae737e261c49f7d54f9b476bb00be79c49955ca6b1524adf2",
+    "39733282ac7ea8010506abbec1c143522a812cde1cd4903a0d8b88ced9f64205",
+    api_distribution="https://cdn.modrinth.com/data/P7dR8mSH/versions/0.28.5%2B1.15/",
+    forge_game_test=False,
+    game_test=False,
+)
 
 
 def releases() -> dict[str, Release]:
     return {release.minecraft: release for release in (
-        CURRENT, MC_1_21_1, MC_1_20_1, MC_1_19_2, MC_1_18_2, MC_1_17_1, MC_1_16_5,
+        CURRENT, MC_1_21_1, MC_1_20_1, MC_1_19_2, MC_1_18_2, MC_1_17_1, MC_1_16_5, MC_1_15_2,
     )}
 
 
 JAVA17_RELEASES = {mc: release for mc, release in releases().items() if release.java == 17}
-CLASSIC_RELEASES = {r.minecraft: r for r in (MC_1_20_1, MC_1_19_2, MC_1_18_2, MC_1_17_1, MC_1_16_5)}
+CLASSIC_RELEASES = {r.minecraft: r for r in (MC_1_20_1, MC_1_19_2, MC_1_18_2, MC_1_17_1, MC_1_16_5, MC_1_15_2)}

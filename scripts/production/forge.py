@@ -88,7 +88,7 @@ def prepare_forge_server(java: Path, system: str, release: Release) -> None:
     platform_args = "win_args.txt" if system == "windows" else "unix_args.txt"
     neo = libraries / release.group_path / release.forge_artifact / release.forge_version
     name = f"{release.forge_artifact}-{release.forge_version}"
-    if release.minecraft == "1.16.5":
+    if release.minecraft in ("1.15.2", "1.16.5"):
         launcher = root / "server" / f"{name}.jar"
         if not launcher.exists():
             install(java, release, root, "server")
@@ -158,7 +158,7 @@ def prepare_forge_client(java: Path, system: str, release: Release) -> None:
         paths.append(path.as_posix())
     jvm = [arg.replace("${library_directory}", libraries.as_posix())
               .replace("${classpath_separator}", os.pathsep)
-              .replace("${version_name}", release.minecraft) for arg in loader["arguments"]["jvm"]]
+              .replace("${version_name}", release.minecraft) for arg in loader["arguments"].get("jvm", [])]
     if release.java == 8:
         jvm = [arg for arg in jvm if not arg.startswith(("--add-exports=", "--add-opens="))]
     if release.forge_artifact == "forge" and release.forge_game_test:

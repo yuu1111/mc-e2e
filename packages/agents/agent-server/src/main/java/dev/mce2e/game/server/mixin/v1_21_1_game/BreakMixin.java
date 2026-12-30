@@ -24,7 +24,7 @@ abstract class BreakMixin {
 
     @Inject(method = "destroyBlock", at = @At("RETURN"))
     private void mce2e$broken(BlockPos pos, CallbackInfoReturnable<Boolean> ci) {
-        if (ci.getReturnValueZ() && !mce2e$target.isAir() && !level.getBlockState(pos).is(mce2e$target.getBlock())) {
+        if (ci.getReturnValueZ() && !mce2e$target.isAir() && level.getBlockState(pos).getBlock() != mce2e$target.getBlock()) {
             ServerEventSink.broken(pos, mce2e$target);
         }
     }

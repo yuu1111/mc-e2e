@@ -119,6 +119,7 @@ class ProductionClientTest(unittest.TestCase):
             ("MC_1_18_2", "1.18.2", 17, "net/minecraftforge", "forge", "1.18.2-forge-40.3.12"),
             ("MC_1_17_1", "1.17.1", 16, "net/minecraftforge", "forge", "1.17.1-forge-37.1.1"),
             ("MC_1_16_5", "1.16.5", 8, "net/minecraftforge", "forge", "1.16.5-forge-36.2.34"),
+            ("MC_1_15_2", "1.15.2", 8, "net/minecraftforge", "forge", "1.15.2-forge-31.2.57"),
         ):
             with self.subTest(minecraft=mc):
                 self.check_forge_client(name, mc, java, group, artifact, profile)
@@ -129,7 +130,7 @@ class ProductionClientTest(unittest.TestCase):
         vanilla = json.dumps({"assetIndex": {"id": "17"}, "downloads": {"client": game}, "libraries": []}).encode()
         loader = json.dumps({
             "mainClass": "BootstrapLauncher", "libraries": [],
-            "arguments": {"game": [], "jvm": [
+            "arguments": {"game": []} if mc == "1.15.2" else {"game": [], "jvm": [
                 "-DignoreList=client-extra,${version_name}.jar",
                 *(["--add-exports=java.base/sun.security.util=ALL-UNNAMED",
                    "--add-opens=java.base/java.util.jar=ALL-UNNAMED"] if java_version == 8 else [
@@ -176,7 +177,7 @@ class ProductionClientTest(unittest.TestCase):
             (mods / (neo + "-client.jar")).touch()
             main()
             args = [json.loads(line) for line in (root / "client.args").read_text(encoding="utf-8").splitlines()]
-            self.assertIn(f"-DignoreList=client-extra,{mc}.jar", args)
+            self.assertEqual(f"-DignoreList=client-extra,{mc}.jar" in args, mc != "1.15.2")
             self.assertEqual(args[args.index("--version") + 1], profile)
             self.assertEqual("--enable-native-access=ALL-UNNAMED" in args, java_version >= 17)
             self.assertEqual("-Dforge.enableGameTest=true" in args, artifact == "forge" and java_version >= 17)
@@ -263,7 +264,7 @@ class ProductionServerTest(unittest.TestCase):
                     prepare_forge_server(Path("java"), system, release)
 
     def test_fabric_server_uses_bundle_without_client_assets_or_client_libraries(self):
-        for version in (releases.CURRENT, releases.MC_1_18_2, releases.MC_1_17_1, releases.MC_1_16_5):
+        for version in (releases.CURRENT, releases.MC_1_18_2, releases.MC_1_17_1, releases.MC_1_16_5, releases.MC_1_15_2):
             with self.subTest(version=version.minecraft):
                 self.check_server_bundle(version)
 
@@ -294,6 +295,10 @@ class ProductionServerTest(unittest.TestCase):
             if version == releases.MC_1_16_5:
                 self.assertEqual(url, "https://cdn.modrinth.com/data/P7dR8mSH/versions/0.42.0%2B1.16/"
                                       "fabric-api-0.42.0%2B1.16.jar")
+                return io.BytesIO(b"api")
+            if version == releases.MC_1_15_2:
+                self.assertEqual(url, "https://cdn.modrinth.com/data/P7dR8mSH/versions/0.28.5%2B1.15/"
+                                      "fabric-api-0.28.5%2B1.15.jar")
                 return io.BytesIO(b"api")
             if url.startswith(releases.FABRIC_MAVEN):
                 return io.BytesIO(b"api")

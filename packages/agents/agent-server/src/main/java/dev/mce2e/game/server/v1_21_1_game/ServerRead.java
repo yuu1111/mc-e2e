@@ -41,7 +41,7 @@ final class ServerRead {
             return failure("player_not_found");
         }
         ServerLevel level = request.has("dimension") ? dimension(server, requiredString(request, "dimension"))
-                : player == null ? server.overworld() : player.serverLevel();
+                : player == null ? ServerBridge.overworld(server) : player.serverLevel();
         if (level == null) {
             return failure("dimension_not_found");
         }
@@ -50,7 +50,7 @@ final class ServerRead {
 
     static Map<String, ?> inspect(MinecraftServer server, JsonObject request) {
         ServerPlayer player = solePlayer(server.getPlayerList().getPlayers());
-        return query(player == null ? server.overworld() : player.serverLevel(), player, "inspect", request);
+        return query(player == null ? ServerBridge.overworld(server) : player.serverLevel(), player, "inspect", request);
     }
 
     private static Map<String, ?> query(ServerLevel level, ServerPlayer player, String target, JsonObject request) {
@@ -58,17 +58,7 @@ final class ServerRead {
         MinecraftServer server = level.getServer();
         try {
             return switch (target) {
-                case "world" -> {
-                    WorldData data = server.getWorldData();
-                    CompoundTag tag = data.createTag(server.registryAccess(), data.getLoadedPlayerTag());
-                    yield projection.success(Map.of(
-                            "dimension", level.dimension().location().toString(),
-                            "difficulty", data.getDifficulty().getKey(),
-                            "tickFrozen", ServerBridge.frozen(server),
-                            "gameTime", level.getGameTime(),
-                            "dayTime", level.getDayTime(),
-                            "nbt", projection.project(tag)));
-                }
+                case "world" -> world(level, projection);
                 case "player" -> player == null ? failure("single_player_required")
                         : projection.success(entityState(player, projection));
                 case "entity" -> entity(level, player, request, projection);
@@ -99,6 +89,23 @@ final class ServerRead {
         }
     }
 
+    private static Map<String, ?> world(ServerLevel level, NbtProjection projection) {
+        MinecraftServer server = level.getServer();
+        WorldData data = server.getWorldData();
+        CompoundTag tag = data.createTag(server.registryAccess(), data.getLoadedPlayerTag());
+        return projection.success(Map.of(
+                "dimension", ServerBridge.dimensionId(level).toString(),
+                "difficulty", data.getDifficulty().getKey(),
+                "tickFrozen", ServerBridge.frozen(server),
+                "gameTime", level.getGameTime(),
+                "dayTime", level.getDayTime(),
+                "nbt", projection.project(tag)));
+    }
+
+    private static Iterable<Entity> entities(ServerLevel level, EntityType<?> type) {
+        return level.getAllEntities();
+    }
+
     private static Map<String, ?> gameTests(MinecraftServer server, NbtProjection projection) {
         return GameTestRead.list(server, projection);
     }
@@ -119,7 +126,7 @@ final class ServerRead {
     private static ServerLevel dimension(MinecraftServer server, String value) {
         ResourceLocation id = ResourceLocation.tryParse(value);
         for (ServerLevel level : server.getAllLevels()) {
-            if (level.dimension().location().equals(id)) {
+            if (ServerBridge.dimensionId(level).equals(id)) {
                 return level;
             }
         }
@@ -142,7 +149,7 @@ final class ServerRead {
         Entity nearest = null;
         double distance = Double.POSITIVE_INFINITY;
         boolean hasOrigin = player != null && player.serverLevel() == level;
-        for (Entity candidate : level.getAllEntities()) {
+        for (Entity candidate : entities(level, type)) {
             if (candidate.getType() != type) {
                 continue;
             }
@@ -162,7 +169,7 @@ final class ServerRead {
         LinkedHashMap<String, Object> state = new LinkedHashMap<String, Object>();
         state.put("type", EntityType.getKey(entity.getType()).toString());
         state.put("entityId", entity.getId());
-        state.put("dimension", entity.getCommandSenderWorld().dimension().location().toString());
+        state.put("dimension", ServerBridge.dimensionId(entity.getCommandSenderWorld()).toString());
         state.put("alive", entity.isAlive());
         state.put("x", entity.getX());
         state.put("y", entity.getY());

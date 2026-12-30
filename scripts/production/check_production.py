@@ -17,7 +17,8 @@ def check_sample(profile, loader, mc):
     access = {"neoforge": "NeoForge AT", "forge": "Forge AT", "fabric": "Fabric AW"}[loader]
     log = profile / "client-gradle.log"
     lines = log.read_text(encoding="utf-8", errors="replace").splitlines()
-    for marker in ("hello_multiver ResourceKey Mixin applied",
+    target = "ResourceLocation" if mc == "1.15.2" else "ResourceKey"
+    for marker in (f"hello_multiver {target} Mixin applied",
                    f"hello_multiver {access} applied: hello_multiver:example"):
         if not any(line.endswith(marker) for line in lines):
             raise ValueError(f"{log}: missing {marker}")

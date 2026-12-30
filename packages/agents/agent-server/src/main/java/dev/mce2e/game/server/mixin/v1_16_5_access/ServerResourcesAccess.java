@@ -1,4 +1,4 @@
-package dev.mce2e.game.server.mixin.v1_16_5;
+package dev.mce2e.game.server.mixin.v1_16_5_access;
 
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.ServerResources;

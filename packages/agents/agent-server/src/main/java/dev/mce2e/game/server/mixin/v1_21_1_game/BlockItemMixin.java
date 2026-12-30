@@ -32,13 +32,13 @@ abstract class BlockItemMixin {
         if (state.getBlock() instanceof BedBlock && state.getValue(BedBlock.PART) == BedPart.FOOT) {
             BlockPos head = pos.relative(state.getValue(BedBlock.FACING));
             BlockState other = level.getBlockState(head);
-            if (other.is(state.getBlock()) && other.getValue(BedBlock.PART) == BedPart.HEAD) {
+            if (other.getBlock() == state.getBlock() && other.getValue(BedBlock.PART) == BedPart.HEAD) {
                 ServerEventSink.placed(head, other);
             }
         } else if (state.hasProperty(BlockStateProperties.DOUBLE_BLOCK_HALF)
                 && state.getValue(BlockStateProperties.DOUBLE_BLOCK_HALF) == DoubleBlockHalf.LOWER) {
             BlockState upper = level.getBlockState(pos.above());
-            if (upper.is(state.getBlock()) && upper.getValue(BlockStateProperties.DOUBLE_BLOCK_HALF) == DoubleBlockHalf.UPPER) {
+            if (upper.getBlock() == state.getBlock() && upper.getValue(BlockStateProperties.DOUBLE_BLOCK_HALF) == DoubleBlockHalf.UPPER) {
                 ServerEventSink.placed(pos.above(), upper);
             }
         }

@@ -25,7 +25,7 @@ include 'packages:protocol', 'packages:scenario', 'packages:runner-cli', 'packag
     }
 }
 
-def bundledVersions = ['1.16.5', '1.17.1', '1.18.2', '1.19.2', '1.20.1', '1.21.1']
+def bundledVersions = ['1.15.2', '1.16.5', '1.17.1', '1.18.2', '1.19.2', '1.20.1', '1.21.1']
 def forgeProject = { version -> nodes.forgeLoader(version) == Loader.FORGE ? 'forge' : 'neo' }
 bundledVersions.each { version ->
     def path = ":packages:${version}"
@@ -62,13 +62,20 @@ nodes {
     def game118 = ['v1_18_2'] + game119
     def game117 = ['v1_17_1'] + game118
     def game116 = ['v1_16_5'] + game117
+    def game115 = ['v1_15_2'] + game116
+    def access = ['v1_21_1_access']
+    def access119 = ['v1_19_2_access'] + access
+    def access117 = ['v1_17_1_access'] + access119
+    game116 += ['v1_16_5_access'] + access117
     def tests120 = ['v1_20_1_tests', 'v1_21_1_tests']
     def tests118 = ['v1_18_2_tests'] + tests120
-    game += 'v1_21_1_tests'
-    game120 += tests120
-    game119 += tests120
-    game118 += tests118
-    game117 += ['v1_17_1_tests'] + tests118
+    game += ['v1_21_1_tests'] + access
+    game120 += tests120 + access
+    game119 += tests120 + access119
+    game118 += tests118 + access119
+    game117 += ['v1_17_1_tests'] + tests118 + access117
+    modules('1.15.2', Loader.FORGE, ['v1_15_2_forge', 'v1_16_5_forge'] + game115)
+    modules('1.15.2', Loader.FABRIC, game115)
     modules('1.16.5', Loader.FORGE, ['v1_16_5_forge'] + game116)
     modules('1.16.5', Loader.FABRIC, game116)
     modules('1.17.1', Loader.FORGE, game117)

@@ -13,7 +13,8 @@ class RecipeReadMethods {
         return recipe.assemble(input);
     }
 
-    private static void smithing(JsonObject entry, Recipe<?> recipe, Container input) {
+    private static void describeMatch(JsonObject entry, Recipe<?> recipe, Container input, boolean matched) {
+        entry.addProperty("matched", matched);
         if (recipe instanceof UpgradeRecipe upgrade) {
             JsonObject accepts = new JsonObject();
             accepts.addProperty("base", ((UpgradeRecipeAccess) upgrade).mce2e$base().test(input.getItem(0)));
@@ -34,11 +35,11 @@ class RecipeReadMethods {
         return input;
     }
 
-    private static boolean standardSmithing(Class<?> type) {
-        return type == UpgradeRecipe.class;
+    private static boolean standardSingleOrSmithing(Class<?> type) {
+        return type == StonecutterRecipe.class || type == UpgradeRecipe.class;
     }
 
-    private static int smithingSlots(Recipe<?> recipe) {
-        return recipe instanceof UpgradeRecipe ? 2 : 0;
+    private static int fixedSlots(Recipe<?> recipe) {
+        return recipe instanceof UpgradeRecipe ? 2 : cookingSlots(recipe);
     }
 }

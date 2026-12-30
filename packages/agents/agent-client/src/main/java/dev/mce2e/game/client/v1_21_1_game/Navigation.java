@@ -128,12 +128,20 @@ final class Navigation {
         return player.getDeltaMovement().horizontalDistanceSqr() < 0.001;
     }
 
+    private boolean grounded() {
+        return player.onGround();
+    }
+
+    private BlockPos startPosition() {
+        return player.blockPosition();
+    }
+
     private void walk() {
         if (route.isEmpty()) {
-            if (!player.onGround()) {
+            if (!grounded()) {
                 return;
             }
-            if (!plan(player.blockPosition())) {
+            if (!plan(startPosition())) {
                 finish(expired() ? "timeout" : "unreachable");
                 return;
             }
@@ -142,7 +150,7 @@ final class Navigation {
         double dx = next.getX() + 0.5 - player.getX();
         double dz = next.getZ() + 0.5 - player.getZ();
         double distance = Math.hypot(dx, dz);
-        boolean grounded = player.onGround();
+        boolean grounded = grounded();
         boolean arrived = grounded && distance < 0.25 && Math.abs(player.getY() - next.getY()) < 0.05;
         if (arrived) {
             mc.options.keyJump.setDown(false);

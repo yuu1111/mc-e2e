@@ -15,7 +15,8 @@ public enum GameRuntime {
     MC119("1.19.2", 17, RunnerOptions.Loader.FORGE, false),
     MC118("1.18.2", 17, RunnerOptions.Loader.FORGE, false),
     MC117("1.17.1", 16, RunnerOptions.Loader.FORGE, false),
-    MC116("1.16.5", 8, RunnerOptions.Loader.FORGE, false);
+    MC116("1.16.5", 8, RunnerOptions.Loader.FORGE, false),
+    MC115("1.15.2", 8, RunnerOptions.Loader.FORGE, false);
 
     final String minecraft;
     private final int javaVersion;
@@ -51,7 +52,7 @@ public enum GameRuntime {
                 return runtime;
             }
         }
-        throw new IllegalArgumentException("Expected MCE2E_MINECRAFT=26.4.1, 1.21.1, 1.20.1, 1.19.2, 1.18.2, 1.17.1 or 1.16.5");
+        throw new IllegalArgumentException("Expected MCE2E_MINECRAFT=26.4.1, 1.21.1, 1.20.1, 1.19.2, 1.18.2, 1.17.1, 1.16.5 or 1.15.2");
     }
 
     RunnerOptions.Loader defaultLoader() {
@@ -88,8 +89,8 @@ public enum GameRuntime {
     }
 
     private void requireDevelopmentLaunch(RunnerOptions.Loader loader) {
-        if (this == MC116 && loader == RunnerOptions.Loader.FORGE) {
-            throw new IllegalArgumentException("MinecraftForge 1.16.5 requires production launch arguments; "
+        if (this == MC115 && loader == RunnerOptions.Loader.FORGE) {
+            throw new IllegalArgumentException("MinecraftForge 1.15.2 requires production launch arguments; "
                     + "use --production-client and --production-server for a dedicated world");
         }
     }

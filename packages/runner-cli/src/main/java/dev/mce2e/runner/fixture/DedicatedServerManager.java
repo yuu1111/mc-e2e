@@ -99,7 +99,7 @@ public final class DedicatedServerManager {
     }
 
     private static String levelType(WorldFixture.WorldType worldType, GameRuntime runtime) {
-        if (runtime == GameRuntime.MC116 || runtime == GameRuntime.MC117) {
+        if (runtime == GameRuntime.MC115 || runtime == GameRuntime.MC116 || runtime == GameRuntime.MC117) {
             return switch (worldType) {
                 case NORMAL -> "default";
                 case FLAT, VOID -> "flat";
@@ -121,12 +121,13 @@ public final class DedicatedServerManager {
             case VOID -> VOID_SETTINGS;
             default -> "{}";
         };
-        if ((runtime != GameRuntime.MC116 && runtime != GameRuntime.MC117) || settings.equals("{}")) {
+        if ((runtime != GameRuntime.MC115 && runtime != GameRuntime.MC116 && runtime != GameRuntime.MC117) || settings.equals("{}")) {
             return settings;
         }
         JsonObject flat = com.google.gson.JsonParser.parseString(settings).getAsJsonObject();
         flat.remove("structure_overrides");
-        flat.add("structures", com.google.gson.JsonParser.parseString("{\"structures\":{}}"));
+        flat.add("structures", runtime == GameRuntime.MC115 ? new JsonObject()
+                : com.google.gson.JsonParser.parseString("{\"structures\":{}}"));
         return flat.toString();
     }
 }

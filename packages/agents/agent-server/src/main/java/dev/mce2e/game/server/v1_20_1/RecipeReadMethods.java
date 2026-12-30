@@ -36,11 +36,9 @@ class RecipeReadMethods {
             if (input == null) {
                 return false;
             }
-            int slots = smithingSlots(recipe);
+            int slots = fixedSlots(recipe);
             if (slots != 0) {
                 requireSlots(input, slots);
-            } else if (recipe instanceof AbstractCookingRecipe || recipe instanceof SingleItemRecipe) {
-                requireSlots(input, 1);
             }
             evaluate(level, entry, recipe, input);
         }
@@ -57,7 +55,7 @@ class RecipeReadMethods {
         if (recipe instanceof CraftingRecipe) {
             return CraftingContainer.class;
         }
-        if (smithingSlots(recipe) != 0 || recipe instanceof AbstractCookingRecipe || recipe instanceof SingleItemRecipe) {
+        if (fixedSlots(recipe) != 0) {
             return Container.class;
         }
         return RecipeInputType.resolve(recipe.getClass(), Recipe.class, Container.class);
@@ -73,8 +71,7 @@ class RecipeReadMethods {
     private static <C extends Container> void evaluate(ServerLevel level, JsonObject entry, Recipe<C> recipe, Container input) {
         C container = (C) input;
         boolean matched = recipe.matches(container, level);
-        entry.addProperty("matched", matched);
-        smithing(entry, recipe, input);
+        describeMatch(entry, recipe, input, matched);
         if (!matched) {
             return;
         }
@@ -99,18 +96,23 @@ class RecipeReadMethods {
         Class<?> type = recipe.getClass();
         return type == ShapedRecipe.class || type == ShapelessRecipe.class || type == SmeltingRecipe.class
                 || type == BlastingRecipe.class || type == SmokingRecipe.class || type == CampfireCookingRecipe.class
-                || type == StonecutterRecipe.class || standardSmithing(type);
+                || standardSingleOrSmithing(type);
     }
 
-    private static int smithingSlots(Recipe<?> recipe) {
-        return recipe instanceof SmithingRecipe ? 3 : 0;
+    private static int fixedSlots(Recipe<?> recipe) {
+        return recipe instanceof SmithingRecipe ? 3 : cookingSlots(recipe);
     }
 
-    private static boolean standardSmithing(Class<?> type) {
-        return type == SmithingTransformRecipe.class;
+    private static int cookingSlots(Recipe<?> recipe) {
+        return recipe instanceof AbstractCookingRecipe || recipe instanceof SingleItemRecipe ? 1 : 0;
     }
 
-    private static void smithing(JsonObject entry, Recipe<?> recipe, Container input) {
+    private static boolean standardSingleOrSmithing(Class<?> type) {
+        return type == StonecutterRecipe.class || type == SmithingTransformRecipe.class;
+    }
+
+    private static void describeMatch(JsonObject entry, Recipe<?> recipe, Container input, boolean matched) {
+        entry.addProperty("matched", matched);
         if (recipe instanceof SmithingRecipe smithing) {
             JsonObject accepts = new JsonObject();
             accepts.addProperty("template", smithing.isTemplateIngredient(input.getItem(0)));

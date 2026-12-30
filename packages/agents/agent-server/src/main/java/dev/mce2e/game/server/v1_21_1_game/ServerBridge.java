@@ -105,7 +105,7 @@ public final class ServerBridge {
 
     private static Api.ServerState state(MainThreadExecutor mainThread, MinecraftServer server) {
         return mainThread.call(() -> {
-            ServerLevel overworld = server.overworld();
+            ServerLevel overworld = overworld(server);
             LevelData weather = server.getWorldData().overworldData();
             List<String> dimensions = server.levelKeys().stream()
                     .map(key -> key.location().toString())
@@ -151,6 +151,26 @@ public final class ServerBridge {
                     new Api.SpawnPoint(spawnPos.getX(), spawnPos.getY(), spawnPos.getZ(), weather.getSpawnAngle(), 0.0F)
             );
         });
+    }
+
+    static ServerLevel overworld(MinecraftServer server) {
+        return server.overworld();
+    }
+
+    static ResourceLocation dimensionId(net.minecraft.world.level.Level level) {
+        return level.dimension().location();
+    }
+
+    private static boolean grounded(ServerPlayer player) {
+        return player.onGround();
+    }
+
+    private static void setCommands(MinecraftServer server, boolean enabled) {
+        allowCommands(server.getWorldData(), enabled);
+    }
+
+    private static void setSpawn(ServerLevel level, BlockPos pos, float yaw) {
+        level.setDefaultSpawnPos(pos, yaw);
     }
 
     private static boolean structures(WorldData data) {
@@ -246,7 +266,7 @@ public final class ServerBridge {
         return new Api.PlayerInfo(
                 player.getName().getString(),
                 player.getUUID().toString(),
-                level.dimension().location().toString(),
+                dimensionId(level).toString(),
                 player.getX(),
                 player.getY(),
                 player.getZ(),
@@ -272,7 +292,7 @@ public final class ServerBridge {
             case "give" -> give(player, request);
             case "teleport" -> teleport(player, request);
             case "position" -> Map.of("success", true, "x", player.getX(), "y", player.getY(), "z", player.getZ(),
-                    "grounded", player.onGround());
+                    "grounded", grounded(player));
             default -> throw BridgeException.badRequest(Protocol.INVALID_REQUEST, "Expected give, teleport or position");
         };
     }
@@ -389,8 +409,7 @@ public final class ServerBridge {
         }
         Boolean allowCommands = optionalBoolean(request, "allowCommands");
         if (allowCommands != null) {
-            WorldData data = server.getWorldData();
-            allowCommands(data, allowCommands);
+            setCommands(server, allowCommands);
         }
         String defaultGameModeName = optionalString(request, "defaultGameMode");
         if (defaultGameModeName != null) {
@@ -420,7 +439,7 @@ public final class ServerBridge {
             if (pitch != 0.0F) {
                 throw BridgeException.badRequest(Protocol.INVALID_REQUEST, server.getServerVersion() + " spawn pitch must be zero");
             }
-            server.overworld().setDefaultSpawnPos(new BlockPos(x, y, z), yaw);
+            setSpawn(overworld(server), new BlockPos(x, y, z), yaw);
         }
         JsonObject player = optionalObject(request, "player");
         JsonArray commands = optionalArray(request, "commands");
@@ -431,7 +450,7 @@ public final class ServerBridge {
                 int cz = (int) Math.floor(requiredDouble(position, "z")) >> 4;
                 for (int x = cx - 1; x <= cx + 1; x++) {
                     for (int z = cz - 1; z <= cz + 1; z++) {
-                        server.overworld().getChunk(x, z);
+                        overworld(server).getChunk(x, z);
                     }
                 }
             }
@@ -501,7 +520,7 @@ public final class ServerBridge {
                 double targetZ = z == null ? player.getZ() : z;
                 float targetYaw = yaw == null ? yaw(player) : yaw;
                 float targetPitch = pitch == null ? pitch(player) : pitch;
-                movePlayer(player, server.overworld(), targetX, targetY, targetZ, targetYaw, targetPitch);
+                movePlayer(player, overworld(server), targetX, targetY, targetZ, targetYaw, targetPitch);
             }
             if (gameType != null) {
                 player.setGameMode(gameType);

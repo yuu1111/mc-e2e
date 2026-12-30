@@ -15,6 +15,11 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(ServerLevel.class)
 abstract class ServerLevelMixin {
+    @org.spongepowered.asm.mixin.Unique
+    private static Iterable<Entity> mce2e$entities(ServerLevel level) {
+        return level.getAllEntities();
+    }
+
     @Inject(method = "tick", at = @At("HEAD"), cancellable = true)
     private void mce2e$freeze(BooleanSupplier hasTime, CallbackInfo ci) {
         ServerLevel level = (ServerLevel) (Object) this;
@@ -33,7 +38,7 @@ abstract class ServerLevelMixin {
             }
         }
         map.mce2e$trackEntities();
-        for (Entity entity : level.getAllEntities()) {
+        for (Entity entity : mce2e$entities(level)) {
             if (entity.removed || entity.isPassenger()) {
                 continue;
             }

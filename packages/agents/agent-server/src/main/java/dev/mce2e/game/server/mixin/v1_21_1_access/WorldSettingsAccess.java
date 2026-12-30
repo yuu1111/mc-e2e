@@ -1,4 +1,4 @@
-package dev.mce2e.game.server.mixin.v1_21_1_game;
+package dev.mce2e.game.server.mixin.v1_21_1_access;
 
 import net.minecraft.world.level.LevelSettings;
 import net.minecraft.world.level.storage.PrimaryLevelData;

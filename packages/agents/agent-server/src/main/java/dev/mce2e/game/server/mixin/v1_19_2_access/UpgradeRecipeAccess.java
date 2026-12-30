@@ -1,4 +1,4 @@
-package dev.mce2e.game.server.mixin.v1_19_2;
+package dev.mce2e.game.server.mixin.v1_19_2_access;
 
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.item.crafting.UpgradeRecipe;
