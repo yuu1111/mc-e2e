@@ -13,7 +13,7 @@ if __package__:
 else:
     from production import releases as production
 
-GRADLE = ("./gradlew", "--no-daemon")
+GRADLE = ("./gradlew", "--no-daemon", "-Dorg.gradle.internal.http.socketTimeout=120000")
 XVFB = ("xvfb-run", "-a")
 PYTHON = sys.executable
 
