@@ -2,6 +2,7 @@ import hashlib
 import io
 import json
 import os
+import subprocess
 import sys
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
@@ -12,7 +13,7 @@ from zipfile import ZipFile
 
 from scripts.production import common, releases
 from scripts.production.fabric import prepare_fabric
-from scripts.production.forge import prepare_forge_server
+from scripts.production.forge import install, prepare_forge_server
 from scripts.production.prepare import main
 
 
@@ -155,6 +156,26 @@ class ProductionClientTest(unittest.TestCase):
 
 
 class ProductionServerTest(unittest.TestCase):
+    def test_failed_install_reports_both_log_tails_without_retry(self):
+        def fail(*args, stdout, stderr, **kwargs):
+            stdout.write(b"old line\n" + b"progress\n" * 20 + b"failed download\n")
+            stderr.write(b"connection lost\n")
+            return subprocess.CompletedProcess(args, 7)
+
+        with (
+            TemporaryDirectory() as directory,
+            patch("scripts.production.forge.forge_installer", return_value="installer.jar"),
+            patch("subprocess.run", side_effect=fail) as run,
+            self.assertRaises(RuntimeError) as error,
+        ):
+            install(Path("java"), releases.BRIDGE118, Path(directory), "server")
+        run.assert_called_once()
+        message = str(error.exception)
+        self.assertIn("forge server installation failed (exit 7)", message)
+        self.assertIn("install-server.log: failed download", message)
+        self.assertIn("install-server.err: connection lost", message)
+        self.assertNotIn("old line", message)
+
     def test_forge_family_args_are_relocated_from_verified_installer_even_when_profile_moves(self):
         with TemporaryDirectory() as folder, patch.object(releases, "REPO", Path(folder)), redirect_stdout(io.StringIO()):
             root = releases.LEGACY.root("neoforge")

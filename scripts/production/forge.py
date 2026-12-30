@@ -2,6 +2,7 @@ import json
 import os
 import subprocess
 import urllib.request
+from collections import deque
 from pathlib import Path
 from zipfile import ZipFile
 
@@ -48,7 +49,14 @@ def install(java: Path, release: Release, root: Path, side: str = "client") -> N
             cwd=root, env=env, stdout=stdout, stderr=stderr, check=False,
         )
     if result.returncode:
-        raise RuntimeError(f"{release.forge_loader} installation failed; see {log} and {err}")
+        tails = []
+        for path in (log, err):
+            with path.open(encoding="utf-8", errors="replace") as stream:
+                tails.extend(f"{path.name}: {line.rstrip()[:512]}" for line in deque(stream, maxlen=20))
+        raise RuntimeError("\n".join([
+            f"{release.forge_loader} {side} installation failed (exit {result.returncode}); see {log} and {err}",
+            *tails,
+        ]))
 
 
 def prepare_forge_server(java: Path, system: str, release: Release) -> None:
