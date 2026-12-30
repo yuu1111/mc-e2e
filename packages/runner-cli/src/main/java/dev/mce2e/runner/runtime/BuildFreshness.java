@@ -58,16 +58,16 @@ final class BuildFreshness {
 
     private static String fingerprint(Path root, String target) throws IOException {
         List<String> modules = switch (target) {
-            case "client" -> List.of("protocol", "agents/agent-server", "agents/agent-client", "support/test-mod");
-            case "fabric" -> List.of("protocol", "agents/agent-server", "agents/agent-client", "loaders/fabric", "support/test-mod");
-            case "server" -> List.of("protocol", "agents/agent-server", "support/test-mod");
+            case "client" -> List.of("protocol", "agents/agent-server", "agents/agent-client", "test-mod");
+            case "fabric" -> List.of("protocol", "agents/agent-server", "agents/agent-client", "loaders/fabric", "test-mod");
+            case "server" -> List.of("protocol", "agents/agent-server", "test-mod");
             case "runner" -> List.of("protocol", "scenario", "runner-cli");
             case "1.18.2/forge", "1.19.2/forge", "1.20.1/neoforge", "1.21.1/neoforge" ->
-                    List.of("protocol", "agents/agent-client", "agents/agent-server", "loaders/forge-family", "agents/connect", "support/test-mod");
+                    List.of("protocol", "agents/agent-client", "agents/agent-server", "loaders/forge", "agents/client-connection-sync", "test-mod");
             case "1.18.2/fabric", "1.19.2/fabric" ->
-                    List.of("protocol", "agents/agent-client", "agents/agent-server", "loaders/fabric", "loaders/forge-family", "agents/connect", "support/test-mod");
+                    List.of("protocol", "agents/agent-client", "agents/agent-server", "loaders/fabric", "loaders/forge", "agents/client-connection-sync", "test-mod");
             case "1.20.1/fabric", "1.21.1/fabric" ->
-                    List.of("protocol", "agents/agent-client", "agents/agent-server", "loaders/fabric", "loaders/forge-family", "support/test-mod");
+                    List.of("protocol", "agents/agent-client", "agents/agent-server", "loaders/fabric", "loaders/forge", "test-mod");
             default -> throw new IllegalArgumentException("Unknown build target");
         };
         MessageDigest digest = sha256();
@@ -88,8 +88,8 @@ final class BuildFreshness {
             }
             boolean bridge = target.contains("/");
             if (bridge) {
-                include(digest, root, "packages/support/test-mod/src/version");
-                include(digest, root, "packages/support/test-mod/src/node");
+                include(digest, root, "packages/test-mod/src/version");
+                include(digest, root, "packages/test-mod/src/node");
                 if (target.endsWith("/fabric")) {
                     include(digest, root, "packages/loaders/fabric/log4j2.xml");
                     include(digest, root, root.relativize(direct(root, target)).resolve("launch.cfg").toString());

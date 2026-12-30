@@ -39,7 +39,7 @@ class BuildFreshnessTest {
 
         record("client");
         record("server");
-        write("packages/support/test-mod/src/multiver/main/java/MachineState.java", "class MachineState {}");
+        write("packages/test-mod/src/multiver/main/java/MachineState.java", "class MachineState {}");
         assertStale("client");
         assertStale("server");
     }
@@ -104,7 +104,7 @@ class BuildFreshnessTest {
     }
 
     @Test
-    void legacyFabricTracksLoaderSourcesConnectAndSharedNeoForgeResources() throws IOException {
+    void legacyFabricTracksLoaderSourcesConnectionSyncAndSharedForgeResources() throws IOException {
         String target = "1.19.2/fabric";
         String path = ".multiver/legacy/1.19.2/build/direct/fabric/";
         for (String side : new String[] {"client", "server"}) {
@@ -116,10 +116,10 @@ class BuildFreshnessTest {
         write("packages/loaders/fabric/src/multiver/version-group/java17/java/Mod.java", "class Mod {}");
         assertStale(target);
         BuildFreshness.main(record);
-        write("packages/agents/connect/src/multiver/version-group/early/methods/ConnectMixin.java", "class ConnectMixin {}");
+        write("packages/agents/client-connection-sync/src/multiver/version-group/early/methods/ConnectMixin.java", "class ConnectMixin {}");
         assertStale(target);
         BuildFreshness.main(record);
-        write("packages/loaders/forge-family/src/multiver/version-group/java17/resources/"
+        write("packages/loaders/forge/src/multiver/version-group/java17/resources/"
                 + "data/mce2e120/structures/mce2e120.empty.nbt", "nbt");
         assertStale(target);
     }

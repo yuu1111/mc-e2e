@@ -3,7 +3,7 @@
   "scenarios": [
     "packages/scenario/examples/smoke/title-smoke.json",
     "packages/scenario/examples/smoke/title-smoke-state.json",
-    "packages/scenario/examples/fixtures/fixture-template-void.json",
+    "packages/scenario/examples/gameplay/fixture-template-void.json",
     "packages/scenario/examples/smoke/dedicated-title-smoke.json",
     "packages/scenario/examples/smoke/title-screen.json"
   ]

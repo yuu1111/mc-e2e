@@ -22,7 +22,7 @@ if (java17Bridge) {
     }
 } else {
     processResources {
-        from(rootProject.file('packages/loaders/forge-family/src/multiver/version/1.21.1/resources/data/mce2e121/structure/mce2e121.empty.nbt')) {
+        from(rootProject.file('packages/loaders/forge/src/multiver/version/1.21.1/resources/data/mce2e121/structure/mce2e121.empty.nbt')) {
             into 'data/mce2e121/structure'
             rename { 'empty.nbt' }
         }

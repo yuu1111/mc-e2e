@@ -12,6 +12,6 @@
     "allowCheats": true
   },
   "runtime": {
-    "dataPacks": ["packages/scenario/1.20.1/packs/mce2e-data"]
+    "dataPacks": ["packages/scenario/fixtures/recipes/mce2e-data"]
   }
 }

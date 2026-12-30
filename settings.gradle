@@ -17,8 +17,8 @@ plugins {
 
 rootProject.name = 'mc-e2e'
 
-include 'packages:protocol', 'packages:scenario', 'packages:runner-cli'
-[agents: ['agent-client', 'agent-server'], loaders: ['fabric'], support: ['test-mod', 'sim-host']].each { role, modules ->
+include 'packages:protocol', 'packages:scenario', 'packages:runner-cli', 'packages:test-mod'
+[agents: ['agent-client', 'agent-server'], loaders: ['fabric']].each { role, modules ->
     modules.each { module ->
         include "packages:${module}"
         project(":packages:${module}").projectDir = file("packages/${role}/${module}")
@@ -43,9 +43,9 @@ nodes {
     roleSource('client', 'packages/agents/agent-client/src/multiver')
     roleSource('server', 'packages/agents/agent-server/src/multiver')
     roleSource('fabric', 'packages/loaders/fabric/src/multiver')
-    roleSource('forge-family', 'packages/loaders/forge-family/src/multiver')
-    roleSource('connect', 'packages/agents/connect/src/multiver')
-    roleSource('test-mod', 'packages/support/test-mod/src/multiver')
+    roleSource('forge', 'packages/loaders/forge/src/multiver')
+    roleSource('client-connection-sync', 'packages/agents/client-connection-sync/src/multiver')
+    roleSource('test-mod', 'packages/test-mod/src/multiver')
     def mc = providers.gradleProperty('minecraft_version').get()
     versionGroup('legacy', legacy)
     versionSubgroup('java17', 'legacy', java17)
@@ -57,9 +57,9 @@ nodes {
     node(mc, Loader.FABRIC, [':packages:fabric': ['client', 'server']])
     legacy.each { version ->
         def family = forgeProject(version)
-        node(version, forgeLoader(version), [(":packages:${version}:${family}".toString()): ['client', 'server', 'forge-family', 'connect']])
+        node(version, forgeLoader(version), [(":packages:${version}:${family}".toString()): ['client', 'server', 'forge', 'client-connection-sync']])
         def fabricRoles = ['client', 'server', 'fabric']
-        if (version in early) fabricRoles.add('connect')
+        if (version in early) fabricRoles.add('client-connection-sync')
         node(version, Loader.FABRIC, [(":packages:${version}:fabric".toString()): fabricRoles])
     }
     compat('dev.mce2e.shared.SectionVisibility') { api ->

@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import com.google.gson.JsonParser;
 import dev.mce2e.runner.runtime.RunnerOptions;
+import dev.mce2e.scenario.fixture.WorldFixtureParser;
 import dev.mce2e.scenario.parser.ScenarioParser;
 import dev.mce2e.scenario.step.ScenarioStep;
 import java.io.IOException;
@@ -65,6 +66,30 @@ class RepositoryContractTest {
             if (action.has("background")) backgrounds.add(action.get("background").getAsString());
         }
         assertEquals(java.util.List.of("jei:slot", "jei:output_slot"), backgrounds);
+    }
+
+    @Test
+    void examplesResolveSuiteMembersAndWorldFixtures() throws IOException {
+        Path examples = ROOT.resolve("packages/scenario/examples");
+        Path fixtures = ROOT.resolve("packages/scenario/fixtures");
+        try (var files = Files.walk(examples)) {
+            for (Path file : files.filter(p -> p.toString().endsWith(".json")).toList()) {
+                var json = JsonParser.parseString(read(file)).getAsJsonObject();
+                if (json.has("scenarios")) {
+                    for (var entry : json.getAsJsonArray("scenarios")) {
+                        Path member = ROOT.resolve(entry.getAsString()).normalize();
+                        assertTrue(member.startsWith(examples), file.toString());
+                        ScenarioParser.parse(member);
+                    }
+                } else {
+                    String reference = ScenarioParser.parse(file).fixture();
+                    if (reference == null) continue;
+                    Path fixture = ROOT.resolve(reference).normalize();
+                    assertTrue(fixture.startsWith(fixtures), file.toString());
+                    WorldFixtureParser.parse(fixture);
+                }
+            }
+        }
     }
 
     @Test

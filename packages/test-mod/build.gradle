@@ -4,6 +4,13 @@ plugins {
 }
 
 neoForge { version = project.nodeDependency }
-dependencies { compileOnly project(':packages:protocol') }
+dependencies {
+    compileOnly project(':packages:protocol')
+    testImplementation 'org.junit.jupiter:junit-jupiter:6.1.3'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher:6.1.3'
+}
+
+test { useJUnitPlatform() }
+
 tasks.named('jar') { archiveFileName = 'mce2e-test.jar' }
 tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }

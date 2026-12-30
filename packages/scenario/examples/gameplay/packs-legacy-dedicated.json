@@ -1,11 +1,11 @@
 {
-  "name": "packs121-integrated",
-  "server": "integrated",
-  "fixture": "packages/scenario/1.21.1/packs/fixture.json",
+  "name": "packs121-dedicated",
+  "server": "dedicated",
+  "fixture": "packages/scenario/fixtures/packs-legacy/fixture.json",
   "steps": [
     {
       "action": "waitForState",
-      "client": {"inWorld": true, "integratedServer": true},
+      "client": {"inWorld": true, "integratedServer": false},
       "server": {"gameRules": {"keep_inventory": "true"}},
       "timeoutMs": 10000
     },

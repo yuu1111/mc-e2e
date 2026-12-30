@@ -90,7 +90,7 @@ def check_saved_world(runner, loader, prefix, env):
     templates.mkdir(parents=True, exist_ok=True)
     client = (*XVFB, "java", "-jar", runner, "run", "--loader", loader, "--headless")
     with tempfile.TemporaryDirectory(dir=templates) as save, tempfile.TemporaryDirectory() as temp:
-        run(*client, "--scenario", "packages/scenario/1.20.1/integrated.json",
+        run(*client, "--scenario", "packages/scenario/examples/smoke/bridge120-integrated.json",
             "--run-id", f"{prefix}-{loader}-integrated", "--template-output", Path(save).name, env=env)
         original = save_hashes(Path(save))
         fixture = Path(temp, "saved.json")
@@ -122,15 +122,15 @@ def check_bridge(runner, release):
     env = dict(os.environ, MCE2E_MINECRAFT=mc, LIBGL_ALWAYS_SOFTWARE="true")
     for loader in release.loaders:
         if release == production.BRIDGE120:
-            scenarios(runner, loader, prefix, ("1.20.1/integrated",), env)
+            scenarios(runner, loader, prefix, ("examples/smoke/bridge120-integrated",), env)
         else:
             check_saved_world(runner, loader, prefix, env)
         scenarios(runner, loader, prefix, (
-            "1.20.1/dedicated", "1.20.1/tick-freeze", "1.20.1/recipe",
-            "1.20.1/smithing" if release == production.BRIDGE120 else "1.19.2/smithing",
+            "examples/smoke/bridge120-dedicated", "examples/gameplay/tick-freeze", "examples/gameplay/recipe",
+            "examples/gameplay/smithing-template" if release == production.BRIDGE120 else "examples/gameplay/smithing-two-slot",
         ), env)
         run(*XVFB, "java", "-jar", runner, "run-suite", "--loader", loader, "--headless",
-            "--suite", "packages/scenario/1.20.1/suite.json", "--run-id", f"{prefix}-{loader}-suite", env=env)
+            "--suite", "packages/scenario/examples/suites/bridge120-suite.json", "--run-id", f"{prefix}-{loader}-suite", env=env)
         run(*XVFB, PYTHON, "-m", "scripts.drive.check_drive", "--minecraft", mc, "--loader", loader, env=env)
     run(PYTHON, "-m", "scripts.production.check_production", "--minecraft", mc)
 
@@ -150,8 +150,8 @@ def check_main(runner):
     opengl = dict(os.environ, MCE2E_MINECRAFT="1.21.1", LIBGL_ALWAYS_SOFTWARE="true")
     for loader in production.LEGACY.loaders:
         scenarios(runner, loader, "ci-121", (
-            "examples/smoke/title-screen", "1.21.1/integrated", "1.21.1/dedicated",
-            "1.21.1/packs-integrated", "1.21.1/packs-dedicated", "1.21.1/render-menu",
+            "examples/smoke/title-screen", "examples/smoke/bridge121-integrated", "examples/smoke/bridge121-dedicated",
+            "examples/gameplay/packs-legacy-integrated", "examples/gameplay/packs-legacy-dedicated", "examples/ui/render-menu",
             "examples/test-mod/machine-integrated",
         ), opengl)
     run(PYTHON, "-m", "scripts.production.check_production", "--minecraft", "26.4.1", "1.21.1", env=production_env)

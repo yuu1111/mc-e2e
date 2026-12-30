@@ -20,9 +20,11 @@ Mojang が同じバージョンの配布情報を改訂したかどうかは、`
 
 | 配置 | 役割 |
 | --- | --- |
-| `agents/` | `agent-client` と `agent-server` がゲームを操作し、`connect` が接続処理を受け持つ |
-| `loaders/` | `fabric` と `forge-family`（MinecraftForge と NeoForged）のエントリーポイントとリソース |
-| `support/` | 検証用 Mod の `test-mod` とシミュレーション用の `sim-host` |
+| `agents/` | `agent-client` と `agent-server` がゲームを操作し、`client-connection-sync` が旧版で接続直後の Netty のイベント処理完了を待つ |
+| `loaders/` | `fabric` と `forge`（MinecraftForge と NeoForged）のエントリーポイントとリソース |
+| `test-mod/` | 実ゲーム検証用の Mod。機械の状態遷移は JUnit で単独でも検証 |
+
+`scenario/examples/` は実行するシナリオとスイート、`scenario/fixtures/` は各シナリオから参照するワールド定義・テンプレート・パックです。機械の状態遷移は `:packages:test-mod:test --tests "*MachineStateTest"`、レシピ入力の判定は `:packages:agent-server:test --tests "*RecipeInputTypeTest"` で実行できます。
 
 Gradle タスクは `:packages:agent-client:build` のようにモジュール名で指定します。通常のソースは各モジュールの `src/main/` に置きます。複数の版・ローダーで共有するソースは `src/multiver/` に置き、`settings.gradle` の `roleSource` で割り当てます。`version-group` と `version` には共通部分からの差分だけを書きます。
 
@@ -106,7 +108,7 @@ python3 scripts/ci.py --track bridge119
 python3 scripts/ci.py --track bridge118
 ```
 
-1.18.2・1.19.2・1.20.1 の [ワールドの一時停止・再開](packages/scenario/1.20.1/tick-freeze.json) と [レシピ検索](packages/scenario/1.20.1/recipe.json) は同じシナリオで両ローダーを検証します。鍛冶は [1.18.2・1.19.2 の 2 スロット](packages/scenario/1.19.2/smithing.json) と [1.20.1 のテンプレートを使う 3 スロット](packages/scenario/1.20.1/smithing.json) を別々に検証します。
+1.18.2・1.19.2・1.20.1 の [ワールドの一時停止・再開](packages/scenario/examples/gameplay/tick-freeze.json) と [レシピ検索](packages/scenario/examples/gameplay/recipe.json) は同じシナリオで両ローダーを検証します。鍛冶は [1.18.2・1.19.2 の 2 スロット](packages/scenario/examples/gameplay/smithing-two-slot.json) と [1.20.1 のテンプレートを使う 3 スロット](packages/scenario/examples/gameplay/smithing-template.json) を別々に検証します。
 
 1.18.2・1.19.2・1.20.1 の `tick freeze` はワールド更新を止めます。統合サーバーと同期対応の専用接続では、非プレイヤーの予測更新、パーティクルの更新・追加、ブロックの環境演出、雲と雨雪のアニメーション、雨音の新規発生も止めます。`tick step` は 1～1200 tick です。プレイヤー操作と通信は継続します。ブロックの破壊表示の期限管理や描画フレーム、Mod 独自のスレッドやタイマー、サーバー全体のイベントは止めないため、イベントから直接変更したブロックなどは反映されます。実時間を参照する Mod の演出や再生中の音まで固定する機能ではありません。
 

@@ -12,7 +12,7 @@
     "allowCheats": true
   },
   "runtime": {
-    "dataPacks": ["packages/scenario/1.21.1/packs/mce2e-data"],
-    "resourcePacks": ["packages/scenario/1.21.1/packs/mce2e-resources"]
+    "dataPacks": ["packages/scenario/fixtures/packs-legacy/mce2e-data"],
+    "resourcePacks": ["packages/scenario/fixtures/packs-legacy/mce2e-resources"]
   }
 }

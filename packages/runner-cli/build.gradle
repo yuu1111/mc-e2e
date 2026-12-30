@@ -36,6 +36,7 @@ test {
     useJUnitPlatform()
     systemProperty "mce2e.root", rootProject.projectDir.absolutePath
     inputs.dir(rootProject.file("packages/scenario/examples"))
+    inputs.files(rootProject.fileTree("packages/scenario/fixtures") { include "**/*.json" })
     inputs.files(rootProject.files("scripts/production/releases.py", "scripts/external/fetch_mods.py",
         "gradle.properties", "README.md", "LICENSE",
         "packages/runner-cli/src/main/java/dev/mce2e/runner/runtime/RunnerOptions.java"))

@@ -62,8 +62,8 @@ def run_pair(release, loader, runner):
     env = dict(os.environ, MCE2E_MINECRAFT=mc)
     if legacy:
         env["LIBGL_ALWAYS_SOFTWARE"] = "true"
-        scenario = "1.20.1/dedicated" if bridge else f"{mc}/dedicated"
         name = "bridge120-dedicated" if bridge else "bridge121-dedicated"
+        scenario = f"examples/smoke/{name}"
     else:
         env.update(JAVA_TOOL_OPTIONS="-Drenderpearl.vulkan.allowcpudevice=true", SDL_VIDEODRIVER="x11")
         scenario, name = "examples/test-mod/gametest-dedicated", "gametest-dedicated"

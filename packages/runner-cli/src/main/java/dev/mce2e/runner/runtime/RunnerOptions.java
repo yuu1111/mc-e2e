@@ -252,7 +252,7 @@ public record RunnerOptions(
         }
         return repoRoot.resolve(loader == Loader.FABRIC
                 ? "packages/loaders/fabric/build/libs/mce2e-test-fabric-" + modVersion() + ".jar"
-                : "packages/support/test-mod/build/libs/mce2e-test.jar");
+                : "packages/test-mod/build/libs/mce2e-test.jar");
     }
 
     public void requireServerMode(boolean dedicated) {

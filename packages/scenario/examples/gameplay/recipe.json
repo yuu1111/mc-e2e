@@ -1,7 +1,7 @@
 {
   "name": "recipe120",
   "server": "integrated",
-  "fixture": "packages/scenario/1.20.1/packs/fixture.json",
+  "fixture": "packages/scenario/fixtures/recipes/fixture.json",
   "steps": [
     {"action":"assertServer","target":"recipe","recipe":"mce2e:copy_book","input":{"width":3,"height":3,"stacks":[{"id":"minecraft:writable_book"},null,null,null,{"id":"minecraft:written_book","tag":"{generation:1}"},null,null,null,{"id":"minecraft:writable_book"}]},"expect":{"truncated":false,"state":{"recipes":[{"serializer":"minecraft:crafting_special_bookcloning","definition":{"type":"minecraft:crafting_special_bookcloning"},"matched":true,"result":null,"assembled":{"id":"minecraft:written_book","count":2,"tag":"{generation:2}"},"remaining":[{"cell":4,"id":"minecraft:written_book","count":1,"tag":"{generation:1}"}]}]}}},
     {"action":"assertServer","target":"recipe","recipe":"minecraft:stick","input":{"width":1,"height":2,"stacks":[{"id":"minecraft:oak_planks"},{"id":"minecraft:stone"}]},"expect":{"truncated":false,"state":{"matches":1,"recipes":[{"type":"minecraft:crafting","serializer":"minecraft:crafting_shaped","width":1,"height":2,"definition":{"type":"minecraft:crafting_shaped"},"result":{"item":"minecraft:stick","count":4},"matched":false,"ingredients":[{"cell":0,"accepts":true},{"cell":1,"accepts":false}]}]}}},

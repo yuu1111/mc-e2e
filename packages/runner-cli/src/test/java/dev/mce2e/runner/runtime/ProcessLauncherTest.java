@@ -212,7 +212,7 @@ class ProcessLauncherTest {
                     + "\" " + ArgumentPrinter.class.getName() + " distribution");
         Path jar = Files.createDirectories(tempDir.resolve("packages/agents/agent-server/build/libs")).resolve("mce2e-server-1.2.3.jar");
         Files.writeString(jar, "server");
-        Files.writeString(Files.createDirectories(tempDir.resolve("packages/support/test-mod/build/libs")).resolve("mce2e-test.jar"), "fixture");
+        Files.writeString(Files.createDirectories(tempDir.resolve("packages/test-mod/build/libs")).resolve("mce2e-test.jar"), "fixture");
         var options = RunnerOptions.parse(new String[]{"run-suite", "--suite", suite.toString(), "--repo-root", tempDir.toString(),
                 "--production-server", args.toString(), "--test-mod"});
         assertEquals("direct", options.launchMode(false));

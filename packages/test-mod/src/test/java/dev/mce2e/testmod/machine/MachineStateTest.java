@@ -1,8 +1,7 @@
-package dev.mce2e.sim;
+package dev.mce2e.testmod.machine;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-import dev.mce2e.testmod.machine.MachineState;
 import org.junit.jupiter.api.Test;
 
 class MachineStateTest {
@@ -11,22 +10,30 @@ class MachineStateTest {
         var initial = MachineState.IDLE.control("slider", 4).orElseThrow()
                 .control("scroll", 2).orElseThrow();
         assertEquals(initial, initial.tick());
-        var host = new SimHost<>(initial.control("power", 1).orElseThrow(), MachineState::tick);
-        assertEquals(new MachineState(36, 9, 4, 2, true), host.advance(9));
-        assertTrue(host.state().control("power", 1).isEmpty());
-        var done = new MachineState(40, 10, 4, 2, false);
-        assertEquals(done, host.advance(1));
+        var state = initial.control("power", 1).orElseThrow();
+        for (int tick = 1; tick <= 9; tick++) {
+            state = state.tick();
+            assertEquals(new MachineState(tick * 4, tick, 4, 2, true), state);
+        }
+        assertTrue(state.control("power", 1).isEmpty());
+        var done = state.tick();
+        assertEquals(new MachineState(40, 10, 4, 2, false), done);
         assertTrue(done.control("power", 1).isEmpty());
-        assertEquals(done, host.advance(5));
-        assertEquals(15, host.ticks());
+        for (int tick = 0; tick < 5; tick++) {
+            done = done.tick();
+            assertEquals(new MachineState(40, 10, 4, 2, false), done);
+        }
     }
 
     @Test
     void changingLevelMidCycleOnlyAffectsRemainingTicks() {
         var saved = new MachineState(12, 3, 4, 1, true);
-        var host = new SimHost<>(saved.control("slider", 10).orElseThrow(), MachineState::tick);
-        assertEquals(new MachineState(82, 10, 10, 1, false), host.advanceUntil(s -> !s.running(), 7));
-        assertEquals(7, host.ticks());
+        var state = saved.control("slider", 10).orElseThrow();
+        for (int tick = 0; tick < 7; tick++) {
+            assertTrue(state.running());
+            state = state.tick();
+        }
+        assertEquals(new MachineState(82, 10, 10, 1, false), state);
     }
 
     @Test
