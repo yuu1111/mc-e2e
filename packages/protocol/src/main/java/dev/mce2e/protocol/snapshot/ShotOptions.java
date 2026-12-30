@@ -4,7 +4,6 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import dev.mce2e.protocol.snapshot.SnapshotDiff.Rect;
 import java.util.List;
-import java.util.Set;
 
 public record ShotOptions(String stage, Rect region) {
     public static final List<String> STAGES = List.of("final", "world", "ui", "all");
@@ -27,7 +26,8 @@ public record ShotOptions(String stage, Rect region) {
             return new ShotOptions(stage, null);
         }
         if (!request.get("region").isJsonObject()
-                || !request.getAsJsonObject("region").keySet().equals(Set.of("x", "y", "width", "height"))) {
+                || request.getAsJsonObject("region").size() != 4
+                || !List.of("x", "y", "width", "height").stream().allMatch(request.getAsJsonObject("region")::has)) {
             throw new IllegalArgumentException("region requires x, y, width, height");
         }
         JsonObject box = request.getAsJsonObject("region");

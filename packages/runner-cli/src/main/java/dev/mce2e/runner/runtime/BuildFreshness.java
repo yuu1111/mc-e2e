@@ -49,7 +49,7 @@ final class BuildFreshness {
     private static Path direct(Path root, String side) {
         int separator = side.indexOf('/');
         if (separator >= 0) {
-            return root.resolve(".multiver/mc1182To1211/" + side.substring(0, separator) + "/build/direct")
+            return root.resolve(".multiver/mc1171To1211/" + side.substring(0, separator) + "/build/direct")
                     .resolve(side.substring(separator + 1));
         }
         String module = side.equals("fabric") ? "loaders/fabric" : "agents/agent-" + side;
@@ -62,9 +62,9 @@ final class BuildFreshness {
             case "fabric" -> List.of("protocol", "agents/agent-server", "agents/agent-client", "loaders/fabric", "test-mod");
             case "server" -> List.of("protocol", "agents/agent-server", "test-mod");
             case "runner" -> List.of("protocol", "scenario", "runner-cli");
-            case "1.18.2/forge", "1.19.2/forge", "1.20.1/neoforge", "1.21.1/neoforge" ->
+            case "1.17.1/forge", "1.18.2/forge", "1.19.2/forge", "1.20.1/neoforge", "1.21.1/neoforge" ->
                     List.of("protocol", "agents/agent-client", "agents/agent-server", "loaders/forge", "agents/client-connection-sync", "test-mod");
-            case "1.18.2/fabric", "1.19.2/fabric" ->
+            case "1.17.1/fabric", "1.18.2/fabric", "1.19.2/fabric" ->
                     List.of("protocol", "agents/agent-client", "agents/agent-server", "loaders/fabric", "loaders/forge", "agents/client-connection-sync", "test-mod");
             case "1.20.1/fabric", "1.21.1/fabric" ->
                     List.of("protocol", "agents/agent-client", "agents/agent-server", "loaders/fabric", "loaders/forge", "test-mod");

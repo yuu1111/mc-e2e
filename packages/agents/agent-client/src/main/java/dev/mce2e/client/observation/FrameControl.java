@@ -7,7 +7,6 @@ import dev.mce2e.protocol.execution.MainThreadExecutor;
 import dev.mce2e.protocol.http.BridgeException;
 import dev.mce2e.protocol.http.BridgeHttpServer;
 import java.util.Map;
-import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
@@ -46,7 +45,7 @@ public final class FrameControl {
     private static CompletableFuture<Map<String, Object>> submit(JsonObject request) {
         JsonElement op = request.get("op");
         if (op == null || !op.isJsonPrimitive() || !op.getAsJsonPrimitive().isString()
-                || !Set.of("op", "autoResumeMs").containsAll(request.keySet())
+                || request.size() != (request.has("autoResumeMs") ? 2 : 1)
                 || (request.has("autoResumeMs") && !op.getAsString().equals("pause"))) {
             throw BridgeException.badRequest(Protocol.INVALID_REQUEST, "Expected frame op; autoResumeMs only applies to pause");
         }

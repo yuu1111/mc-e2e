@@ -51,7 +51,7 @@ def check_launch(run_id, name, expected):
 def run_pair(release, loader, runner):
     mc = release.minecraft
     opengl = release != production.CURRENT
-    java17 = mc in production.JAVA17_RELEASES
+    classic = mc in production.CLASSIC_RELEASES
     java_home = "JAVA_HOME" if release == production.CURRENT else f"JAVA_HOME_{release.java}_X64"
     java = Path(os.environ[java_home]) / "bin/java"
     root = release.root(loader)
@@ -62,7 +62,7 @@ def run_pair(release, loader, runner):
     env = dict(os.environ, MCE2E_MINECRAFT=mc)
     if opengl:
         env["LIBGL_ALWAYS_SOFTWARE"] = "true"
-        name = "mc1.18.2-1.20.1-dedicated" if java17 else "mc1.21.1-dedicated"
+        name = "mc1.17.1-1.20.1-dedicated" if classic else "mc1.21.1-dedicated"
         scenario = f"examples/smoke/{name}"
     else:
         env.update(JAVA_TOOL_OPTIONS="-Drenderpearl.vulkan.allowcpudevice=true", SDL_VIDEODRIVER="x11")
@@ -74,12 +74,12 @@ def run_pair(release, loader, runner):
     ]
     subprocess.run([
         *client,
-        *([] if java17 else ["--test-mod"]),
+        *([] if classic else ["--test-mod"]),
         "--production-server", root / "server.args",
         "--scenario", f"packages/scenario/{scenario}.json", "--run-id", run_id,
     ], env=env, check=True)
     check_launch(run_id, name, ("dedicated", "production", loader))
-    if java17:
+    if classic:
         run_sample(client, env, loader, run_id + "-sample")
 
 

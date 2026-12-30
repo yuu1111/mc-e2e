@@ -79,12 +79,12 @@ def prepare_fabric(system: str, release: Release, server: bool) -> None:
             job.result()
     log_config = root / "log4j2.xml"
     shutil.copyfile(releases.REPO / "packages/loaders/fabric/log4j2.xml", log_config)
-    jvm = [*loader["arguments"]["jvm"], f"-Dlog4j.configurationFile={log_config.as_uri()}",
+    jvm = [*loader["arguments"].get("jvm", []), f"-Dlog4j.configurationFile={log_config.as_uri()}",
            f"-Dfabric.addMods={(libraries / api).as_posix()}"]
     if release != releases.CURRENT:
         jvm.append("-Dfabric-api.gametest.command=true")
     if server:
         write_server(root, [*jvm, "-cp", os.pathsep.join([*paths, jar.as_posix()]),
-                            loader["mainClass"], *loader["arguments"]["game"]])
+                            loader["mainClass"], *loader["arguments"]["game"]], release)
     else:
         write_launch(root, base["assetIndex"], loader, paths, jar, jvm, loader["id"], release)

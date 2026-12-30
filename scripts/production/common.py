@@ -79,8 +79,12 @@ def game_manifest(root: Path, release: Release) -> dict:
     return json.loads(path.read_bytes())
 
 
-def write_server(root: Path, args: list[str]) -> None:
-    write_args(root / "server.args", ["-Xmx4G", "-Duser.home=.", "--enable-native-access=ALL-UNNAMED", *args])
+def native_access(release: Release) -> list[str]:
+    return ["--enable-native-access=ALL-UNNAMED"] if release.java >= 17 else []
+
+
+def write_server(root: Path, args: list[str], release: Release) -> None:
+    write_args(root / "server.args", ["-Xmx4G", "-Duser.home=.", *native_access(release), *args])
 
 
 def write_launch(root: Path, index: dict, loader: dict, paths: list[str], jar: Path,
@@ -89,7 +93,7 @@ def write_launch(root: Path, index: dict, loader: dict, paths: list[str], jar: P
     paths.append(jar.as_posix())
     classpath = os.pathsep.join(dict.fromkeys(paths))
     launch = [
-        "-Xmx4G", "-Duser.home=.", "-XX:StackShadowPages=32", "--enable-native-access=ALL-UNNAMED",
+        "-Xmx4G", "-Duser.home=.", "-XX:StackShadowPages=32", *native_access(release),
         "--add-exports", "java.base/jdk.internal.misc=ALL-UNNAMED",
         "-Djava.library.path=./natives/java", "-Djna.tmpdir=./natives/jna",
         "-Dorg.lwjgl.system.SharedLibraryExtractPath=./natives/lwjgl", "-Dio.netty.native.workdir=./natives/netty",

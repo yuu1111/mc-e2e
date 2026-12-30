@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import dev.mce2e.runner.runtime.GameRuntime;
 import dev.mce2e.runner.runtime.ProfileManager;
 import dev.mce2e.runner.runtime.RunnerOptions;
 import dev.mce2e.scenario.Scenario.ServerMode;
@@ -71,7 +72,7 @@ class FixturePacksTest {
         Path packs = profile.serverGameDir().resolve("world/datapacks");
         assertTrue(Files.isRegularFile(packs.resolve("rules/pack.mcmeta")));
         assertTrue(Files.isRegularFile(packs.resolve("extra.zip")));
-        assertTrue(DedicatedServerManager.serverProperties(fixture, 25565).lines()
+        assertTrue(DedicatedServerManager.serverProperties(fixture, 25565, GameRuntime.CURRENT).lines()
                 .anyMatch("initial-enabled-packs=vanilla,file/rules,file/extra.zip"::equals));
     }
 

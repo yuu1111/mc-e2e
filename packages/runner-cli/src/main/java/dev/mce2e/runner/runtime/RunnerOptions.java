@@ -59,7 +59,7 @@ public record RunnerOptions(
             runtime.validateLoader(this);
             if (runtime != GameRuntime.CURRENT) {
                 return Files.isRegularFile(root.resolve("settings.gradle"))
-                        && Files.isRegularFile(root.resolve("gradle/mc1182To1211.gradle"));
+                        && Files.isRegularFile(root.resolve("gradle/mc1171To1211.gradle"));
             }
             return Files.isRegularFile(root.resolve("settings.gradle"))
                     && Files.isDirectory(root.resolve(this == FABRIC ? "packages/loaders/fabric" : "packages/agents/agent-client"));
@@ -376,7 +376,7 @@ public record RunnerOptions(
                 "       runner-cli run-suite --suite <file> [options]",
                 "       runner-cli drive skill | drive <verb> [options] [--json]",
                 "Options:",
-                "  --loader neoforge|forge|fabric  Select mod loader (default: forge on 1.18.2/1.19.2, otherwise neoforge)",
+                "  --loader neoforge|forge|fabric  Select mod loader (default: forge on 1.17.1/1.18.2/1.19.2, otherwise neoforge)",
                 "  --suite <file>            Restart when the fixture or server mode changes",
                 "  --production-client <file> Load agents from jars using a trusted production Java argument file",
                 "  --production-server <file> Launch the dedicated server from jars using a trusted Java argument file",

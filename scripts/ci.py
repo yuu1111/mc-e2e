@@ -13,7 +13,8 @@ if __package__:
 else:
     from production import releases as production
 
-GRADLE = ("./gradlew", "--no-daemon", "-Dorg.gradle.internal.http.socketTimeout=120000")
+GRADLE = ("./gradlew", "--no-daemon", "-Dorg.gradle.internal.http.socketTimeout=120000",
+          "-Dorg.gradle.java.installations.fromEnv=JAVA_HOME_16_X64,JAVA_HOME_17_X64,JAVA_HOME_21_X64,JAVA_HOME")
 XVFB = ("xvfb-run", "-a")
 PYTHON = sys.executable
 
@@ -23,35 +24,35 @@ def run(*command, cwd=None, env=None):
     subprocess.run(command, check=True, cwd=cwd, env=env)
 
 
-def check_gametest(command, log):
-    marker = b"mce2e120:sand_falls passed"
-    passed = False
+def check_gametest(command, log, *, vanilla=False):
+    required = {b"mce2e120:sand_falls passed"}
+    if vanilla:
+        required.add(b"mce2e120:tracker passed")
     print(shlex.join(command), flush=True)
     with log.open("wb") as output, subprocess.Popen(command, stdout=subprocess.PIPE) as process:
         for line in process.stdout:
             output.write(line)
             sys.stdout.buffer.write(line)
             sys.stdout.buffer.flush()
-            if marker in line:
-                passed = True
+            required = {marker for marker in required if marker not in line}
         if process.wait():
             raise subprocess.CalledProcessError(process.returncode, command)
-    if not passed:
-        raise RuntimeError(f"{log}: missing {marker.decode()}")
+    if required:
+        raise RuntimeError(f"{log}: missing {min(required).decode()}")
 
 
-def build_java17(release):
+def build_classic(release):
     mc = release.minecraft
     projects = release.forge_project, "fabric"
     run(*GRADLE, *(f":packages:{mc}:{project}:assemble" for project in projects),
         ":packages:runner-cli:runnerJar")
     run(*GRADLE, "--max-workers=2", "-p", "packages/sample",
-        "-Dorg.gradle.java.installations.fromEnv=JAVA_HOME_17_X64,JAVA_HOME_21_X64,JAVA_HOME",
         *(f":{mc}-{loader}:verifyArtifacts" for loader in release.loaders), cwd=production.MULTIVER)
     Path("build").mkdir(exist_ok=True)
     for project in projects:
         check_gametest([*GRADLE, "--no-configuration-cache",
-                        f":packages:{mc}:{project}:runGameTestServer"], Path(f"build/gametest-{mc}-{project}.log"))
+                        f":packages:{mc}:{project}:runGameTestServer"], Path(f"build/gametest-{mc}-{project}.log"),
+                       vanilla=not release.forge_game_test and project == release.forge_project)
 
 
 def check_renames():
@@ -105,7 +106,7 @@ def check_saved_world(runner, loader, prefix, env):
     templates.mkdir(parents=True, exist_ok=True)
     client = (*XVFB, "java", "-jar", runner, "run", "--loader", loader, "--headless")
     with tempfile.TemporaryDirectory(dir=templates) as save, tempfile.TemporaryDirectory() as temp:
-        run(*client, "--scenario", "packages/scenario/examples/smoke/mc1.18.2-1.20.1-integrated.json",
+        run(*client, "--scenario", "packages/scenario/examples/smoke/mc1.17.1-1.20.1-integrated.json",
             "--run-id", f"{prefix}-{loader}-integrated", "--template-output", Path(save).name, env=env)
         original = save_hashes(Path(save))
         fixture = Path(temp, "saved.json")
@@ -131,21 +132,21 @@ def check_saved_world(runner, loader, prefix, env):
         print(f"PASS {prefix}-{loader}: run and drive reopened the world without modifying {len(original)} files")
 
 
-def check_java17(runner, release):
+def check_classic(runner, release):
     mc = release.minecraft
     prefix = "ci-" + mc.replace(".", "-")
     env = dict(os.environ, MCE2E_MINECRAFT=mc, LIBGL_ALWAYS_SOFTWARE="true")
     for loader in release.loaders:
         if release == production.MC_1_20_1:
-            scenarios(runner, loader, prefix, ("examples/smoke/mc1.18.2-1.20.1-integrated",), env)
+            scenarios(runner, loader, prefix, ("examples/smoke/mc1.17.1-1.20.1-integrated",), env)
         else:
             check_saved_world(runner, loader, prefix, env)
         scenarios(runner, loader, prefix, (
-            "examples/smoke/mc1.18.2-1.20.1-dedicated", "examples/gameplay/tick-freeze", "examples/gameplay/recipe",
+            "examples/smoke/mc1.17.1-1.20.1-dedicated", "examples/gameplay/tick-freeze", "examples/gameplay/recipe",
             "examples/gameplay/smithing-template" if release == production.MC_1_20_1 else "examples/gameplay/smithing-two-slot",
         ), env)
         run(*XVFB, "java", "-jar", runner, "run-suite", "--loader", loader, "--headless",
-            "--suite", "packages/scenario/examples/suites/mc1.18.2-1.20.1-suite.json", "--run-id", f"{prefix}-{loader}-suite", env=env)
+            "--suite", "packages/scenario/examples/suites/mc1.17.1-1.20.1-suite.json", "--run-id", f"{prefix}-{loader}-suite", env=env)
         run(*XVFB, PYTHON, "-m", "scripts.drive.check_drive", "--minecraft", mc, "--loader", loader, env=env)
     run(PYTHON, "-m", "scripts.production.check_production", "--minecraft", mc)
 
@@ -178,17 +179,17 @@ def check_graphics(runner, full):
 
 def main():
     parser = argparse.ArgumentParser(description="Run one Ubuntu CI track, including apt installation of Mesa and Xvfb.")
-    parser.add_argument("--track", choices=("smoke", "26.4.1+1.21.1", *production.JAVA17_RELEASES), default="smoke")
+    parser.add_argument("--track", choices=("smoke", "26.4.1+1.21.1", *production.CLASSIC_RELEASES), default="smoke")
     args = parser.parse_args()
-    release = production.JAVA17_RELEASES.get(args.track)
+    release = production.CLASSIC_RELEASES.get(args.track)
     if release:
-        build_java17(release)
+        build_classic(release)
     else:
         build_all(args.track != "smoke")
     install_rendering_tools()
     runner, = Path("packages/runner-cli/build/libs").glob("runner-cli-*-all.jar")
     if release:
-        check_java17(str(runner), release)
+        check_classic(str(runner), release)
     else:
         check_graphics(str(runner), args.track != "smoke")
 

@@ -1,0 +1,59 @@
+apply plugin: 'net.fabricmc.fabric-loom-remap'
+dependencies {
+    minecraft "com.mojang:minecraft:${nodeMinecraft}"
+    mappings loom.officialMojangMappings()
+    modImplementation "net.fabricmc:fabric-loader:${fabric_loader}"
+    modImplementation "net.fabricmc.fabric-api:fabric-api:${nodeDependency}"
+}
+
+if (classicTests) {
+    loom {
+        mixin {
+            useLegacyMixinAp = true
+            defaultRefmapName = 'mce2e120.refmap.json'
+        }
+        runs {
+            gameTestServer {
+                server()
+                vmArg '-Dfabric-api.gametest'
+                runDir 'build/gametest'
+            }
+        }
+    }
+} else {
+    processResources {
+        from(rootProject.file('packages/loaders/forge/src/multiver/version/1.21.1/resources/data/mce2e121/structure/mce2e121.empty.nbt')) {
+            into 'data/mce2e121/structure'
+            rename { 'empty.nbt' }
+        }
+    }
+}
+
+def logConfig = rootProject.file('packages/loaders/fabric/log4j2.xml')
+def runtime = sourceSets.main.runtimeClasspath
+def launchConfig = tasks.named('generateDLIConfig').map { it.outputs.files.files.find { f -> f.name == 'launch.cfg' } }
+def output = parent.layout.buildDirectory.dir('direct/fabric')
+def prepare = tasks.register('prepareBridgeLaunch') {
+    dependsOn 'classes', 'configureClientLaunch'
+    inputs.files(runtime, launchConfig, logConfig)
+    outputs.files(['launch.cfg', 'client.args', 'server.args'].collect { output.get().file(it) })
+    outputs.upToDateWhen { false }
+    doLast {
+        def quote = { String s -> groovy.json.JsonOutput.toJson(s.replace('\\', '/')) }
+        def config = output.get().file('launch.cfg').asFile
+        def linesDli = launchConfig.get().readLines('UTF-8').collect { line ->
+            line.trim().startsWith('log4j.configurationFile=') ? '\tlog4j.configurationFile=' + logConfig.toURI() : line
+        }
+        config.setText(linesDli.join('\n') + '\n', 'UTF-8')
+        ['client', 'server'].each { side ->
+            def lines = ['-Dfabric-api.gametest.command=true', "-Dfabric.dli.env=${side}",
+                quote('-Dfabric.dli.config=' + config.absolutePath),
+                '-Dfabric.dli.main=net.fabricmc.loader.impl.launch.knot.Knot' + side.capitalize(),
+                '-classpath', quote(runtime.asPath), 'net.fabricmc.devlaunchinjector.Main']
+            output.get().file(side + '.args').asFile.setText(lines.join('\n') + '\n', 'UTF-8')
+        }
+    }
+}
+assemble.dependsOn prepare
+
+apply from: rootProject.file('gradle/bridge-launch.gradle')

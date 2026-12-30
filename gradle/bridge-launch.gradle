@@ -8,7 +8,7 @@ def stamp = direct.map { it.file("inputs.sha256") }
 def freshnessSource = rootProject.file('packages/runner-cli/src/main/java/dev/mce2e/runner/runtime/BuildFreshness.java')
 def record = tasks.register('recordDirectInputs', JavaExec) {
     dependsOn loader == 'fabric' ? ['prepareBridgeLaunch'] : ['directClient', 'directServer']
-    javaLauncher = gameJava
+    javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(25) }
     mainClass = freshnessSource.absolutePath
     args rootProject.projectDir.absolutePath, parent.name + '/' + loader, stamp.get().asFile.absolutePath
     outputs.file(stamp)
@@ -31,7 +31,7 @@ assemble.dependsOn record
             args '--height', providers.gradleProperty('mce2eWindowHeight').getOrElse('720')
             def world = providers.gradleProperty('mce2eQuickPlayWorld').getOrElse('')
             def address = providers.gradleProperty('mce2eQuickPlayMultiplayer').getOrElse('')
-            def nativeQuickPlay = !(nodeMinecraft in ['1.18.2', '1.19.2'])
+            def nativeQuickPlay = !(nodeMinecraft in ['1.17.1', '1.18.2', '1.19.2'])
             if (world && nativeQuickPlay) args '--quickPlaySingleplayer', world
             if (address && nativeQuickPlay) {
                 args '--quickPlayMultiplayer', address

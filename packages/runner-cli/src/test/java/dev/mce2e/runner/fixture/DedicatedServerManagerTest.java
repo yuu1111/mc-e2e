@@ -3,6 +3,7 @@ package dev.mce2e.runner.fixture;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import dev.mce2e.runner.runtime.GameRuntime;
 import dev.mce2e.scenario.fixture.WorldFixture;
 import dev.mce2e.scenario.fixture.WorldFixtureParser;
 import org.junit.jupiter.api.Test;
@@ -13,7 +14,10 @@ class DedicatedServerManagerTest {
         WorldFixture fixture = WorldFixtureParser.parse(
                 "{\"source\":\"new\",\"worldName\":\"dedicated-world\",\"generation\":{\"seed\":123,\"worldType\":\"void\",\"structures\":false,\"bonusChest\":true,\"gameMode\":\"hardcore\",\"difficulty\":\"hard\",\"allowCheats\":true}}",
                 "test");
-        String properties = DedicatedServerManager.serverProperties(fixture, 25565);
+        String properties = DedicatedServerManager.serverProperties(fixture, 25565, GameRuntime.CURRENT);
+        String old = DedicatedServerManager.serverProperties(fixture, 25565, GameRuntime.MC117);
+        assertTrue(old.contains("level-type=flat"));
+        assertFalse(old.contains("structure_overrides"));
         assertTrue(properties.contains("server-port=25565"));
         assertTrue(properties.contains("server-ip=127.0.0.1"));
         assertTrue(properties.contains("online-mode=false"));
@@ -33,7 +37,7 @@ class DedicatedServerManagerTest {
         WorldFixture fixture = WorldFixtureParser.parse(
                 "{\"source\":\"existing\",\"worldName\":\"existing-world\",\"existingWorld\":\"saves/old\",\"acknowledgeDestructive\":true}",
                 "test");
-        String properties = DedicatedServerManager.serverProperties(fixture, 25566);
+        String properties = DedicatedServerManager.serverProperties(fixture, 25566, GameRuntime.CURRENT);
         assertTrue(properties.contains("level-name=existing-world"));
         assertFalse(properties.contains("level-seed="));
         assertFalse(properties.contains("generate-structures="));

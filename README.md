@@ -4,7 +4,7 @@ Minecraft Java Edition の Mod 開発向けに、実際のゲームを起動し�
 
 ## ビルドの準備
 
-全バージョンをビルドするには JDK 17・21・25 が必要です。Gradle とランナーには Java 25 を使います。既定の Minecraft 26.4.1 には Vulkan、1.21.1・1.20.1・1.19.2・1.18.2 には OpenGL が必要です。`--headless` でウィンドウを隠しても描画は行います。
+全バージョンをビルドするには JDK 16・17・21・25 が必要です。Gradle とランナーには Java 25 を使います。既定の Minecraft 26.4.1 には Vulkan、1.21.1・1.20.1・1.19.2・1.18.2 には OpenGL が必要です。`--headless` でウィンドウを隠しても描画は行います。
 
 [mc-multiver](https://github.com/yuu1111/mc-multiver/tree/b6814bc3c3861871cf755380a08e7e23a968fca8) を `../mc-multiver` にチェックアウトしてください。別の場所を使う場合は環境変数 `ORG_GRADLE_PROJECT_multiverRoot` に絶対パスを指定します。
 
@@ -12,7 +12,7 @@ Mojang が同じバージョンの配布情報を改訂したかどうかは、`
 
 1. `assetIndex`、`libraries`、クライアントとサーバー本体の差分を確認します。
 2. 改訂の採用が承認されたら、`scripts/production/releases.py` で対象バージョンの `base_sha1` を表示された新しい SHA-1 に手動で変更します。
-3. 下記の CI 手順で両ローダーの配布版を検証します。`--track` には `1.18.2`、`1.19.2`、`1.20.1`、`26.4.1+1.21.1` のいずれかを指定します。
+3. 下記の CI 手順で両ローダーの配布版を検証します。`--track` には `1.17.1`、`1.18.2`、`1.19.2`、`1.20.1`、`26.4.1+1.21.1` のいずれかを指定します。
 
 ## ソースの配置
 
@@ -20,13 +20,13 @@ Mojang が同じバージョンの配布情報を改訂したかどうかは、`
 
 | 配置 | 役割 |
 | --- | --- |
-| `agents/` | `agent-client` と `agent-server` がゲームを操作し、`client-connection-sync` が 1.18.2〜1.20.1 で接続直後の Netty のイベント処理完了を待つ |
+| `agents/` | `agent-client` と `agent-server` がゲームを操作し、`client-connection-sync` が 1.17.1〜1.20.1 で接続直後の Netty のイベント処理完了を待つ |
 | `loaders/` | `fabric` と `forge`（MinecraftForge と NeoForged）のエントリーポイントとリソース |
 | `test-mod/` | 実ゲーム検証用の Mod。機械の状態遷移は JUnit で単独でも検証 |
 
 `scenario/examples/` は実行するシナリオとスイート、`scenario/fixtures/` は各シナリオから参照するワールド定義・テンプレート・パックです。機械の状態遷移は `:packages:test-mod:test --tests "*MachineStateTest"`、レシピ入力の判定は `:packages:agent-server:test --tests "*RecipeInputTypeTest"` で実行できます。
 
-Gradle タスクは `:packages:agent-client:build` のようにモジュール名で指定します。通常のソースは各モジュールの `src/main/` に置きます。複数の版・ローダーで共有するソースは `src/multiver/` に置き、`settings.gradle` の `roleSource` で割り当てます。`version-group` と `version` には共通部分からの差分だけを書きます。共有層は `mc1182To1211`（1.18.2〜1.21.1）、`mc1182To1201`（1.18.2〜1.20.1）、`mc1182To1192`（1.18.2・1.19.2）の順に対象を絞ります。
+Gradle タスクは `:packages:agent-client:build` のようにモジュール名で指定します。通常のソースは各モジュールの `src/main/` に置きます。複数の版・ローダーで共有するソースは `src/multiver/` に置き、`settings.gradle` の `roleSource` で割り当てます。`version-group` と `version` には共通部分からの差分だけを書きます。共有層は `mc1171To1211`（1.17.1〜1.21.1）、`mc1171To1201`（1.17.1〜1.20.1）、`mc1171To1192`（1.17.1・1.18.2・1.19.2）、`mc1171To1182`（1.17.1・1.18.2）の順に対象を絞ります。
 
 ## スクリプト
 
@@ -49,7 +49,7 @@ python3 -m scripts.external.fetch_mods --minecraft 26.4.1 --loader neoforge
 
 ## タイトル画面で設定ボタンを確認する
 
-リポジトリ直下でランナーをビルドし、[タイトル画面のシナリオ](packages/scenario/examples/smoke/title-screen.json) を実行します。1.18.2 と 1.19.2 では MinecraftForge（`--loader forge`）、それ以外では NeoForge（`--loader neoforge`）を使います。1.20.1 の配布元は NeoForged です。Fabric を使う場合は `run` に `--loader fabric` を追加してください。
+リポジトリ直下でランナーをビルドし、[タイトル画面のシナリオ](packages/scenario/examples/smoke/title-screen.json) を実行します。1.17.1・1.18.2・1.19.2 では MinecraftForge（`--loader forge`）、それ以外では NeoForge（`--loader neoforge`）を使います。1.20.1 の配布元は NeoForged です。Fabric を使う場合は `run` に `--loader fabric` を追加してください。
 
 Windows（PowerShell 7）
 
@@ -83,7 +83,7 @@ java -jar "$jar" drive stop --run-id demo
 
 `java -jar "$jar" drive --help` で操作一覧を表示します。スクリプトから結果を読むには、操作に `--json` を付けてください。
 
-1.18.2〜1.21.1 で実行する場合は、各コマンドで環境変数 `MCE2E_MINECRAFT` を同じ値に設定してください。`1.21.1` では `JDK21` に JDK 21 のルートを、`1.20.1`・`1.19.2`・`1.18.2` では `JDK17` に JDK 17 のルートを指定します。
+1.17.1〜1.21.1 で実行する場合は、各コマンドで環境変数 `MCE2E_MINECRAFT` を同じ値に設定してください。`1.21.1` では `JDK21` に JDK 21 のルートを、`1.20.1`・`1.19.2`・`1.18.2` では `JDK17` に JDK 17 のルートを、`1.17.1` では `JDK16` に JDK 16 のルートを指定します。
 
 ## 保存済みのワールドをコピーして開く
 
@@ -93,7 +93,7 @@ java -jar "$jar" drive stop --run-id demo
 {"source":"template","template":"my-save","worldName":"reopened"}
 ```
 
-`run` と `drive` は起動ごとにプロファイルの `client/saves/reopened/` に複製します。`session.lock`、`logs`、`crash-reports` はコピーせず、リンクは拒否します。1.18.2 と 1.19.2 ではタイトル画面が操作可能になるまで待ってゲームの読み込み処理を呼び、1.20.1 以降では Quick Play を使います。
+`run` と `drive` は起動ごとにプロファイルの `client/saves/reopened/` に複製します。`session.lock`、`logs`、`crash-reports` はコピーせず、リンクは拒否します。1.17.1・1.18.2・1.19.2 ではタイトル画面が操作可能になるまで待ってゲームの読み込み処理を呼び、1.20.1 以降では Quick Play を使います。
 
 変更は終了後もプロファイル側に残り、テンプレートには書き戻しません。プロファイルを作り直すとコピーは消えるので、残したい場合は再利用前に退避してください。`run` の `source: existing` と `acknowledgeDestructive: true` の組み合わせは原本に書き戻す別の機能です。原本を保持する場合は `template` を使ってください。
 
@@ -107,18 +107,21 @@ push と pull request では全ノードをビルドし、単体テストと実 
 python3 scripts/ci.py
 ```
 
-ステージ完了時やリリース前は GitHub Actions の CI → Run workflow で対象ブランチを選びます。`gh workflow run ci.yml --ref main` でも同じ 4 トラックを起動できます。全 10 構成の配布クライアントと専用サーバー、版別シナリオ、GameTest、スイート、drive、保存ワールドの再開は手動実行に含まれます。ローカルでは以下を順に実行します。
+MinecraftForge 1.17.1 には GameTest 専用の起動設定がないため、`runGameTestServer` は通常の専用サーバーで Minecraft 本体の GameTest を実行します。CI は砂の落下テストと `MultipleTestTracker` の両方の成功ログを確認し、異常終了も失敗として扱います。
+
+ステージ完了時やリリース前は GitHub Actions の CI → Run workflow で対象ブランチを選びます。`gh workflow run ci.yml --ref main` でも同じ 5 トラックを起動できます。全 12 構成の配布クライアントと専用サーバー、版別シナリオ、GameTest、スイート、drive、保存ワールドの再開は手動実行に含まれます。ローカルでは以下を順に実行します。
 
 ```sh
 python3 scripts/ci.py --track 26.4.1+1.21.1
 python3 scripts/ci.py --track 1.20.1
 python3 scripts/ci.py --track 1.19.2
 python3 scripts/ci.py --track 1.18.2
+python3 scripts/ci.py --track 1.17.1
 ```
 
-1.18.2・1.19.2・1.20.1 の [ワールドの一時停止・再開](packages/scenario/examples/gameplay/tick-freeze.json) と [レシピ検索](packages/scenario/examples/gameplay/recipe.json) は同じシナリオで両ローダーを検証します。鍛冶は [1.18.2・1.19.2 の 2 スロット](packages/scenario/examples/gameplay/smithing-two-slot.json) と [1.20.1 のテンプレートを使う 3 スロット](packages/scenario/examples/gameplay/smithing-template.json) を別々に検証します。
+1.17.1・1.18.2・1.19.2・1.20.1 の [ワールドの一時停止・再開](packages/scenario/examples/gameplay/tick-freeze.json) と [レシピ検索](packages/scenario/examples/gameplay/recipe.json) は同じシナリオで両ローダーを検証します。鍛冶は [1.17.1・1.18.2・1.19.2 の 2 スロット](packages/scenario/examples/gameplay/smithing-two-slot.json) と [1.20.1 のテンプレートを使う 3 スロット](packages/scenario/examples/gameplay/smithing-template.json) を別々に検証します。
 
-1.18.2・1.19.2・1.20.1 の `tick freeze` はワールド更新を止めます。統合サーバーと同期対応の専用接続では、非プレイヤーの予測更新、パーティクルの更新・追加、ブロックの環境演出、雲と雨雪のアニメーション、雨音の新規発生も止めます。`tick step` は 1～1200 tick です。プレイヤー操作と通信は継続します。ブロックの破壊表示の期限管理や描画フレーム、Mod 独自のスレッドやタイマー、サーバー全体のイベントは止めないため、イベントから直接変更したブロックなどは反映されます。実時間を参照する Mod の演出や再生中の音まで固定する機能ではありません。
+1.17.1・1.18.2・1.19.2・1.20.1 の `tick freeze` はワールド更新を止めます。統合サーバーと同期対応の専用接続では、非プレイヤーの予測更新、パーティクルの更新・追加、ブロックの環境演出、雲と雨雪のアニメーション、雨音の新規発生も止めます。`tick step` は 1～1200 tick です。プレイヤー操作と通信は継続します。ブロックの破壊表示の期限管理や描画フレーム、Mod 独自のスレッドやタイマー、サーバー全体のイベントは止めないため、イベントから直接変更したブロックなどは反映されます。実時間を参照する Mod の演出や再生中の音まで固定する機能ではありません。
 
 専用接続のクライアント同期は既定でループバック限定です。別ホスト間ではサーバーに `MCE2E_TICK_FREEZE_REMOTE=true`、クライアントに `MCE2E_TICK_FREEZE_SERVER=192.0.2.10:25565` のように接続先の数値 IP とポートを指定してください（IPv6 は `[2001:db8::1]:25565`）。設定時はループバックも同じ判定を受けます。接続先の指定は認証の代わりになりません。信頼できる環境でのみ使ってください。購読しない接続には同期しません。ランナーが起動する専用サーバーの待受は引き続きループバックのみです。
 

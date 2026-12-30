@@ -36,6 +36,7 @@ class ProcessLauncherTest {
         checkVersionedLaunch("1.20.1", RunnerOptions.Loader.NEOFORGE, "neo");
         checkVersionedLaunch("1.19.2", RunnerOptions.Loader.FORGE, "forge");
         checkVersionedLaunch("1.18.2", RunnerOptions.Loader.FORGE, "forge");
+        checkVersionedLaunch("1.17.1", RunnerOptions.Loader.FORGE, "forge");
     }
 
     private void checkVersionedLaunch(String minecraft, RunnerOptions.Loader primary, String primaryModule) {
@@ -48,7 +49,7 @@ class ProcessLauncherTest {
             for (String side : List.of("Client", "Server")) {
                 assertEquals(":packages:" + minecraft + ":" + module + ":runBridge" + side, runtime.gradleTask(loader, side));
             }
-            Path libs = tempDir.resolve(".multiver/mc1182To1211/" + minecraft + "/" + module + "/build/libs");
+            Path libs = tempDir.resolve(".multiver/mc1171To1211/" + minecraft + "/" + module + "/build/libs");
             assertEquals(libs.resolve("mce2e-" + minecraft + "-" + module + "-4.5.6.jar"),
                     runtime.bridgeJar(tempDir, loader, "4.5.6"));
             Path dev = libs.resolve("mce2e-test-" + minecraft + "-" + module + ".jar");
@@ -59,26 +60,35 @@ class ProcessLauncherTest {
     }
 
     @Test
-    void forgeUsesJava17AndWaitsForTheTitleScreenBeforeJoining() {
-        for (String version : List.of("1.18.2", "1.19.2")) {
+    void minecraftForgeWaitsForTitleAndUsesModClassesUnlikeFabric() {
+        for (String version : List.of("1.17.1", "1.18.2", "1.19.2")) {
             var runtime = GameRuntime.fromEnvironment(Map.of("MCE2E_MINECRAFT", version));
-            assertEquals("JDK17", runtime.jdkVariable());
+            assertEquals(version.equals("1.17.1") ? "JDK16" : "JDK17", runtime.jdkVariable());
+            assertTrue(runtime.usesModClasses(RunnerOptions.Loader.FORGE));
+            assertFalse(runtime.usesModClasses(RunnerOptions.Loader.FABRIC));
             assertThrows(IllegalArgumentException.class, () -> runtime.validateLoader(RunnerOptions.Loader.NEOFORGE));
             assertFalse(runtime.nativeQuickPlay());
         }
     }
 
     @Test
-    void mc1211RequiresJava21EvenWhenTheRunnerJdkIsAvailable() throws Exception {
-        var runtime = GameRuntime.MC121;
-        assertThrows(IOException.class, () -> runtime.javaExecutable(Map.of()));
-        assertThrows(IOException.class, () -> runtime.javaExecutable(Map.of("JDK21", System.getProperty("java.home"))));
+    void gameJavaMustMatchTheSelectedReleaseForLocalAndCiLaunch() throws Exception {
         Path java = Files.createDirectories(tempDir.resolve("bin")).resolve(ProcessLauncher.isWindows() ? "java.exe" : "java");
         Files.createFile(java);
         if (!ProcessLauncher.isWindows()) assertTrue(java.toFile().setExecutable(true));
-        Files.writeString(tempDir.resolve("release"), "JAVA_VERSION=\"21.0.5\"");
-        for (String key : List.of("JDK21", "JAVA_HOME_21_X64")) {
-            assertEquals(java, runtime.javaExecutable(Map.of(key, tempDir.toString())));
+        for (var game : Map.of(GameRuntime.MC117, 16, GameRuntime.MC118, 17, GameRuntime.MC121, 21).entrySet()) {
+            GameRuntime runtime = game.getKey();
+            int version = game.getValue();
+            assertThrows(IOException.class, () -> runtime.javaExecutable(Map.of()));
+            String local = "JDK" + version;
+            assertThrows(IOException.class, () -> runtime.javaExecutable(Map.of(local, System.getProperty("java.home"))));
+            var ci = Map.of("JAVA_HOME_" + version + "_X64", tempDir.toString());
+            Path release = tempDir.resolve("release");
+            Files.writeString(release, "JAVA_VERSION=" + (version + 1));
+            assertThrows(IOException.class, () -> runtime.javaExecutable(ci));
+            Files.writeString(release, "JAVA_VERSION=\"" + version + ".0.2\"");
+            assertEquals(java, runtime.javaExecutable(ci));
+            assertEquals(java, runtime.javaExecutable(Map.of(local, tempDir.toString())));
         }
     }
 
@@ -87,7 +97,7 @@ class ProcessLauncherTest {
         Path current = Files.createDirectories(tempDir.resolve("packages/loaders/fabric/build/direct"));
         for (var loader : List.of(RunnerOptions.Loader.NEOFORGE, RunnerOptions.Loader.FABRIC)) {
             String folder = loader == RunnerOptions.Loader.FABRIC ? "fabric" : "neoforge";
-            Path dir = Files.createDirectories(tempDir.resolve(".multiver/mc1182To1211/1.21.1/build/direct").resolve(folder));
+            Path dir = Files.createDirectories(tempDir.resolve(".multiver/mc1171To1211/1.21.1/build/direct").resolve(folder));
             for (String side : List.of("client", "server")) {
                 Files.writeString(current.resolve(side + ".args"), "current");
                 Path args = Files.createFile(dir.resolve(side + ".args"));

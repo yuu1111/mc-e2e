@@ -31,18 +31,18 @@ class Coverage(unittest.TestCase):
         self.assertEqual((servers, saves), (0, 0))
         self.assertFalse(any("scripts.production.check_production" in c or "scripts.drive.check_drive" in c for c in commands))
 
-    def test_manual_tracks_cover_every_release_once_and_both_java17_loaders(self):
+    def test_manual_tracks_cover_every_release_once_and_both_classic_loaders(self):
         versions = []
-        for track in ("26.4.1+1.21.1", "1.20.1", "1.19.2", "1.18.2"):
+        for track in ("26.4.1+1.21.1", "1.20.1", "1.19.2", "1.18.2", "1.17.1"):
             commands, servers, saves = self.commands(track)
             production, = [c for c in commands if "scripts.production.check_production" in c]
             versions.extend(production[production.index("--minecraft") + 1:])
-            if track in ci.production.JAVA17_RELEASES:
+            if track in ci.production.CLASSIC_RELEASES:
                 self.assertEqual(servers, 2)
                 self.assertEqual(saves, 0 if track == "1.20.1" else 2)
                 for action in ("run-suite", "scripts.drive.check_drive"):
                     self.assertCountEqual([c[c.index("--loader") + 1] for c in commands if action in c],
-                                          ci.production.JAVA17_RELEASES[track].loaders)
+                                          ci.production.CLASSIC_RELEASES[track].loaders)
         self.assertCountEqual(versions, ci.production.releases().keys())
 
 
@@ -53,6 +53,9 @@ class GameTestResult(unittest.TestCase):
             command = [sys.executable, "-c", "print('mce2e120:sand_falls passed')"]
             check_gametest(command, log)
             self.assertIn(b"mce2e120:sand_falls passed", log.read_bytes())
+            with self.assertRaisesRegex(RuntimeError, "missing mce2e120:tracker passed"):
+                check_gametest(command, log, vanilla=True)
+            check_gametest([*command[:2], command[2] + "; print('mce2e120:tracker passed')"], log, vanilla=True)
             with self.assertRaisesRegex(RuntimeError, "missing mce2e120:sand_falls passed"):
                 check_gametest([sys.executable, "-c", "print('another test passed')"], log)
             with self.assertRaises(subprocess.CalledProcessError) as error:

@@ -223,7 +223,7 @@ public final class BridgeHttpServer {
         if (text.isEmpty()) {
             return new JsonObject();
         }
-        JsonElement element = JsonParser.parseString(text);
+        JsonElement element = new JsonParser().parse(text);
         if (!element.isJsonObject()) {
             throw BridgeException.badRequest(Protocol.INVALID_REQUEST, "Request body must be a JSON object");
         }
@@ -325,7 +325,7 @@ public final class BridgeHttpServer {
             if (!Files.exists(file)) {
                 return;
             }
-            JsonElement root = JsonParser.parseString(Files.readString(file, StandardCharsets.UTF_8));
+            JsonElement root = new JsonParser().parse(Files.readString(file, StandardCharsets.UTF_8));
             if (root.isJsonObject()) {
                 JsonObject object = root.getAsJsonObject();
                 if (object.has("token") && settings.token().equals(object.get("token").getAsString())) {

@@ -22,6 +22,7 @@ class Release(NamedTuple):
     server_profile_sha256: str
     intermediary_sha256: str = ""
     api_distribution: str = ""
+    forge_game_test: bool = True
 
     @property
     def java(self) -> int:
@@ -47,7 +48,7 @@ class Release(NamedTuple):
     def forge_directory(self) -> Path:
         if self == CURRENT:
             return REPO / "packages/agents/agent-client"
-        return REPO / ".multiver/mc1182To1211" / self.minecraft / self.forge_project
+        return REPO / ".multiver/mc1171To1211" / self.minecraft / self.forge_project
 
     @property
     def module(self) -> list[str]:
@@ -126,8 +127,22 @@ MC_1_18_2 = Release(
 )
 
 
+MC_1_17_1 = Release(
+    "1.17.1", "e0e7ab5ed6f55bbd874ef95be3c9356d67e64b57",
+    "31f2319b1b9ca491aaccc020887240f8524a4ff2a8e0f8b795e17e889cbc043b",
+    "467c121577844bc7be7bf2f6c313fb5489bf60d3",
+    "5c3358a724d1bb66c21f02ac29d63b665641b556a6f982240d00547427f452fe",
+    "ce502487d5df21867f4480d94573556ae44434e37aea53c1339341d419499460",
+    "0050d4c3bbe9e74a50fd882411fb9a2b1d1131f0b7dcbe2562c5e70316374e1e",
+    "5e2c014969682e99b5d0b79c8f2eeb7ae204703e3f51c7cc2d6b19f548647080",
+    api_distribution="https://cdn.modrinth.com/data/P7dR8mSH/versions/0.46.1%2B1.17/",
+    forge_game_test=False,
+)
+
+
 def releases() -> dict[str, Release]:
-    return {release.minecraft: release for release in (CURRENT, MC_1_21_1, MC_1_20_1, MC_1_19_2, MC_1_18_2)}
+    return {release.minecraft: release for release in (CURRENT, MC_1_21_1, MC_1_20_1, MC_1_19_2, MC_1_18_2, MC_1_17_1)}
 
 
 JAVA17_RELEASES = {mc: release for mc, release in releases().items() if release.java == 17}
+CLASSIC_RELEASES = {r.minecraft: r for r in (MC_1_20_1, MC_1_19_2, MC_1_18_2, MC_1_17_1)}

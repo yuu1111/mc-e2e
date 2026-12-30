@@ -112,7 +112,7 @@ public final class EventBuffer {
             if (type != null && !event.get("type").getAsString().equals(type)) {
                 continue;
             }
-            events.add(event.deepCopy());
+            events.add(GSON.fromJson(event, JsonObject.class));
             if (events.size() == limit) {
                 next = index;
                 break;

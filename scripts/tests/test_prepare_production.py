@@ -92,12 +92,13 @@ class ProductionClientTest(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "Hash mismatch"):
                     main()
 
-    def test_java17_and_java21_forge_prepares_separate_verified_module_paths(self):
+    def test_forge_prepares_separate_verified_module_paths_for_each_java_runtime(self):
         for name, mc, java, group, artifact, profile in (
             ("MC_1_21_1", "1.21.1", 21, "net/neoforged", "neoforge", "neoforge-21.1.269"),
             ("MC_1_20_1", "1.20.1", 17, "net/neoforged", "forge", "1.20.1-forge-47.1.106"),
             ("MC_1_19_2", "1.19.2", 17, "net/minecraftforge", "forge", "1.19.2-forge-43.5.0"),
             ("MC_1_18_2", "1.18.2", 17, "net/minecraftforge", "forge", "1.18.2-forge-40.3.12"),
+            ("MC_1_17_1", "1.17.1", 16, "net/minecraftforge", "forge", "1.17.1-forge-37.1.1"),
         ):
             with self.subTest(minecraft=mc):
                 self.check_forge_client(name, mc, java, group, artifact, profile)
@@ -153,8 +154,8 @@ class ProductionClientTest(unittest.TestCase):
             args = [json.loads(line) for line in (root / "client.args").read_text(encoding="utf-8").splitlines()]
             self.assertIn(f"-DignoreList=client-extra,{mc}.jar", args)
             self.assertEqual(args[args.index("--version") + 1], profile)
-            if artifact == "forge":
-                self.assertIn("-Dforge.enableGameTest=true", args)
+            self.assertEqual("--enable-native-access=ALL-UNNAMED" in args, java_version >= 17)
+            self.assertEqual("-Dforge.enableGameTest=true" in args, artifact == "forge" and mc != "1.17.1")
             self.assertEqual(args[args.index("-p") + 1].split(os.pathsep),
                              [(libraries / name).as_posix() for name in ("a.jar", "b.jar")])
 
@@ -235,12 +236,12 @@ class ProductionServerTest(unittest.TestCase):
                     prepare_forge_server(Path("java"), system, release)
 
     def test_fabric_server_uses_bundle_without_client_assets_or_client_libraries(self):
-        for version in (releases.CURRENT, releases.MC_1_18_2):
+        for version in (releases.CURRENT, releases.MC_1_18_2, releases.MC_1_17_1):
             with self.subTest(version=version.minecraft):
                 self.check_server_bundle(version)
 
     def check_server_bundle(self, version):
-        profile = {"mainClass": "KnotServer", "libraries": [], "arguments": {"game": [], "jvm": []}}
+        profile = {"mainClass": "KnotServer", "libraries": [], "arguments": {"game": []}}
         canonical = json.dumps(profile, sort_keys=True, separators=(",", ":")).encode()
         server = {"url": "https://example.org/bundle", "sha1": hashlib.sha1(b"server").hexdigest()}
         manifest = json.dumps({"downloads": {"server": server}}).encode()
@@ -259,6 +260,10 @@ class ProductionServerTest(unittest.TestCase):
                 self.assertEqual(url, "https://cdn.modrinth.com/data/P7dR8mSH/versions/qk28POfr/"
                                       "fabric-api-0.77.0%2B1.18.2.jar")
                 return io.BytesIO(b"api")
+            if version == releases.MC_1_17_1:
+                self.assertEqual(url, "https://cdn.modrinth.com/data/P7dR8mSH/versions/0.46.1%2B1.17/"
+                                      "fabric-api-0.46.1%2B1.17.jar")
+                return io.BytesIO(b"api")
             if url.startswith(releases.FABRIC_MAVEN):
                 return io.BytesIO(b"api")
             self.fail(url)
@@ -274,6 +279,7 @@ class ProductionServerTest(unittest.TestCase):
             self.assertFalse((root / "client.args").exists())
             args = [json.loads(line) for line in (root / "server.args").read_text(encoding="utf-8").splitlines()]
             self.assertEqual(args[-1], "KnotServer")
+            self.assertEqual("--enable-native-access=ALL-UNNAMED" in args, version.java >= 17)
             self.assertEqual(Path(args[args.index("-cp") + 1]).read_bytes(), b"server")
             api, = [Path(arg.split("=", 1)[1]) for arg in args if arg.startswith("-Dfabric.addMods=")]
             self.assertEqual(api.read_bytes(), b"api")

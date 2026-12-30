@@ -20,6 +20,22 @@ class BuildFreshnessTest {
     Path root;
 
     @Test
+    void mc1171TracksModClassesForForgeAndLaunchConfigForFabric() throws IOException {
+        for (String loader : new String[] {"forge", "fabric"}) {
+            String target = "1.17.1/" + loader;
+            String path = ".multiver/mc1171To1211/1.17.1/build/direct/" + loader + "/";
+            for (String side : new String[] {"client", "server"}) {
+                write(path + side + ".args", "-classpath\n\"classes\"\n");
+            }
+            Path config = write(path + (loader.equals("forge") ? "mod-classes.txt" : "launch.cfg"), "before");
+            BuildFreshness.main(new String[] {root.toString(), target, root.resolve(path + "inputs.sha256").toString()});
+            assertEquals("", warnings(target));
+            Files.writeString(config, "after");
+            assertStale(target);
+        }
+    }
+
+    @Test
     void clientChangesLeaveServerFreshButServerChangesAffectBoth() throws IOException {
         Path client = write("packages/agents/agent-client/src/multiver/main/java/Client.java", "class A {}");
         record("client");
@@ -106,20 +122,20 @@ class BuildFreshnessTest {
     @Test
     void mc1192FabricTracksLoaderSourcesConnectionSyncAndSharedForgeResources() throws IOException {
         String target = "1.19.2/fabric";
-        String path = ".multiver/mc1182To1211/1.19.2/build/direct/fabric/";
+        String path = ".multiver/mc1171To1211/1.19.2/build/direct/fabric/";
         for (String side : new String[] {"client", "server"}) {
             write(path + side + ".args", "-classpath\n\"classes\"\n");
         }
         String[] record = {root.toString(), target, root.resolve(path + "inputs.sha256").toString()};
         BuildFreshness.main(record);
         assertEquals("", warnings(target));
-        write("packages/loaders/fabric/src/multiver/version-group/mc1182To1201/java/Mod.java", "class Mod {}");
+        write("packages/loaders/fabric/src/multiver/version-group/mc1171To1201/java/Mod.java", "class Mod {}");
         assertStale(target);
         BuildFreshness.main(record);
-        write("packages/agents/client-connection-sync/src/multiver/version-group/mc1182To1192/methods/ConnectMixin.java", "class ConnectMixin {}");
+        write("packages/agents/client-connection-sync/src/multiver/version-group/mc1171To1192/methods/ConnectMixin.java", "class ConnectMixin {}");
         assertStale(target);
         BuildFreshness.main(record);
-        write("packages/loaders/forge/src/multiver/version-group/mc1182To1201/resources/"
+        write("packages/loaders/forge/src/multiver/version-group/mc1171To1201/resources/"
                 + "data/mce2e120/structures/mce2e120.empty.nbt", "nbt");
         assertStale(target);
     }

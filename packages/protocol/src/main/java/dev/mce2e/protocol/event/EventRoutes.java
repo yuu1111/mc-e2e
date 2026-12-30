@@ -8,7 +8,8 @@ public final class EventRoutes {
     public static void register(BridgeHttpServer bridge, EventBuffer events, EventBuffer logs) {
         bridge.register("POST", "/events", events::read);
         bridge.register("POST", "/stream", body -> {
-            for (String field : body.keySet()) {
+            for (java.util.Map.Entry<String, com.google.gson.JsonElement> entry : body.entrySet()) {
+                String field = entry.getKey();
                 if (!field.equals("source") && !field.equals("durationMs") && !field.equals("after")) {
                     throw EventBuffer.invalid(field);
                 }

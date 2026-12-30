@@ -9,18 +9,23 @@ import java.util.Map;
 import java.util.Properties;
 
 public enum GameRuntime {
-    CURRENT("26.4.1", 25),
-    MC121("1.21.1", 21),
-    MC120("1.20.1", 17),
-    MC119("1.19.2", 17),
-    MC118("1.18.2", 17);
+    CURRENT("26.4.1", 25, RunnerOptions.Loader.NEOFORGE, true),
+    MC121("1.21.1", 21, RunnerOptions.Loader.NEOFORGE, true),
+    MC120("1.20.1", 17, RunnerOptions.Loader.NEOFORGE, true),
+    MC119("1.19.2", 17, RunnerOptions.Loader.FORGE, false),
+    MC118("1.18.2", 17, RunnerOptions.Loader.FORGE, false),
+    MC117("1.17.1", 16, RunnerOptions.Loader.FORGE, false);
 
     final String minecraft;
     private final int javaVersion;
+    private final RunnerOptions.Loader defaultLoader;
+    private final boolean nativeQuickPlay;
 
-    GameRuntime(String minecraft, int javaVersion) {
+    GameRuntime(String minecraft, int javaVersion, RunnerOptions.Loader defaultLoader, boolean nativeQuickPlay) {
         this.minecraft = minecraft;
         this.javaVersion = javaVersion;
+        this.defaultLoader = defaultLoader;
+        this.nativeQuickPlay = nativeQuickPlay;
     }
 
     String jdkVariable() {
@@ -45,19 +50,19 @@ public enum GameRuntime {
                 return runtime;
             }
         }
-        throw new IllegalArgumentException("Expected MCE2E_MINECRAFT=26.4.1, 1.21.1, 1.20.1, 1.19.2 or 1.18.2");
+        throw new IllegalArgumentException("Expected MCE2E_MINECRAFT=26.4.1, 1.21.1, 1.20.1, 1.19.2, 1.18.2 or 1.17.1");
     }
 
     RunnerOptions.Loader defaultLoader() {
-        return this == MC119 || this == MC118 ? RunnerOptions.Loader.FORGE : RunnerOptions.Loader.NEOFORGE;
+        return defaultLoader;
     }
 
     public boolean nativeQuickPlay() {
-        return this != MC119 && this != MC118;
+        return nativeQuickPlay;
     }
 
     boolean usesModClasses(RunnerOptions.Loader loader) {
-        return javaVersion == 17 && loader != RunnerOptions.Loader.FABRIC;
+        return loader == RunnerOptions.Loader.FORGE || (this == MC120 && loader == RunnerOptions.Loader.NEOFORGE);
     }
 
     void validateLoader(RunnerOptions.Loader loader) {
@@ -90,7 +95,7 @@ public enum GameRuntime {
     }
 
     private Path nodeDirectory(Path root) {
-        return root.resolve(".multiver/mc1182To1211").resolve(minecraft);
+        return root.resolve(".multiver/mc1171To1211").resolve(minecraft);
     }
 
     Path bridgeJar(Path root, RunnerOptions.Loader loader, String version) {

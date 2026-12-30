@@ -4,6 +4,7 @@ import com.google.gson.JsonObject;
 import dev.mce2e.runner.runtime.BridgeClient;
 import dev.mce2e.runner.runtime.ProcessLauncher;
 import dev.mce2e.runner.runtime.ProfileManager;
+import dev.mce2e.runner.runtime.GameRuntime;
 import dev.mce2e.scenario.fixture.WorldFixture;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -25,10 +26,10 @@ public final class DedicatedServerManager {
         Path serverDir = profile.serverGameDir();
         Files.createDirectories(serverDir);
         Files.writeString(serverDir.resolve("eula.txt"), "eula=true" + System.lineSeparator(), StandardCharsets.UTF_8);
-        Files.writeString(serverDir.resolve("server.properties"), serverProperties(fixture, serverPort), StandardCharsets.UTF_8);
+        Files.writeString(serverDir.resolve("server.properties"), serverProperties(fixture, serverPort, GameRuntime.selected()), StandardCharsets.UTF_8);
     }
 
-    static String serverProperties(WorldFixture fixture, int serverPort) {
+    static String serverProperties(WorldFixture fixture, int serverPort, GameRuntime runtime) {
         WorldFixture.Generation generation = fixture.generation();
         WorldFixture.WorldType worldType = generation == null ? WorldFixture.WorldType.NORMAL : generation.worldType();
         String gameMode = generation == null ? "survival" : generation.gameMode().gameTypeName();
@@ -52,8 +53,8 @@ public final class DedicatedServerManager {
                 lines.add("initial-enabled-packs=vanilla," + String.join(",", FixturePacks.ids(fixture.runtime().dataPacks())));
             }
             lines.add("level-seed=" + generation.seed());
-            lines.add("level-type=" + levelType(worldType));
-            lines.add("generator-settings=" + generatorSettings(worldType));
+            lines.add("level-type=" + levelType(worldType, runtime));
+            lines.add("generator-settings=" + generatorSettings(worldType, runtime));
             lines.add("generate-structures=" + generation.structures());
         }
         lines.add("gamemode=" + gameMode);
@@ -97,7 +98,15 @@ public final class DedicatedServerManager {
         ProcessLauncher.terminate(process);
     }
 
-    private static String levelType(WorldFixture.WorldType worldType) {
+    private static String levelType(WorldFixture.WorldType worldType, GameRuntime runtime) {
+        if (runtime == GameRuntime.MC117) {
+            return switch (worldType) {
+                case NORMAL -> "default";
+                case FLAT, VOID -> "flat";
+                case LARGE_BIOMES -> "largebiomes";
+                case AMPLIFIED -> "amplified";
+            };
+        }
         return switch (worldType) {
             case NORMAL -> "minecraft:normal";
             case FLAT, VOID -> "minecraft:flat";
@@ -106,11 +115,18 @@ public final class DedicatedServerManager {
         };
     }
 
-    private static String generatorSettings(WorldFixture.WorldType worldType) {
-        return switch (worldType) {
+    private static String generatorSettings(WorldFixture.WorldType worldType, GameRuntime runtime) {
+        String settings = switch (worldType) {
             case FLAT -> FLAT_CLASSIC_SETTINGS;
             case VOID -> VOID_SETTINGS;
             default -> "{}";
         };
+        if (runtime != GameRuntime.MC117 || settings.equals("{}")) {
+            return settings;
+        }
+        JsonObject flat = com.google.gson.JsonParser.parseString(settings).getAsJsonObject();
+        flat.remove("structure_overrides");
+        flat.add("structures", com.google.gson.JsonParser.parseString("{\"structures\":{}}"));
+        return flat.toString();
     }
 }

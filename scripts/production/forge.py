@@ -98,7 +98,9 @@ def prepare_forge_server(java: Path, system: str, release: Release) -> None:
     for jar in (patched, neo / f"{name}-universal.jar"):
         if not jar.is_file():
             raise ValueError(f"Missing installed {jar}")
-    args = [f"-D{release.forge_artifact}.enableGameTest=true"] if release != releases.CURRENT else []
+    args = []
+    if release != releases.CURRENT and release.forge_game_test:
+        args.append(f"-D{release.forge_artifact}.enableGameTest=true")
     for arg in template.split():
         if arg == "-DlibraryDirectory=libraries":
             arg = "-DlibraryDirectory=" + libraries.as_posix()
@@ -110,7 +112,7 @@ def prepare_forge_server(java: Path, system: str, release: Release) -> None:
                     raise ValueError(f"Missing installed {path}")
             arg = prefix + sep + os.pathsep.join(path.as_posix() for path in paths)
         args.append(arg)
-    write_server(root, args)
+    write_server(root, args, release)
 
 
 def prepare_forge_client(java: Path, system: str, release: Release) -> None:
@@ -142,6 +144,6 @@ def prepare_forge_client(java: Path, system: str, release: Release) -> None:
     jvm = [arg.replace("${library_directory}", libraries.as_posix())
               .replace("${classpath_separator}", os.pathsep)
               .replace("${version_name}", release.minecraft) for arg in loader["arguments"]["jvm"]]
-    if release.forge_artifact == "forge":
+    if release.forge_artifact == "forge" and release.forge_game_test:
         jvm.append("-Dforge.enableGameTest=true")
     write_launch(root, base["assetIndex"], loader, paths, jar, jvm, neo, release)

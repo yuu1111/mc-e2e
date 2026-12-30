@@ -60,7 +60,7 @@ def check(root, release, versions):
         report(f"downloads.{side}", [before["downloads"][side]], [after["downloads"][side]])
     print("  Review both manifests. Only after approval, manually change base_sha1 in",
           "scripts/production/releases.py and verify both loaders with scripts/ci.py --track",
-          mc if mc in production.JAVA17_RELEASES else "26.4.1+1.21.1")
+          mc if mc in production.CLASSIC_RELEASES else "26.4.1+1.21.1")
     return True
 
 
