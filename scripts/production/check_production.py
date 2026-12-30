@@ -50,9 +50,9 @@ def check_launch(run_id, name, expected):
 
 def run_pair(release, loader, runner):
     mc = release.minecraft
-    legacy = release != production.CURRENT
-    bridge = release in production.BRIDGES.values()
-    java_home = f"JAVA_HOME_{release.java}_X64" if legacy else "JAVA_HOME"
+    opengl = release != production.CURRENT
+    java17 = mc in production.JAVA17_RELEASES
+    java_home = "JAVA_HOME" if release == production.CURRENT else f"JAVA_HOME_{release.java}_X64"
     java = Path(os.environ[java_home]) / "bin/java"
     root = release.root(loader)
     prepare = [sys.executable, "-m", "scripts.production.prepare", "--minecraft", mc, "--loader", loader, "--java", java]
@@ -60,9 +60,9 @@ def run_pair(release, loader, runner):
     subprocess.run([*prepare, "--server"], check=True)
 
     env = dict(os.environ, MCE2E_MINECRAFT=mc)
-    if legacy:
+    if opengl:
         env["LIBGL_ALWAYS_SOFTWARE"] = "true"
-        name = "bridge120-dedicated" if bridge else "bridge121-dedicated"
+        name = "mc1.18.2-1.20.1-dedicated" if java17 else "mc1.21.1-dedicated"
         scenario = f"examples/smoke/{name}"
     else:
         env.update(JAVA_TOOL_OPTIONS="-Drenderpearl.vulkan.allowcpudevice=true", SDL_VIDEODRIVER="x11")
@@ -74,12 +74,12 @@ def run_pair(release, loader, runner):
     ]
     subprocess.run([
         *client,
-        *([] if bridge else ["--test-mod"]),
+        *([] if java17 else ["--test-mod"]),
         "--production-server", root / "server.args",
         "--scenario", f"packages/scenario/{scenario}.json", "--run-id", run_id,
     ], env=env, check=True)
     check_launch(run_id, name, ("dedicated", "production", loader))
-    if bridge:
+    if java17:
         run_sample(client, env, loader, run_id + "-sample")
 
 

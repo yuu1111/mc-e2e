@@ -1,4 +1,4 @@
-"""Exercise the Java 17 bridges with the real CLI and a fresh or saved world."""
+"""Exercise Minecraft releases using Java 17 with the real CLI and a fresh or saved world."""
 
 import argparse
 import os
@@ -54,14 +54,14 @@ def check(mc, loader, mode, runner, saved_fixture=None):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    versions = {release.minecraft: release for release in production.BRIDGES.values()}
+    versions = production.JAVA17_RELEASES
     parser.add_argument("--minecraft", choices=versions, default=os.environ.get("MCE2E_MINECRAFT", "1.20.1"))
     parser.add_argument("--loader", required=True)
     parser.add_argument("--mode", choices=MODES)
     parser.add_argument("--saved-fixture")
     args = parser.parse_args()
     if args.minecraft not in versions:
-        parser.error(f"Unsupported bridge: {args.minecraft}")
+        parser.error(f"Unsupported Java 17 release: {args.minecraft}")
     if args.loader not in versions[args.minecraft].loaders:
         parser.error(f"Unsupported loader for {args.minecraft}: {args.loader}")
     if args.saved_fixture and args.mode != "integrated":

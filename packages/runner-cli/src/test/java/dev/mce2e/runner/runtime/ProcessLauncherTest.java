@@ -31,14 +31,14 @@ class ProcessLauncherTest {
     }
 
     @Test
-    void legacyLaunchUsesCombinedAgentAndIntermediaryOnlyForProductionFabric() {
-        checkLegacyLaunch("1.21.1", RunnerOptions.Loader.NEOFORGE, "neo");
-        checkLegacyLaunch("1.20.1", RunnerOptions.Loader.NEOFORGE, "neo");
-        checkLegacyLaunch("1.19.2", RunnerOptions.Loader.FORGE, "forge");
-        checkLegacyLaunch("1.18.2", RunnerOptions.Loader.FORGE, "forge");
+    void versionedLaunchUsesCombinedAgentAndIntermediaryOnlyForProductionFabric() {
+        checkVersionedLaunch("1.21.1", RunnerOptions.Loader.NEOFORGE, "neo");
+        checkVersionedLaunch("1.20.1", RunnerOptions.Loader.NEOFORGE, "neo");
+        checkVersionedLaunch("1.19.2", RunnerOptions.Loader.FORGE, "forge");
+        checkVersionedLaunch("1.18.2", RunnerOptions.Loader.FORGE, "forge");
     }
 
-    private void checkLegacyLaunch(String minecraft, RunnerOptions.Loader primary, String primaryModule) {
+    private void checkVersionedLaunch(String minecraft, RunnerOptions.Loader primary, String primaryModule) {
         var runtime = GameRuntime.fromEnvironment(Map.of("MCE2E_MINECRAFT", minecraft));
         assertEquals(primary, runtime.defaultLoader());
         for (var loader : List.of(primary, RunnerOptions.Loader.FABRIC)) {
@@ -48,7 +48,7 @@ class ProcessLauncherTest {
             for (String side : List.of("Client", "Server")) {
                 assertEquals(":packages:" + minecraft + ":" + module + ":runBridge" + side, runtime.gradleTask(loader, side));
             }
-            Path libs = tempDir.resolve(".multiver/legacy/" + minecraft + "/" + module + "/build/libs");
+            Path libs = tempDir.resolve(".multiver/mc1182To1211/" + minecraft + "/" + module + "/build/libs");
             assertEquals(libs.resolve("mce2e-" + minecraft + "-" + module + "-4.5.6.jar"),
                     runtime.bridgeJar(tempDir, loader, "4.5.6"));
             Path dev = libs.resolve("mce2e-test-" + minecraft + "-" + module + ".jar");
@@ -69,7 +69,7 @@ class ProcessLauncherTest {
     }
 
     @Test
-    void legacyGameRequiresJava21EvenWhenTheRunnerJdkIsAvailable() throws Exception {
+    void mc1211RequiresJava21EvenWhenTheRunnerJdkIsAvailable() throws Exception {
         var runtime = GameRuntime.MC121;
         assertThrows(IOException.class, () -> runtime.javaExecutable(Map.of()));
         assertThrows(IOException.class, () -> runtime.javaExecutable(Map.of("JDK21", System.getProperty("java.home"))));
@@ -83,16 +83,16 @@ class ProcessLauncherTest {
     }
 
     @Test
-    void missingLegacyArgumentsNeverFallBackToCurrentOrAnotherLoader() throws Exception {
+    void missingMc1211ArgumentsNeverFallBackToCurrentOrAnotherLoader() throws Exception {
         Path current = Files.createDirectories(tempDir.resolve("packages/loaders/fabric/build/direct"));
         for (var loader : List.of(RunnerOptions.Loader.NEOFORGE, RunnerOptions.Loader.FABRIC)) {
             String folder = loader == RunnerOptions.Loader.FABRIC ? "fabric" : "neoforge";
-            Path dir = Files.createDirectories(tempDir.resolve(".multiver/legacy/1.21.1/build/direct").resolve(folder));
+            Path dir = Files.createDirectories(tempDir.resolve(".multiver/mc1182To1211/1.21.1/build/direct").resolve(folder));
             for (String side : List.of("client", "server")) {
                 Files.writeString(current.resolve(side + ".args"), "current");
                 Path args = Files.createFile(dir.resolve(side + ".args"));
                 assertThrows(IOException.class, () -> GameRuntime.MC121.bridgeArguments(tempDir, loader, side));
-                Files.writeString(args, "legacy");
+                Files.writeString(args, "1.21.1");
                 assertEquals(args, GameRuntime.MC121.bridgeArguments(tempDir, loader, side));
             }
         }

@@ -6,13 +6,13 @@ Minecraft Java Edition の Mod 開発向けに、実際のゲームを起動し�
 
 全バージョンをビルドするには JDK 17・21・25 が必要です。Gradle とランナーには Java 25 を使います。既定の Minecraft 26.4.1 には Vulkan、1.21.1・1.20.1・1.19.2・1.18.2 には OpenGL が必要です。`--headless` でウィンドウを隠しても描画は行います。
 
-[mc-multiver](https://github.com/yuu1111/mc-multiver/tree/4c601f587893940be76acd842ec905b1f41256eb) を `../mc-multiver` にチェックアウトしてください。別の場所を使う場合は環境変数 `ORG_GRADLE_PROJECT_multiverRoot` に絶対パスを指定します。
+[mc-multiver](https://github.com/yuu1111/mc-multiver/tree/b6814bc3c3861871cf755380a08e7e23a968fca8) を `../mc-multiver` にチェックアウトしてください。別の場所を使う場合は環境変数 `ORG_GRADLE_PROJECT_multiverRoot` に絶対パスを指定します。
 
 Mojang が同じバージョンの配布情報を改訂したかどうかは、`python3 -m scripts.production.check_mojang` で確認できます。固定値は自動更新しません。改訂があれば終了コード 1、取得や検証に失敗した場合は 2 を返します。
 
 1. `assetIndex`、`libraries`、クライアントとサーバー本体の差分を確認します。
 2. 改訂の採用が承認されたら、`scripts/production/releases.py` で対象バージョンの `base_sha1` を表示された新しい SHA-1 に手動で変更します。
-3. 下記の CI 手順で両ローダーの配布版を検証します。1.18.2 は `bridge118`、1.19.2 は `bridge119`、1.20.1 は `bridge120`、それ以外は `main` を使います。
+3. 下記の CI 手順で両ローダーの配布版を検証します。`--track` には `1.18.2`、`1.19.2`、`1.20.1`、`26.4.1+1.21.1` のいずれかを指定します。
 
 ## ソースの配置
 
@@ -20,13 +20,13 @@ Mojang が同じバージョンの配布情報を改訂したかどうかは、`
 
 | 配置 | 役割 |
 | --- | --- |
-| `agents/` | `agent-client` と `agent-server` がゲームを操作し、`client-connection-sync` が旧版で接続直後の Netty のイベント処理完了を待つ |
+| `agents/` | `agent-client` と `agent-server` がゲームを操作し、`client-connection-sync` が 1.18.2〜1.20.1 で接続直後の Netty のイベント処理完了を待つ |
 | `loaders/` | `fabric` と `forge`（MinecraftForge と NeoForged）のエントリーポイントとリソース |
 | `test-mod/` | 実ゲーム検証用の Mod。機械の状態遷移は JUnit で単独でも検証 |
 
 `scenario/examples/` は実行するシナリオとスイート、`scenario/fixtures/` は各シナリオから参照するワールド定義・テンプレート・パックです。機械の状態遷移は `:packages:test-mod:test --tests "*MachineStateTest"`、レシピ入力の判定は `:packages:agent-server:test --tests "*RecipeInputTypeTest"` で実行できます。
 
-Gradle タスクは `:packages:agent-client:build` のようにモジュール名で指定します。通常のソースは各モジュールの `src/main/` に置きます。複数の版・ローダーで共有するソースは `src/multiver/` に置き、`settings.gradle` の `roleSource` で割り当てます。`version-group` と `version` には共通部分からの差分だけを書きます。
+Gradle タスクは `:packages:agent-client:build` のようにモジュール名で指定します。通常のソースは各モジュールの `src/main/` に置きます。複数の版・ローダーで共有するソースは `src/multiver/` に置き、`settings.gradle` の `roleSource` で割り当てます。`version-group` と `version` には共通部分からの差分だけを書きます。共有層は `mc1182To1211`（1.18.2〜1.21.1）、`mc1182To1201`（1.18.2〜1.20.1）、`mc1182To1192`（1.18.2・1.19.2）の順に対象を絞ります。
 
 ## スクリプト
 
@@ -83,7 +83,7 @@ java -jar "$jar" drive stop --run-id demo
 
 `java -jar "$jar" drive --help` で操作一覧を表示します。スクリプトから結果を読むには、操作に `--json` を付けてください。
 
-旧版で実行する場合は、各コマンドで環境変数 `MCE2E_MINECRAFT` を同じ値に設定してください。`1.21.1` では `JDK21` に JDK 21 のルートを、`1.20.1`・`1.19.2`・`1.18.2` では `JDK17` に JDK 17 のルートを指定します。
+1.18.2〜1.21.1 で実行する場合は、各コマンドで環境変数 `MCE2E_MINECRAFT` を同じ値に設定してください。`1.21.1` では `JDK21` に JDK 21 のルートを、`1.20.1`・`1.19.2`・`1.18.2` では `JDK17` に JDK 17 のルートを指定します。
 
 ## 保存済みのワールドをコピーして開く
 
@@ -99,13 +99,21 @@ java -jar "$jar" drive stop --run-id demo
 
 ## CI と同じ検証を実行する
 
-Ubuntu 24.04 で `JAVA_HOME` と `PATH` の Java を 25 にし、`JAVA_HOME_17_X64` と `JAVA_HOME_21_X64` に各 JDK のルートを指定します。`MCE2E_MINECRAFT` は設定せず、リポジトリのルートで実行してください。各トラックは `sudo apt-get` で Mesa と Xvfb を導入し、配布版を含むゲームを起動します。
+Ubuntu 24.04 で `JAVA_HOME` と `PATH` の Java を 25 にし、`JAVA_HOME_17_X64` と `JAVA_HOME_21_X64` に各 JDK のルートを指定します。`MCE2E_MINECRAFT` は設定せず、リポジトリのルートで実行してください。描画ツールは `sudo apt-get` で導入します。
+
+push と pull request では全ノードをビルドし、単体テストと実 JAR によるリネーム照合を行います。ゲーム起動は Vulkan の 26.4.1 NeoForge と OpenGL の 1.21.1 Fabric でタイトル画面とオプションボタンを確認するスモークに絞ります。
 
 ```sh
-python3 scripts/ci.py --track main
-python3 scripts/ci.py --track bridge120
-python3 scripts/ci.py --track bridge119
-python3 scripts/ci.py --track bridge118
+python3 scripts/ci.py
+```
+
+ステージ完了時やリリース前は GitHub Actions の CI → Run workflow で対象ブランチを選びます。`gh workflow run ci.yml --ref main` でも同じ 4 トラックを起動できます。全 10 構成の配布クライアントと専用サーバー、版別シナリオ、GameTest、スイート、drive、保存ワールドの再開は手動実行に含まれます。ローカルでは以下を順に実行します。
+
+```sh
+python3 scripts/ci.py --track 26.4.1+1.21.1
+python3 scripts/ci.py --track 1.20.1
+python3 scripts/ci.py --track 1.19.2
+python3 scripts/ci.py --track 1.18.2
 ```
 
 1.18.2・1.19.2・1.20.1 の [ワールドの一時停止・再開](packages/scenario/examples/gameplay/tick-freeze.json) と [レシピ検索](packages/scenario/examples/gameplay/recipe.json) は同じシナリオで両ローダーを検証します。鍛冶は [1.18.2・1.19.2 の 2 スロット](packages/scenario/examples/gameplay/smithing-two-slot.json) と [1.20.1 のテンプレートを使う 3 スロット](packages/scenario/examples/gameplay/smithing-template.json) を別々に検証します。

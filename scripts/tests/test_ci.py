@@ -3,8 +3,47 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
+from scripts import ci
 from scripts.ci import check_gametest
+
+
+class Coverage(unittest.TestCase):
+    def commands(self, track=None):
+        args = ["ci.py"] if track is None else ["ci.py", "--track", track]
+        with patch.object(sys, "argv", args), patch.object(ci, "run") as run, \
+                patch.object(ci, "check_gametest") as server, \
+                patch.object(ci, "check_saved_world") as saved, \
+                patch.object(Path, "glob", side_effect=lambda pattern: [Path(__file__)]):
+            ci.main()
+        return [call.args for call in run.call_args_list], server.call_count, saved.call_count
+
+    def test_push_builds_and_checks_renames_but_only_launches_two_titles(self):
+        commands, servers, saves = self.commands()
+        self.assertTrue(any("verifyAll" in c and "test" in c for c in commands))
+        self.assertTrue(any("unittest" in c for c in commands))
+        self.assertTrue(any("--minecraft-jars" in c for c in commands))
+        launches = [c for c in commands if "-jar" in c]
+        self.assertEqual([c[c.index("--loader") + 1] for c in launches], ["neoforge", "fabric"])
+        for command in launches:
+            self.assertIn("packages/scenario/examples/smoke/title-screen.json", command)
+        self.assertEqual((servers, saves), (0, 0))
+        self.assertFalse(any("scripts.production.check_production" in c or "scripts.drive.check_drive" in c for c in commands))
+
+    def test_manual_tracks_cover_every_release_once_and_both_java17_loaders(self):
+        versions = []
+        for track in ("26.4.1+1.21.1", "1.20.1", "1.19.2", "1.18.2"):
+            commands, servers, saves = self.commands(track)
+            production, = [c for c in commands if "scripts.production.check_production" in c]
+            versions.extend(production[production.index("--minecraft") + 1:])
+            if track in ci.production.JAVA17_RELEASES:
+                self.assertEqual(servers, 2)
+                self.assertEqual(saves, 0 if track == "1.20.1" else 2)
+                for action in ("run-suite", "scripts.drive.check_drive"):
+                    self.assertCountEqual([c[c.index("--loader") + 1] for c in commands if action in c],
+                                          ci.production.JAVA17_RELEASES[track].loaders)
+        self.assertCountEqual(versions, ci.production.releases().keys())
 
 
 class GameTestResult(unittest.TestCase):

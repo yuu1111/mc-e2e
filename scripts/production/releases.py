@@ -44,6 +44,12 @@ class Release(NamedTuple):
         return "neo" if self.forge_loader == "neoforge" else self.forge_loader
 
     @property
+    def forge_directory(self) -> Path:
+        if self == CURRENT:
+            return REPO / "packages/agents/agent-client"
+        return REPO / ".multiver/mc1182To1211" / self.minecraft / self.forge_project
+
+    @property
     def module(self) -> list[str]:
         return VERSIONS[f"{self.minecraft}.forgeModule"].split(":")
 
@@ -80,7 +86,7 @@ CURRENT = Release(
     "f1584f648c8beba6409d19561a64696b9452a6f085383edaaaaf54d6ab714621",
     "266f2ab087116e4e40e4bffb984711503d3eafd84e41dd33a3e6b23e1a59ff66",
 )
-LEGACY = Release(
+MC_1_21_1 = Release(
     "1.21.1", "46a0d7e24a0c94496e0390bbe6e6c416d1ee16be",
     "055acc0e97ab089923f47359a3d1395e11a5e571fe152ace0af1f27745d3696c",
     "733647e2fa285d4960626d09bb75fb2749810683",
@@ -89,7 +95,7 @@ LEGACY = Release(
     "d0fc7f7b42d492260bc247e87d5f989b5ee1c6dc01dad44a2c418fe36c372e8f",
     "6059157dfb4a536ec151697004f74f6004b7d346b289c2f89849e0e585aa36fa",
 )
-BRIDGE120 = Release(
+MC_1_20_1 = Release(
     "1.20.1", "1b7bc59c96a8f0461b9adc15cbe7d3985b2d6004",
     "c1ea1c3be532c4444004efd7f9cc71e1590d010ff44845b93effba61e3bd1526",
     "18e149830d498b5137259861e07c0c87f69a85f1",
@@ -98,7 +104,7 @@ BRIDGE120 = Release(
     "ea99befee8c5a8552893e50ed7dfc6be4539e50a713059fc3fc025645eb7f3a9",
     "caa3fd87dd353fc826a109a2d16f886d6519b47422e3a77cfa0ba8be5829a21e",
 )
-BRIDGE119 = Release(
+MC_1_19_2 = Release(
     "1.19.2", "9ffd2bd611f007a11d9f1429f74b3d01bb8e84eb",
     "4869e60456321e99eb5120ae39171c382c27a05858cdfd4b90ff123e3750e681",
     "d1a543f2917ce6335c5d91724c3addc4ed008d7f",
@@ -107,7 +113,7 @@ BRIDGE119 = Release(
     "2396edfc28ac8a80cbb9fa6f6fb86e8d4c0127a9833867712e237c288729f803",
     "a98525d120f1fca94c224253ebf6f0206a0e401f1797139c40977cc6bdf58e07",
 )
-BRIDGE118 = Release(
+MC_1_18_2 = Release(
     "1.18.2", "1a561f13f2d007d968f01636e726bbb5aabbf01f",
     "dcff493f6c2212bdf6ae087f98029cd317a79759ab1009dce23e63e7dba0e216",
     "42f08586622d91cd9e0c5613bb4118ebb9099038",
@@ -118,8 +124,10 @@ BRIDGE118 = Release(
     # The Maven aggregate lacks the nested runtime modules on this release.
     api_distribution="https://cdn.modrinth.com/data/P7dR8mSH/versions/qk28POfr/",
 )
-BRIDGES = {"bridge120": BRIDGE120, "bridge119": BRIDGE119, "bridge118": BRIDGE118}
 
 
 def releases() -> dict[str, Release]:
-    return {release.minecraft: release for release in (CURRENT, LEGACY, BRIDGE120, BRIDGE119, BRIDGE118)}
+    return {release.minecraft: release for release in (CURRENT, MC_1_21_1, MC_1_20_1, MC_1_19_2, MC_1_18_2)}
+
+
+JAVA17_RELEASES = {mc: release for mc, release in releases().items() if release.java == 17}

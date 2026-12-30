@@ -89,15 +89,19 @@ public enum GameRuntime {
         return ":packages:" + project + ":run" + side;
     }
 
+    private Path nodeDirectory(Path root) {
+        return root.resolve(".multiver/mc1182To1211").resolve(minecraft);
+    }
+
     Path bridgeJar(Path root, RunnerOptions.Loader loader, String version) {
         String module = module(loader);
-        return root.resolve(".multiver/legacy/" + minecraft + "/" + module + "/build/libs/mce2e-" + minecraft + "-" + module + "-" + version + ".jar");
+        return nodeDirectory(root).resolve(module).resolve("build/libs/mce2e-" + minecraft + "-" + module + "-" + version + ".jar");
     }
 
     Path bridgeTestJar(Path root, RunnerOptions.Loader loader, boolean production) {
         String module = module(loader);
         String suffix = production && loader == RunnerOptions.Loader.FABRIC ? "-intermediary" : "";
-        return root.resolve(".multiver/legacy/" + minecraft + "/" + module + "/build/libs/mce2e-test-" + minecraft + "-" + module + suffix + ".jar");
+        return nodeDirectory(root).resolve(module).resolve("build/libs/mce2e-test-" + minecraft + "-" + module + suffix + ".jar");
     }
 
     public Path javaExecutable(Map<String, String> env) throws IOException {
@@ -130,7 +134,7 @@ public enum GameRuntime {
     }
 
     Path bridgeDirect(Path root) {
-        return root.resolve(".multiver/legacy/" + minecraft + "/build/direct");
+        return nodeDirectory(root).resolve("build/direct");
     }
 
     Path bridgeArguments(Path root, RunnerOptions.Loader loader, String side) throws IOException {

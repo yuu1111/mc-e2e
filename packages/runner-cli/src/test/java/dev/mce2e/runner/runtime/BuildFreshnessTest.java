@@ -104,22 +104,22 @@ class BuildFreshnessTest {
     }
 
     @Test
-    void legacyFabricTracksLoaderSourcesConnectionSyncAndSharedForgeResources() throws IOException {
+    void mc1192FabricTracksLoaderSourcesConnectionSyncAndSharedForgeResources() throws IOException {
         String target = "1.19.2/fabric";
-        String path = ".multiver/legacy/1.19.2/build/direct/fabric/";
+        String path = ".multiver/mc1182To1211/1.19.2/build/direct/fabric/";
         for (String side : new String[] {"client", "server"}) {
             write(path + side + ".args", "-classpath\n\"classes\"\n");
         }
         String[] record = {root.toString(), target, root.resolve(path + "inputs.sha256").toString()};
         BuildFreshness.main(record);
         assertEquals("", warnings(target));
-        write("packages/loaders/fabric/src/multiver/version-group/java17/java/Mod.java", "class Mod {}");
+        write("packages/loaders/fabric/src/multiver/version-group/mc1182To1201/java/Mod.java", "class Mod {}");
         assertStale(target);
         BuildFreshness.main(record);
-        write("packages/agents/client-connection-sync/src/multiver/version-group/early/methods/ConnectMixin.java", "class ConnectMixin {}");
+        write("packages/agents/client-connection-sync/src/multiver/version-group/mc1182To1192/methods/ConnectMixin.java", "class ConnectMixin {}");
         assertStale(target);
         BuildFreshness.main(record);
-        write("packages/loaders/forge/src/multiver/version-group/java17/resources/"
+        write("packages/loaders/forge/src/multiver/version-group/mc1182To1201/resources/"
                 + "data/mce2e120/structures/mce2e120.empty.nbt", "nbt");
         assertStale(target);
     }

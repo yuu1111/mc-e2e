@@ -49,7 +49,7 @@ final class BuildFreshness {
     private static Path direct(Path root, String side) {
         int separator = side.indexOf('/');
         if (separator >= 0) {
-            return root.resolve(".multiver/legacy/" + side.substring(0, separator) + "/build/direct")
+            return root.resolve(".multiver/mc1182To1211/" + side.substring(0, separator) + "/build/direct")
                     .resolve(side.substring(separator + 1));
         }
         String module = side.equals("fabric") ? "loaders/fabric" : "agents/agent-" + side;

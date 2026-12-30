@@ -19,7 +19,7 @@ PYTHON = sys.executable
 
 
 def run(*command, cwd=None, env=None):
-    print(shlex.join(command), flush=True)
+    print(shlex.join(map(str, command)), flush=True)
     subprocess.run(command, check=True, cwd=cwd, env=env)
 
 
@@ -40,7 +40,7 @@ def check_gametest(command, log):
         raise RuntimeError(f"{log}: missing {marker.decode()}")
 
 
-def build_bridge(release):
+def build_java17(release):
     mc = release.minecraft
     projects = release.forge_project, "fabric"
     run(*GRADLE, *(f":packages:{mc}:{project}:assemble" for project in projects),
@@ -54,12 +54,25 @@ def build_bridge(release):
                         f":packages:{mc}:{project}:runGameTestServer"], Path(f"build/gametest-{mc}-{project}.log"))
 
 
-def build_main():
-    run(PYTHON, "-m", "scripts.production.check_mojang", "--warn-on-revision")
+def check_renames():
+    games = []
+    releases = production.releases()
+    for mc in sorted(releases, key=lambda v: tuple(map(int, v.split(".")))):
+        release = releases[mc]
+        name = "minecraft-patched" if release == production.CURRENT else release.forge_artifact
+        games.append(release.forge_directory / "build/moddev/artifacts" / f"{name}-{release.forge_version}.jar")
+    run(PYTHON, production.MULTIVER / "scripts/renames/check.py", "--minecraft-jars", *games)
+
+
+def build_all(full):
+    if full:
+        run(PYTHON, "-m", "scripts.production.check_mojang", "--warn-on-revision")
     run(*GRADLE, "verifyAll", "build", "test", ":packages:runner-cli:runnerJar")
     run(PYTHON, "-m", "compileall", "-q", "scripts")
     run(PYTHON, "-m", "unittest", "discover", "-s", "scripts/tests")
-    run(PYTHON, "-m", "scripts.generate_preset_suites", "--server", "dedicated")
+    check_renames()
+    if full:
+        run(PYTHON, "-m", "scripts.generate_preset_suites", "--server", "dedicated")
 
 
 def install_rendering_tools():
@@ -92,7 +105,7 @@ def check_saved_world(runner, loader, prefix, env):
     templates.mkdir(parents=True, exist_ok=True)
     client = (*XVFB, "java", "-jar", runner, "run", "--loader", loader, "--headless")
     with tempfile.TemporaryDirectory(dir=templates) as save, tempfile.TemporaryDirectory() as temp:
-        run(*client, "--scenario", "packages/scenario/examples/smoke/bridge120-integrated.json",
+        run(*client, "--scenario", "packages/scenario/examples/smoke/mc1.18.2-1.20.1-integrated.json",
             "--run-id", f"{prefix}-{loader}-integrated", "--template-output", Path(save).name, env=env)
         original = save_hashes(Path(save))
         fixture = Path(temp, "saved.json")
@@ -118,42 +131,46 @@ def check_saved_world(runner, loader, prefix, env):
         print(f"PASS {prefix}-{loader}: run and drive reopened the world without modifying {len(original)} files")
 
 
-def check_bridge(runner, release):
+def check_java17(runner, release):
     mc = release.minecraft
     prefix = "ci-" + mc.replace(".", "-")
     env = dict(os.environ, MCE2E_MINECRAFT=mc, LIBGL_ALWAYS_SOFTWARE="true")
     for loader in release.loaders:
-        if release == production.BRIDGE120:
-            scenarios(runner, loader, prefix, ("examples/smoke/bridge120-integrated",), env)
+        if release == production.MC_1_20_1:
+            scenarios(runner, loader, prefix, ("examples/smoke/mc1.18.2-1.20.1-integrated",), env)
         else:
             check_saved_world(runner, loader, prefix, env)
         scenarios(runner, loader, prefix, (
-            "examples/smoke/bridge120-dedicated", "examples/gameplay/tick-freeze", "examples/gameplay/recipe",
-            "examples/gameplay/smithing-template" if release == production.BRIDGE120 else "examples/gameplay/smithing-two-slot",
+            "examples/smoke/mc1.18.2-1.20.1-dedicated", "examples/gameplay/tick-freeze", "examples/gameplay/recipe",
+            "examples/gameplay/smithing-template" if release == production.MC_1_20_1 else "examples/gameplay/smithing-two-slot",
         ), env)
         run(*XVFB, "java", "-jar", runner, "run-suite", "--loader", loader, "--headless",
-            "--suite", "packages/scenario/examples/suites/bridge120-suite.json", "--run-id", f"{prefix}-{loader}-suite", env=env)
+            "--suite", "packages/scenario/examples/suites/mc1.18.2-1.20.1-suite.json", "--run-id", f"{prefix}-{loader}-suite", env=env)
         run(*XVFB, PYTHON, "-m", "scripts.drive.check_drive", "--minecraft", mc, "--loader", loader, env=env)
     run(PYTHON, "-m", "scripts.production.check_production", "--minecraft", mc)
 
 
-def check_main(runner):
+def check_graphics(runner, full):
     drivers = sorted(Path("/usr/share/vulkan/icd.d").glob("lvp_icd*.json"))
     if not drivers or not drivers[0].is_file():
         raise FileNotFoundError("Missing Lavapipe Vulkan ICD")
     production_env = dict(os.environ, VK_DRIVER_FILES=str(drivers[0]))
     vulkan = dict(production_env, JAVA_TOOL_OPTIONS="-Drenderpearl.vulkan.allowcpudevice=true", SDL_VIDEODRIVER="x11")
     run(*XVFB, "vulkaninfo", "--summary", env=vulkan)
+    opengl = dict(os.environ, MCE2E_MINECRAFT="1.21.1", LIBGL_ALWAYS_SOFTWARE="true")
+    if not full:
+        scenarios(runner, production.CURRENT.forge_loader, "ci", ("examples/smoke/title-screen",), vulkan)
+        scenarios(runner, "fabric", "ci-121", ("examples/smoke/title-screen",), opengl)
+        return
     for loader in production.CURRENT.loaders:
         scenarios(runner, loader, "ci", (
             "examples/smoke/title-screen", "examples/test-mod/gametest-integrated",
             "examples/test-mod/gametest-dedicated",
         ), vulkan)
-    opengl = dict(os.environ, MCE2E_MINECRAFT="1.21.1", LIBGL_ALWAYS_SOFTWARE="true")
-    for loader in production.LEGACY.loaders:
+    for loader in production.MC_1_21_1.loaders:
         scenarios(runner, loader, "ci-121", (
-            "examples/smoke/title-screen", "examples/smoke/bridge121-integrated", "examples/smoke/bridge121-dedicated",
-            "examples/gameplay/packs-legacy-integrated", "examples/gameplay/packs-legacy-dedicated", "examples/ui/render-menu",
+            "examples/smoke/title-screen", "examples/smoke/mc1.21.1-integrated", "examples/smoke/mc1.21.1-dedicated",
+            "examples/gameplay/packs-1.21.1-integrated", "examples/gameplay/packs-1.21.1-dedicated", "examples/ui/render-menu",
             "examples/test-mod/machine-integrated",
         ), opengl)
     run(PYTHON, "-m", "scripts.production.check_production", "--minecraft", "26.4.1", "1.21.1", env=production_env)
@@ -161,19 +178,19 @@ def check_main(runner):
 
 def main():
     parser = argparse.ArgumentParser(description="Run one Ubuntu CI track, including apt installation of Mesa and Xvfb.")
-    parser.add_argument("--track", choices=("main", *production.BRIDGES), required=True)
+    parser.add_argument("--track", choices=("smoke", "26.4.1+1.21.1", *production.JAVA17_RELEASES), default="smoke")
     args = parser.parse_args()
-    release = production.BRIDGES.get(args.track)
+    release = production.JAVA17_RELEASES.get(args.track)
     if release:
-        build_bridge(release)
+        build_java17(release)
     else:
-        build_main()
+        build_all(args.track != "smoke")
     install_rendering_tools()
     runner, = Path("packages/runner-cli/build/libs").glob("runner-cli-*-all.jar")
     if release:
-        check_bridge(str(runner), release)
+        check_java17(str(runner), release)
     else:
-        check_main(str(runner))
+        check_graphics(str(runner), args.track != "smoke")
 
 
 if __name__ == "__main__":

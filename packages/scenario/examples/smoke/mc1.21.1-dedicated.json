@@ -1,6 +1,6 @@
 {
-  "name": "bridge121-integrated",
-  "server": "integrated",
+  "name": "mc1.21.1-dedicated",
+  "server": "dedicated",
   "fixture": "packages/scenario/fixtures/gameplay.json",
   "steps": [
     {"action":"waitForState","client":{"inWorld":true},"server":{"seed":1234567890}},

@@ -7,7 +7,6 @@ import tempfile
 import urllib.request
 from pathlib import Path
 
-from . import releases
 from .releases import Release
 
 
@@ -31,8 +30,7 @@ def fetch(path: Path, url: str | urllib.request.Request, expected: str, algorith
 
 
 def assets_root(index: dict, release: Release) -> Path:
-    project = (releases.REPO / "packages/agents/agent-client" if release == releases.CURRENT else
-               releases.REPO / ".multiver/legacy" / release.minecraft / release.forge_project)
+    project = release.forge_directory
     props = project / "build/moddev/minecraft_assets.properties"
     for line in props.read_text(encoding="utf-8").splitlines():
         if line.startswith("assets_root="):

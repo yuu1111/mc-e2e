@@ -23,7 +23,7 @@ class MojangRevisionTest(unittest.TestCase):
         pinned = manifest()
         old = hashlib.sha1(pinned).hexdigest()
         new = hashlib.sha1(published).hexdigest()
-        release = checker.production.LEGACY._replace(base_sha1=old)
+        release = checker.production.MC_1_21_1._replace(base_sha1=old)
         responses = {checker.INDEX: json.dumps({"versions": [
             {"id": "another", "sha1": old}, {"id": release.minecraft, "sha1": new},
         ]}).encode()}
@@ -32,12 +32,12 @@ class MojangRevisionTest(unittest.TestCase):
             responses[url] = b"{}" if corrupt == name else data
 
         output = io.StringIO()
-        with (patch.object(checker.production, "LEGACY", release),
+        with (patch.object(checker.production, "MC_1_21_1", release),
               patch.object(sys, "argv", ["scripts.production.check_mojang", "--minecraft", release.minecraft, *args]),
               patch("urllib.request.urlopen", side_effect=lambda url, timeout: io.BytesIO(responses[url])),
               redirect_stdout(output), redirect_stderr(output)):
             status = checker.main()
-            self.assertEqual(checker.production.LEGACY.base_sha1, old)
+            self.assertEqual(checker.production.MC_1_21_1.base_sha1, old)
         return status, output.getvalue()
 
     def test_same_version_revision_shows_what_changed_and_how_to_review_it(self):
@@ -45,7 +45,7 @@ class MojangRevisionTest(unittest.TestCase):
         self.assertEqual(status, 1, report)
         for text in ("1.21.1", "assetIndex", '"17"', '"18"', "libraries", "a" * 40, "e" * 40,
                      "downloads.client: unchanged", "downloads.server", "b" * 40, "f" * 40,
-                     "base_sha1", "production/releases.py", "--track main"):
+                     "base_sha1", "production/releases.py", "--track 26.4.1+1.21.1"):
             self.assertIn(text, report)
 
     def test_ci_warns_even_when_only_other_metadata_changes(self):

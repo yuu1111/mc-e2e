@@ -1,7 +1,7 @@
 {
   "name": "packs121-dedicated",
   "server": "dedicated",
-  "fixture": "packages/scenario/fixtures/packs-legacy/fixture.json",
+  "fixture": "packages/scenario/fixtures/packs-1.21.1/fixture.json",
   "steps": [
     {
       "action": "waitForState",

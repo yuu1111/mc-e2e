@@ -10,11 +10,11 @@ permissions:
 jobs:
   linux:
     runs-on: ubuntu-24.04
-    timeout-minutes: ${{ matrix.track == 'bridge118' && 60 || 45 }}
+    timeout-minutes: ${{ matrix.track == '1.18.2' && 60 || 45 }}
     strategy:
       fail-fast: false
       matrix:
-        track: [main, bridge120, bridge119, bridge118]
+        track: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '["26.4.1+1.21.1","1.20.1","1.19.2","1.18.2"]' || '["smoke"]') }}
     env:
       ORG_GRADLE_PROJECT_multiverRoot: ${{ github.workspace }}/build/mc-multiver
     steps:
@@ -24,7 +24,7 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
           repository: yuu1111/mc-multiver
-          ref: 4c601f587893940be76acd842ec905b1f41256eb
+          ref: b6814bc3c3861871cf755380a08e7e23a968fca8
           path: build/mc-multiver
           persist-credentials: false
       - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961

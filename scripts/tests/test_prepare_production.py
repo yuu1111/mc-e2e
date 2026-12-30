@@ -92,12 +92,12 @@ class ProductionClientTest(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "Hash mismatch"):
                     main()
 
-    def test_legacy_forge_family_prepares_separate_verified_module_paths(self):
+    def test_java17_and_java21_forge_prepares_separate_verified_module_paths(self):
         for name, mc, java, group, artifact, profile in (
-            ("LEGACY", "1.21.1", 21, "net/neoforged", "neoforge", "neoforge-21.1.269"),
-            ("BRIDGE120", "1.20.1", 17, "net/neoforged", "forge", "1.20.1-forge-47.1.106"),
-            ("BRIDGE119", "1.19.2", 17, "net/minecraftforge", "forge", "1.19.2-forge-43.5.0"),
-            ("BRIDGE118", "1.18.2", 17, "net/minecraftforge", "forge", "1.18.2-forge-40.3.12"),
+            ("MC_1_21_1", "1.21.1", 21, "net/neoforged", "neoforge", "neoforge-21.1.269"),
+            ("MC_1_20_1", "1.20.1", 17, "net/neoforged", "forge", "1.20.1-forge-47.1.106"),
+            ("MC_1_19_2", "1.19.2", 17, "net/minecraftforge", "forge", "1.19.2-forge-43.5.0"),
+            ("MC_1_18_2", "1.18.2", 17, "net/minecraftforge", "forge", "1.18.2-forge-40.3.12"),
         ):
             with self.subTest(minecraft=mc):
                 self.check_forge_client(name, mc, java, group, artifact, profile)
@@ -195,7 +195,7 @@ class ProductionServerTest(unittest.TestCase):
             patch("subprocess.run", side_effect=fail) as run,
             self.assertRaises(RuntimeError) as error,
         ):
-            install(Path("java"), releases.BRIDGE118, Path(directory), "server")
+            install(Path("java"), releases.MC_1_18_2, Path(directory), "server")
         run.assert_called_once()
         message = str(error.exception)
         self.assertIn("forge server installation failed (exit 7)", message)
@@ -205,25 +205,25 @@ class ProductionServerTest(unittest.TestCase):
 
     def test_forge_family_args_are_relocated_from_verified_installer_even_when_profile_moves(self):
         with TemporaryDirectory() as folder, patch.object(releases, "REPO", Path(folder)), redirect_stdout(io.StringIO()):
-            root = releases.LEGACY.root("neoforge")
+            root = releases.MC_1_21_1.root("neoforge")
             libraries = root / "server/libraries"
-            neo = libraries / "net/neoforged/neoforge" / releases.LEGACY.forge_version
+            neo = libraries / "net/neoforged/neoforge" / releases.MC_1_21_1.forge_version
             neo.mkdir(parents=True)
             for kind in ("universal", "server"):
-                (neo / f"neoforge-{releases.LEGACY.forge_version}-{kind}.jar").touch()
+                (neo / f"neoforge-{releases.MC_1_21_1.forge_version}-{kind}.jar").touch()
             args = "win_args.txt" if os.name == "nt" else "unix_args.txt"
             (neo / args).write_text("untrusted.Main", encoding="utf-8")
             (libraries / "first.jar").touch()
             second = libraries / "second.jar"
             second.touch()
             (root / "installer.jar").write_bytes(b"outdated installer")
-            jar = root / f"neoforge-{releases.LEGACY.forge_version}-installer.jar"
+            jar = root / f"neoforge-{releases.MC_1_21_1.forge_version}-installer.jar"
             with ZipFile(jar, "w") as archive:
                 archive.writestr("data/" + args, "-DlibraryDirectory=libraries\n-p libraries/first.jar"
                                  + os.pathsep + "libraries/second.jar\nserver.Main")
-            release = releases.LEGACY._replace(installer_sha256=hashlib.sha256(jar.read_bytes()).hexdigest())
+            release = releases.MC_1_21_1._replace(installer_sha256=hashlib.sha256(jar.read_bytes()).hexdigest())
             system = "windows" if os.name == "nt" else "linux"
-            with patch.object(releases, "LEGACY", release):
+            with patch.object(releases, "MC_1_21_1", release):
                 prepare_forge_server(Path("java"), system, release)
                 launch = [json.loads(line) for line in (root / "server.args").read_text(encoding="utf-8").splitlines()]
                 self.assertEqual(launch[-1], "server.Main")
@@ -235,7 +235,7 @@ class ProductionServerTest(unittest.TestCase):
                     prepare_forge_server(Path("java"), system, release)
 
     def test_fabric_server_uses_bundle_without_client_assets_or_client_libraries(self):
-        for version in (releases.CURRENT, releases.BRIDGE118):
+        for version in (releases.CURRENT, releases.MC_1_18_2):
             with self.subTest(version=version.minecraft):
                 self.check_server_bundle(version)
 
@@ -255,7 +255,7 @@ class ProductionServerTest(unittest.TestCase):
                 return io.BytesIO(manifest)
             if url == server["url"]:
                 return io.BytesIO(b"server")
-            if version == releases.BRIDGE118:
+            if version == releases.MC_1_18_2:
                 self.assertEqual(url, "https://cdn.modrinth.com/data/P7dR8mSH/versions/qk28POfr/"
                                       "fabric-api-0.77.0%2B1.18.2.jar")
                 return io.BytesIO(b"api")

@@ -33,13 +33,15 @@ class RepositoryContractTest {
             catalog.load(file);
         }
         assertEquals(properties.getProperty("fabric_loader"), catalog.getProperty("fabric.loader"));
-        var releases = Pattern.compile("(?m)^(CURRENT|LEGACY|BRIDGE[0-9]+) = Release[(]\\s*\"([^\"]+)\"")
+        var releases = Pattern.compile("(?m)^(CURRENT|MC_[0-9]+_[0-9]+_[0-9]+) = Release[(]\\s*\"([^\"]+)\"")
                 .matcher(read(ROOT.resolve("scripts/production/releases.py")));
         var versions = new java.util.HashSet<String>();
         while (releases.find()) {
             String mc = releases.group(2);
             if (releases.group(1).equals("CURRENT")) {
                 assertEquals(properties.getProperty("minecraft_version"), mc);
+            } else {
+                assertEquals("MC_" + mc.replace('.', '_'), releases.group(1));
             }
             String loader = catalog.getProperty(mc + ".forgeLoader");
             assertEquals(System.getProperty("mce2e." + mc + "." + loader), catalog.getProperty(mc + ".forgeModule").split(":")[2]);
