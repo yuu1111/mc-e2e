@@ -49,7 +49,7 @@ final class BuildFreshness {
     private static Path direct(Path root, String side) {
         int separator = side.indexOf('/');
         if (separator >= 0) {
-            return root.resolve(".multiver/mc1171To1211/" + side.substring(0, separator) + "/build/direct")
+            return root.resolve(".multiver/bridge/" + side.substring(0, separator) + "/build/direct")
                     .resolve(side.substring(separator + 1));
         }
         String module = side.equals("fabric") ? "loaders/fabric" : "agents/agent-" + side;
@@ -58,9 +58,9 @@ final class BuildFreshness {
 
     private static String fingerprint(Path root, String target) throws IOException {
         List<String> modules = switch (target) {
-            case "client" -> List.of("protocol", "agents/agent-server", "agents/agent-client", "test-mod");
+            case "client" -> List.of("protocol", "agents/agent-server", "agents/agent-client", "loaders/forge", "test-mod");
             case "fabric" -> List.of("protocol", "agents/agent-server", "agents/agent-client", "loaders/fabric", "test-mod");
-            case "server" -> List.of("protocol", "agents/agent-server", "test-mod");
+            case "server" -> List.of("protocol", "agents/agent-server", "loaders/forge", "test-mod");
             case "runner" -> List.of("protocol", "scenario", "runner-cli");
             case "1.17.1/forge", "1.18.2/forge", "1.19.2/forge", "1.20.1/neoforge", "1.21.1/neoforge" ->
                     List.of("protocol", "agents/agent-client", "agents/agent-server", "loaders/forge", "agents/client-connection-sync", "test-mod");
@@ -82,16 +82,9 @@ final class BuildFreshness {
         }
         if (!target.equals("runner")) {
             digest.update(root.toRealPath().toString().getBytes(UTF_8));
-            if (target.equals("fabric")) {
-                include(digest, root, "packages/loaders/fabric/src/testMod");
-                include(digest, root, "packages/loaders/fabric/log4j2.xml");
-            }
             boolean bridge = target.contains("/");
             if (bridge) {
-                include(digest, root, "packages/test-mod/src/version");
-                include(digest, root, "packages/test-mod/src/node");
                 if (target.endsWith("/fabric")) {
-                    include(digest, root, "packages/loaders/fabric/log4j2.xml");
                     include(digest, root, root.relativize(direct(root, target)).resolve("launch.cfg").toString());
                 } else if (target.equals("1.20.1/neoforge") || target.endsWith("/forge")) {
                     include(digest, root, root.relativize(direct(root, target)).resolve("mod-classes.txt").toString());

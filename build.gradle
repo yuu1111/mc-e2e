@@ -30,7 +30,10 @@ tasks.named('check') {
 allprojects {
     group = 'dev.mce2e'
     version = findProperty('mod_version')
-    if (projectDir.toPath().startsWith(rootDir.toPath().resolve('.multiver/mc1171To1211')) && depth == 3) {
-        apply from: rootProject.file('gradle/mc1171To1211.gradle')
+    if (path == ':packages:fabric') {
+        apply from: rootProject.file('gradle/knot.gradle')
+    }
+    if (projectDir.toPath().startsWith(rootDir.toPath().resolve('.multiver/bridge')) && depth == 3) {
+        apply from: rootProject.file('gradle/bridge.gradle')
     }
 }

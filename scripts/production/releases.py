@@ -48,7 +48,7 @@ class Release(NamedTuple):
     def forge_directory(self) -> Path:
         if self == CURRENT:
             return REPO / "packages/agents/agent-client"
-        return REPO / ".multiver/mc1171To1211" / self.minecraft / self.forge_project
+        return REPO / ".multiver/bridge" / self.minecraft / self.forge_project
 
     @property
     def module(self) -> list[str]:

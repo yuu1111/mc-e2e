@@ -49,7 +49,7 @@ class ProcessLauncherTest {
             for (String side : List.of("Client", "Server")) {
                 assertEquals(":packages:" + minecraft + ":" + module + ":runBridge" + side, runtime.gradleTask(loader, side));
             }
-            Path libs = tempDir.resolve(".multiver/mc1171To1211/" + minecraft + "/" + module + "/build/libs");
+            Path libs = tempDir.resolve(".multiver/bridge/" + minecraft + "/" + module + "/build/libs");
             assertEquals(libs.resolve("mce2e-" + minecraft + "-" + module + "-4.5.6.jar"),
                     runtime.bridgeJar(tempDir, loader, "4.5.6"));
             Path dev = libs.resolve("mce2e-test-" + minecraft + "-" + module + ".jar");
@@ -97,7 +97,7 @@ class ProcessLauncherTest {
         Path current = Files.createDirectories(tempDir.resolve("packages/loaders/fabric/build/direct"));
         for (var loader : List.of(RunnerOptions.Loader.NEOFORGE, RunnerOptions.Loader.FABRIC)) {
             String folder = loader == RunnerOptions.Loader.FABRIC ? "fabric" : "neoforge";
-            Path dir = Files.createDirectories(tempDir.resolve(".multiver/mc1171To1211/1.21.1/build/direct").resolve(folder));
+            Path dir = Files.createDirectories(tempDir.resolve(".multiver/bridge/1.21.1/build/direct").resolve(folder));
             for (String side : List.of("client", "server")) {
                 Files.writeString(current.resolve(side + ".args"), "current");
                 Path args = Files.createFile(dir.resolve(side + ".args"));

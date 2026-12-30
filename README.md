@@ -26,7 +26,9 @@ Mojang が同じバージョンの配布情報を改訂したかどうかは、`
 
 `scenario/examples/` は実行するシナリオとスイート、`scenario/fixtures/` は各シナリオから参照するワールド定義・テンプレート・パックです。機械の状態遷移は `:packages:test-mod:test --tests "*MachineStateTest"`、レシピ入力の判定は `:packages:agent-server:test --tests "*RecipeInputTypeTest"` で実行できます。
 
-Gradle タスクは `:packages:agent-client:build` のようにモジュール名で指定します。通常のソースは各モジュールの `src/main/` に置きます。複数の版・ローダーで共有するソースは `src/multiver/` に置き、`settings.gradle` の `roleSource` で割り当てます。`version-group` と `version` には共通部分からの差分だけを書きます。共有層は `mc1171To1211`（1.17.1〜1.21.1）、`mc1171To1201`（1.17.1〜1.20.1）、`mc1171To1192`（1.17.1・1.18.2・1.19.2）、`mc1171To1182`（1.17.1・1.18.2）の順に対象を絞ります。
+ゲーム側は `src/multiver/<ロール>/` を起点にします。`shared` は各モジュールの共通部分、`bridge` は 1.21.1 までの一体型 JAR、`agent` と `agent-client`・`agent-server` は 26.4.1 の Fabric と NeoForge の入口です。割り当ては `settings.gradle` で確認できます。Knot の起動設定は `gradle/knot.gradle`、旧世代のビルド設定は `gradle/bridge.gradle` にあります。
+
+基準版は一体型 JAR とテスト Mod の両方が動く 1.21.1 です。`main` にはこの版の名前を使い、他の版の名前はリネーム表で変換します。描画などの API の違いは `compat` で実装を選びます。残る差分は `before/<版>`（未満）と `since/<版>`（以上）に置きます。旧グループと版別ディレクトリは使いません。例えば 1.20.1 以下は `before/1.21.1`、26.4.1 専用は `since/26.4.1` です。
 
 ## スクリプト
 

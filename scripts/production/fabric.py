@@ -77,7 +77,7 @@ def prepare_fabric(system: str, release: Release, server: bool) -> None:
         for job in [pool.submit(fetch, *entry) for entry in dict.fromkeys(downloads)]:
             job.result()
     log_config = root / "log4j2.xml"
-    shutil.copyfile(releases.REPO / "packages/loaders/fabric/log4j2.xml", log_config)
+    shutil.copyfile(releases.REPO / "gradle/log4j2.xml", log_config)
     jvm = [*loader["arguments"].get("jvm", []), f"-Dlog4j.configurationFile={log_config.as_uri()}",
            f"-Dfabric.addMods={(libraries / api).as_posix()}"]
     if release != releases.CURRENT:

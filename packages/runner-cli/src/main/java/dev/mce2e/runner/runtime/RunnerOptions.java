@@ -59,7 +59,7 @@ public record RunnerOptions(
             runtime.validateLoader(this);
             if (runtime != GameRuntime.CURRENT) {
                 return Files.isRegularFile(root.resolve("settings.gradle"))
-                        && Files.isRegularFile(root.resolve("gradle/mc1171To1211.gradle"));
+                        && Files.isRegularFile(root.resolve("gradle/bridge.gradle"));
             }
             return Files.isRegularFile(root.resolve("settings.gradle"))
                     && Files.isDirectory(root.resolve(this == FABRIC ? "packages/loaders/fabric" : "packages/agents/agent-client"));

@@ -3,6 +3,11 @@ on:
   push:
   pull_request:
   workflow_dispatch:
+    inputs:
+      track:
+        type: choice
+        default: all
+        options: [all, "26.4.1+1.21.1", "1.20.1", "1.19.2", "1.18.2", "1.17.1"]
 
 permissions:
   contents: read
@@ -14,7 +19,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        track: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '["26.4.1+1.21.1","1.20.1","1.19.2","1.18.2","1.17.1"]' || '["smoke"]') }}
+        track: ${{ fromJSON(github.event_name != 'workflow_dispatch' && '["smoke"]' || inputs.track == 'all' && '["26.4.1+1.21.1","1.20.1","1.19.2","1.18.2","1.17.1"]' || format('[{0}]', toJSON(inputs.track))) }}
     env:
       ORG_GRADLE_PROJECT_multiverRoot: ${{ github.workspace }}/build/mc-multiver
     steps:
@@ -24,7 +29,7 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
           repository: yuu1111/mc-multiver
-          ref: a7e65e10d68d3fc57756db53bdbb2629abd68c5e
+          ref: f684c3128a781a34b3784bbc76f572a761c8fe58
           path: build/mc-multiver
           persist-credentials: false
       - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961
@@ -38,4 +43,6 @@ jobs:
       - uses: actions/setup-python@e797f83bcb11b83ae66e0230d6156d7c80228e7c
         with:
           python-version: '3.12'
-      - run: python3 scripts/ci.py --track ${{ matrix.track }}
+      - run: python3 scripts/ci.py --track "$TRACK"
+        env:
+          TRACK: ${{ matrix.track }}

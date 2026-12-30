@@ -40,13 +40,12 @@ dependencies {
 }
 
 sourceSets.test {
-    java.srcDir 'src/testMc1171To1201/java'
     compileClasspath += sourceSets.main.compileClasspath
     runtimeClasspath += sourceSets.main.runtimeClasspath
 }
 
 tasks.named('compileTestJava') {
-    source 'src/multiver/version-group/mc1171To1201/java/dev/mce2e/legacy/server/RecipeInputType.java'
+    source 'src/multiver/bridge/before/1.21.1/java/dev/mce2e/legacy/server/RecipeInputType.java'
 }
 
 test {

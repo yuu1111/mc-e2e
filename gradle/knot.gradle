@@ -1,0 +1,123 @@
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
+
+apply plugin: 'java'
+base.archivesName = 'mce2e-fabric'
+def client = nodeKnot.configure(project, minecraft_version, fabric_loader, nodeDependency, ':packages:agent-client:createMinecraftArtifacts')
+def gameLibs = layout.buildDirectory.dir('minecraft')
+
+dependencies {
+    implementation project(':packages:protocol')
+    testImplementation 'org.junit.jupiter:junit-jupiter:6.1.3'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher:6.1.3'
+}
+
+sourceSets.test.java.srcDirs '../../agents/agent-client/src/test/java', '../../agents/agent-server/src/test/java'
+tasks.named('compileTestJava') {
+    source rootProject.file('packages/agents/agent-server/src/multiver/bridge/before/1.21.1/java/dev/mce2e/legacy/server/RecipeInputType.java')
+}
+sourceSets.create('testMod') { compileClasspath += sourceSets.main.compileClasspath }
+multiverArtifacts.sources('testMod', 'test-mod')
+tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
+test {
+    useJUnitPlatform()
+    workingDir = layout.buildDirectory.get().asFile
+    environment 'MCE2E_LAUNCH_EPOCH_MS', '0'
+}
+
+def metadata = [version: version, loader: fabric_loader, minecraft: minecraft_version, api: project.nodeDependency]
+tasks.withType(ProcessResources).configureEach {
+    inputs.properties metadata
+    filesMatching('fabric.mod.json') { expand metadata }
+}
+evaluationDependsOn(':packages:protocol')
+jar { from project(':packages:protocol').sourceSets.main.output }
+tasks.named('verifyArtifacts') { classes.from project(':packages:protocol').sourceSets.main.output.classesDirs }
+def fixtureJar = tasks.register('testModJar', Jar) {
+    archiveBaseName = 'mce2e-test-fabric'
+    from sourceSets.testMod.output
+}
+def argsDir = layout.buildDirectory.dir('direct')
+def agent = jar.archiveFile
+def assets = file('../../agents/agent-client/build/moddev/minecraft_assets.properties')
+def logConfig = rootProject.file('gradle/log4j2.xml')
+def loaderCp = configurations.knot
+def apiJar = configurations.apiBundle
+tasks.register('writeDirectLaunchArgs') {
+    dependsOn 'jar', fixtureJar, ':packages:agent-client:downloadAssets'
+    inputs.files(assets, agent, loaderCp, apiJar, logConfig)
+    outputs.files(argsDir.map { [it.file('client.args'), it.file('server.args')] })
+    outputs.upToDateWhen { false }
+    doLast {
+        def props = new Properties()
+        assets.withInputStream { props.load(it) }
+        def lib = gameLibs.get().asFile
+        def output = argsDir.get().asFile
+        output.mkdirs()
+        ['client', 'server'].each { side ->
+            def isClient = side == 'client'
+            def game = isClient ? client : new File(lib, 'server.jar')
+            def cp = [loaderCp.asPath, game.absolutePath, new File(lib, 'classpath.txt').text].join(File.pathSeparator)
+            def mods = [agent.get().asFile, apiJar.singleFile]*.absolutePath.join(File.pathSeparator)
+            def args = ['-Xmx4G', '-Duser.home=.', '--enable-native-access=ALL-UNNAMED',
+                        '-XX:+UnlockDiagnosticVMOptions', '-XX:-UseBASE64Intrinsics',
+                        '-Dlog4j.configurationFile=' + logConfig.toURI(), '-Dfabric.addMods=' + mods,
+                        '-classpath', cp, 'net.fabricmc.loader.impl.launch.knot.Knot' + side.capitalize()]
+            if (isClient) {
+                args.add(0, '-XX:StackShadowPages=32')
+                args += ['--username', 'Mce2eDev', '--uuid', '00000000-0000-4000-8000-000000000009',
+                         '--accessToken', '0', '--version', metadata.minecraft, '--gameDir', '.',
+                         '--assetsDir', props.assets_root, '--assetIndex', props.asset_index]
+            }
+            new File(output, side + '.args').setText(args.collect { value ->
+                value == '-classpath' ? value : '"' + value.replace('\\', '/') + '"'
+            }.join('\n') + '\n', 'UTF-8')
+        }
+    }
+}
+apply from: rootProject.file('gradle/freshness.gradle')
+assemble.dependsOn 'prepareDirectLaunch'
+
+def gameJava = javaToolchains.launcherFor(java.toolchain)
+['client', 'server'].each { side ->
+    def name = side.capitalize()
+    def gameDir = file(providers.gradleProperty("mce2e${name}GameDir").getOrElse('run/' + side))
+    def launch = argsDir.get().file(side + '.args').asFile
+    tasks.register('run' + name, Exec) {
+        group = 'application'
+        dependsOn 'prepareDirectLaunch'
+        executable gameJava.get().executablePath.asFile
+        workingDir gameDir
+        doFirst {
+            def isolated = new File(gameDir, '.mce2e-launch')
+            Files.createDirectories(isolated.toPath())
+            def source = agent.get().asFile
+            def copy = new File(isolated, source.name)
+            Files.copy(source.toPath(), copy.toPath(), StandardCopyOption.REPLACE_EXISTING)
+            def local = new File(isolated, launch.name)
+            local.setText(launch.getText('UTF-8').replace(source.absolutePath.replace('\\', '/'),
+                    copy.absolutePath.replace('\\', '/')), 'UTF-8')
+        }
+        args('@' + new File(gameDir, '.mce2e-launch/' + launch.name).absolutePath)
+        if (side == 'client') {
+            args '--width', providers.gradleProperty('mce2eWindowWidth').getOrElse('1280')
+            args '--height', providers.gradleProperty('mce2eWindowHeight').getOrElse('720')
+            def world = providers.gradleProperty('mce2eQuickPlayWorld').getOrElse('')
+            def address = providers.gradleProperty('mce2eQuickPlayMultiplayer').getOrElse('')
+            if (world) args '--quickPlaySingleplayer', world
+            if (address) args '--quickPlayMultiplayer', address
+            if (providers.gradleProperty('mce2eHeadless').getOrElse('false').toBoolean()) {
+                environment 'MCE2E_HEADLESS', 'true'
+                environment 'ALSOFT_DRIVERS', 'null'
+                environment 'SDL_AUDIODRIVER', 'dummy'
+            }
+        } else {
+            args '--nogui'
+            if (providers.gradleProperty('mce2eBonusChest').getOrElse('false').toBoolean()) {
+                args '--bonusChest'
+            }
+        }
+    }
+}
+
+multiverArtifacts.verify('testModJar', 'testMod')

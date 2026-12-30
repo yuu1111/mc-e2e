@@ -95,7 +95,7 @@ public enum GameRuntime {
     }
 
     private Path nodeDirectory(Path root) {
-        return root.resolve(".multiver/mc1171To1211").resolve(minecraft);
+        return root.resolve(".multiver/bridge").resolve(minecraft);
     }
 
     Path bridgeJar(Path root, RunnerOptions.Loader loader, String version) {
