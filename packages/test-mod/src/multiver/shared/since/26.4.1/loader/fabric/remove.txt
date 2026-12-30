@@ -1,3 +1,0 @@
-java/dev/mce2e/testmod/LayerEvents.java
-java/dev/mce2e/testmod/MachineProtocol.java
-java/dev/mce2e/testmod/Mce2e_test.java

@@ -45,10 +45,10 @@ class Release(NamedTuple):
         return "neo" if self.forge_loader == "neoforge" else self.forge_loader
 
     @property
-    def forge_directory(self) -> Path:
+    def forge_build_directory(self) -> Path:
         if self == CURRENT:
-            return REPO / "packages/agents/agent-client"
-        return REPO / ".multiver/bridge" / self.minecraft / self.forge_project
+            return REPO / "build/packages/agent-client"
+        return REPO / "build/packages" / self.minecraft / self.forge_project
 
     @property
     def module(self) -> list[str]:

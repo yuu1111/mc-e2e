@@ -49,11 +49,11 @@ final class BuildFreshness {
     private static Path direct(Path root, String side) {
         int separator = side.indexOf('/');
         if (separator >= 0) {
-            return root.resolve(".multiver/bridge/" + side.substring(0, separator) + "/build/direct")
+            return root.resolve("build/packages/" + side.substring(0, separator) + "/direct")
                     .resolve(side.substring(separator + 1));
         }
-        String module = side.equals("fabric") ? "loaders/fabric" : "agents/agent-" + side;
-        return root.resolve("packages/" + module + "/build/direct");
+        String module = side.equals("fabric") ? "fabric" : "agent-" + side;
+        return root.resolve("build/packages/" + module + "/direct");
     }
 
     private static String fingerprint(Path root, String target) throws IOException {
@@ -63,10 +63,8 @@ final class BuildFreshness {
             case "server" -> List.of("protocol", "agents/agent-server", "loaders/forge", "test-mod");
             case "runner" -> List.of("protocol", "scenario", "runner-cli");
             case "1.17.1/forge", "1.18.2/forge", "1.19.2/forge", "1.20.1/neoforge", "1.21.1/neoforge" ->
-                    List.of("protocol", "agents/agent-client", "agents/agent-server", "loaders/forge", "agents/client-connection-sync", "test-mod");
-            case "1.17.1/fabric", "1.18.2/fabric", "1.19.2/fabric" ->
-                    List.of("protocol", "agents/agent-client", "agents/agent-server", "loaders/fabric", "loaders/forge", "agents/client-connection-sync", "test-mod");
-            case "1.20.1/fabric", "1.21.1/fabric" ->
+                    List.of("protocol", "agents/agent-client", "agents/agent-server", "loaders/forge", "test-mod");
+            case "1.17.1/fabric", "1.18.2/fabric", "1.19.2/fabric", "1.20.1/fabric", "1.21.1/fabric" ->
                     List.of("protocol", "agents/agent-client", "agents/agent-server", "loaders/fabric", "loaders/forge", "test-mod");
             default -> throw new IllegalArgumentException("Unknown build target");
         };
@@ -76,7 +74,7 @@ final class BuildFreshness {
         }
         for (String module : modules) {
             String base = "packages/" + module + "/";
-            for (String file : List.of("build.gradle", "gradle.properties", "gradle.lockfile", "src/main", "src/multiver")) {
+            for (String file : List.of("build.gradle", "gradle.properties", "gradle.lockfile", "src/main")) {
                 include(digest, root, base + file);
             }
         }

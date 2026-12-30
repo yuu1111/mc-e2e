@@ -30,8 +30,8 @@ def fetch(path: Path, url: str | urllib.request.Request, expected: str, algorith
 
 
 def assets_root(index: dict, release: Release) -> Path:
-    project = release.forge_directory
-    props = project / "build/moddev/minecraft_assets.properties"
+    project = release.forge_build_directory
+    props = project / "moddev/minecraft_assets.properties"
     for line in props.read_text(encoding="utf-8").splitlines():
         if line.startswith("assets_root="):
             value = line.split("=", 1)[1]

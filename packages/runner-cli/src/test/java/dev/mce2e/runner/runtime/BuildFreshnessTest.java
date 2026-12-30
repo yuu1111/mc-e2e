@@ -23,7 +23,7 @@ class BuildFreshnessTest {
     void mc1171TracksModClassesForForgeAndLaunchConfigForFabric() throws IOException {
         for (String loader : new String[] {"forge", "fabric"}) {
             String target = "1.17.1/" + loader;
-            String path = ".multiver/bridge/1.17.1/build/direct/" + loader + "/";
+            String path = "build/packages/1.17.1/direct/" + loader + "/";
             for (String side : new String[] {"client", "server"}) {
                 write(path + side + ".args", "-classpath\n\"classes\"\n");
             }
@@ -37,7 +37,7 @@ class BuildFreshnessTest {
 
     @Test
     void clientChangesLeaveServerFreshButServerChangesAffectBoth() throws IOException {
-        Path client = write("packages/agents/agent-client/src/multiver/main/java/Client.java", "class A {}");
+        Path client = write("packages/agents/agent-client/src/main/java/Client.java", "class A {}");
         record("client");
         record("server");
         write("packages/agents/agent-client/src/test/java/Test.java", "class Test {}");
@@ -49,13 +49,14 @@ class BuildFreshnessTest {
         assertEquals("", warnings("server"));
 
         record("client");
-        write("packages/agents/agent-server/src/multiver/main/resources/config.json", "{}");
+        write("packages/agents/agent-server/src/main/resources/config.json", "{}");
         assertStale("client");
         assertStale("server");
 
         record("client");
         record("server");
-        write("packages/test-mod/src/multiver/shared/main/java/MachineState.java", "class MachineState {}");
+        write("packages/test-mod/src/main/java/dev/mce2e/testmod/machine/MachineState.java",
+                "package dev.mce2e.testmod.machine; class MachineState {}");
         assertStale("client");
         assertStale("server");
     }
@@ -101,7 +102,7 @@ class BuildFreshnessTest {
 
     @Test
     void fabricTracksBothLaunchFilesAndSharedSources() throws IOException {
-        var path = "packages/loaders/fabric/build/direct/";
+        var path = "build/packages/fabric/direct/";
         var agent = write("lib/fabric.jar", "agent");
         String args = "\"-Dfabric.addMods=" + agent + "\"\n-classpath\n\"classes\"\n";
         write(path + "client.args", args);
@@ -122,20 +123,22 @@ class BuildFreshnessTest {
     @Test
     void mc1192FabricTracksLoaderSourcesConnectionSyncAndSharedForgeResources() throws IOException {
         String target = "1.19.2/fabric";
-        String path = ".multiver/bridge/1.19.2/build/direct/fabric/";
+        String path = "build/packages/1.19.2/direct/fabric/";
         for (String side : new String[] {"client", "server"}) {
             write(path + side + ".args", "-classpath\n\"classes\"\n");
         }
         String[] record = {root.toString(), target, root.resolve(path + "inputs.sha256").toString()};
         BuildFreshness.main(record);
         assertEquals("", warnings(target));
-        write("packages/loaders/fabric/src/multiver/bridge/before/1.21.1/java/Mod.java", "class Mod {}");
+        write("packages/loaders/fabric/src/main/java/dev/mce2e/game/fabric/v1_19_2_fabric/Mod.java",
+                "package dev.mce2e.game.fabric.v1_19_2_fabric; class Mod {}");
         assertStale(target);
         BuildFreshness.main(record);
-        write("packages/agents/client-connection-sync/src/multiver/shared/before/1.20.1/methods/ConnectMixin.java", "class ConnectMixin {}");
+        write("packages/agents/agent-client/src/main/java/dev/mce2e/game/window/mixin/v1_19_2/ConnectMixinMethods.java",
+                "package dev.mce2e.game.window.mixin.v1_19_2; class ConnectMixinMethods {}");
         assertStale(target);
         BuildFreshness.main(record);
-        write("packages/loaders/forge/src/multiver/bridge/before/1.21.1/resources/"
+        write("packages/loaders/forge/src/main/resources/v1_20_1/"
                 + "data/mce2e120/structures/mce2e120.empty.nbt", "nbt");
         assertStale(target);
     }
@@ -165,7 +168,7 @@ class BuildFreshnessTest {
         Path jar = root.resolve("lib/dependency.jar");
         if (Files.notExists(jar)) write("lib/dependency.jar", "jar");
         String classpath = root.resolve("classes") + File.pathSeparator + jar;
-        Path args = write("packages/agents/agent-" + side + "/build/direct/launch.args",
+        Path args = write("build/packages/agent-" + side + "/direct/launch.args",
                 "-classpath\n\"" + classpath.replace("\\", "\\\\") + "\"\nMain\n");
         BuildFreshness.main(new String[] {root.toString(), side, args.resolveSibling("inputs.sha256").toString()});
         return args;

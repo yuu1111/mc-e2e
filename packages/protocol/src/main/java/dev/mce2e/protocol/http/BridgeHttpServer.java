@@ -310,11 +310,11 @@ public final class BridgeHttpServer {
         } catch (UnsupportedOperationException | IOException ignored) {
         }
         try {
-            File legacyFile = file.toFile();
-            legacyFile.setReadable(false, false);
-            legacyFile.setReadable(true, true);
-            legacyFile.setWritable(false, false);
-            legacyFile.setWritable(true, true);
+            File permissions = file.toFile();
+            permissions.setReadable(false, false);
+            permissions.setReadable(true, true);
+            permissions.setWritable(false, false);
+            permissions.setWritable(true, true);
         } catch (RuntimeException ignored) {
         }
     }

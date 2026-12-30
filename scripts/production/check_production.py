@@ -88,7 +88,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--minecraft", choices=versions, nargs="+", default=versions)
     args = parser.parse_args()
-    runner, = Path("packages/runner-cli/build/libs").glob("runner-cli-*-all.jar")
+    runner, = Path("build/packages/runner-cli/libs").glob("runner-cli-*-all.jar")
     failed = []
     for mc in args.minecraft:
         for loader in versions[mc].loaders:

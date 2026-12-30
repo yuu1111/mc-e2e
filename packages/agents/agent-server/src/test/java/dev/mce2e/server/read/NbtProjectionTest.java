@@ -46,7 +46,7 @@ class NbtProjectionTest {
     }
 
     @Test
-    void legacyFieldSelectionAndListSizesDoNotLimitReads() {
+    void indexedFieldSelectionAndListSizesDoNotLimitReads() {
         var root = new CompoundTag();
         root.putIntArray("", new int[200]);
         var projection = projection("{fields:[" + "x,".repeat(40) + "y]}");

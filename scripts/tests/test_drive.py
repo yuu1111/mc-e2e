@@ -46,7 +46,7 @@ class DriveChecks(unittest.TestCase):
             patch.dict(os.environ, MCE2E_MINECRAFT="1.20.1"),
             patch.object(sys, "argv", ["drive", "--minecraft", "1.18.2", "--loader", "forge"]),
         ):
-            jar = Path(tmp, "packages/runner-cli/build/libs/runner-cli-1-all.jar")
+            jar = Path(tmp, "build/packages/runner-cli/libs/runner-cli-1-all.jar")
             jar.parent.mkdir(parents=True)
             jar.touch()
             check_drive.main()

@@ -17,8 +17,6 @@ def checkstyleMain = tasks.register('checkstyleMain', Checkstyle) {
     source fileTree('packages') {
         exclude '**/build/**', '**/run/**', '**/.gradle/**'
         include '**/src/main/java/**/*.java'
-        include '**/src/multiver/**/java/**/*.java'
-        include '**/src/multiver/**/methods/**/*.java'
     }
     classpath = files()
 }
@@ -33,7 +31,7 @@ allprojects {
     if (path == ':packages:fabric') {
         apply from: rootProject.file('gradle/knot.gradle')
     }
-    if (projectDir.toPath().startsWith(rootDir.toPath().resolve('.multiver/bridge')) && depth == 3) {
-        apply from: rootProject.file('gradle/bridge.gradle')
+    if (projectDir.toPath().startsWith(rootDir.toPath().resolve('.multiver/launch')) && depth == 3) {
+        apply from: rootProject.file('gradle/minecraft.gradle')
     }
 }

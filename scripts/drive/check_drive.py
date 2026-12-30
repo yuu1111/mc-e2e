@@ -66,7 +66,7 @@ def main():
         parser.error(f"Unsupported loader for {args.minecraft}: {args.loader}")
     if args.saved_fixture and args.mode != "integrated":
         parser.error("--saved-fixture requires --mode integrated")
-    jar, = (ROOT / "packages/runner-cli/build/libs").glob("runner-cli-*-all.jar")
+    jar, = (ROOT / "build/packages/runner-cli/libs").glob("runner-cli-*-all.jar")
     for mode in ([args.mode] if args.mode else MODES):
         check(args.minecraft, args.loader, mode, jar, args.saved_fixture)
 

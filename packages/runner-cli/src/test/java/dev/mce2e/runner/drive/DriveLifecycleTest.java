@@ -35,7 +35,7 @@ class DriveLifecycleTest {
     @ValueSource(strings = {"client", "server"})
     void driveRetainsAnEarlyExitWithoutCopyingSecrets(String side) throws Exception {
         Path classes = Path.of(DiagnosticProcess.class.getProtectionDomain().getCodeSource().getLocation().toURI());
-        Path direct = Files.createDirectories(root.resolve("packages/loaders/fabric/build/direct"));
+        Path direct = Files.createDirectories(root.resolve("build/packages/fabric/direct"));
         Files.writeString(direct.resolve(side + ".args"), "-cp \"" + classes.toString().replace('\\', '/')
                 + "\" " + DiagnosticProcess.class.getName() + " --secret private-value");
         Path fixture = Files.writeString(root.resolve("fixture.json"), """

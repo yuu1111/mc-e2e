@@ -61,7 +61,7 @@ def check_renames():
     for mc in sorted(releases, key=lambda v: tuple(map(int, v.split(".")))):
         release = releases[mc]
         name = "minecraft-patched" if release == production.CURRENT else release.forge_artifact
-        games.append(release.forge_directory / "build/moddev/artifacts" / f"{name}-{release.forge_version}.jar")
+        games.append(release.forge_build_directory / "moddev/artifacts" / f"{name}-{release.forge_version}.jar")
     run(PYTHON, production.MULTIVER / "scripts/renames/check.py", "--minecraft-jars", *games)
 
 
@@ -187,7 +187,7 @@ def main():
     else:
         build_all(args.track != "smoke")
     install_rendering_tools()
-    runner, = Path("packages/runner-cli/build/libs").glob("runner-cli-*-all.jar")
+    runner, = Path("build/packages/runner-cli/libs").glob("runner-cli-*-all.jar")
     if release:
         check_classic(str(runner), release)
     else:

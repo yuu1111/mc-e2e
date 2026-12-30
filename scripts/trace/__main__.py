@@ -110,7 +110,7 @@ def main():
     if not re.fullmatch(r"[A-Za-z0-9_-][A-Za-z0-9._-]*", args.run_id):
         parser.error("Invalid --run-id")
 
-    jars = list(ROOT.glob("packages/runner-cli/build/libs/runner-cli-*-all.jar"))
+    jars = list(ROOT.glob("build/packages/runner-cli/libs/runner-cli-*-all.jar"))
     if len(jars) != 1:
         raise SystemExit("Build a single runner jar first")
 

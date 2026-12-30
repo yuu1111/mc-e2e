@@ -27,7 +27,7 @@ def main():
     )
     parser.add_argument("--loader", choices=("neoforge", "fabric"), default="neoforge")
     args = parser.parse_args()
-    jars = list((ROOT / "packages/runner-cli/build/libs").glob("runner-cli-*-all.jar"))
+    jars = list((ROOT / "build/packages/runner-cli/libs").glob("runner-cli-*-all.jar"))
     if len(jars) != 1:
         raise RuntimeError(f"Expected one runner-cli-*-all.jar, found {len(jars)}")
     try:

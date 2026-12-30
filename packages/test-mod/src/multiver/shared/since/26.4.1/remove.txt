@@ -1,9 +1,0 @@
-java/dev/mce2e/testmod/MachineAction.java
-java/dev/mce2e/testmod/MachineBlock.java
-java/dev/mce2e/testmod/MachineEntity.java
-java/dev/mce2e/testmod/MachineGameTest.java
-java/dev/mce2e/testmod/MachineScreen.java
-java/dev/mce2e/testmod/ProbeItem.java
-java/dev/mce2e/testmod/console/LayerProbe.java
-resources/assets/mce2e_test/models/item/console.json
-resources/assets/mce2e_test/models/item/machine.json

@@ -53,7 +53,7 @@ class TraceTest(TestCase):
 
         with TemporaryDirectory() as temp:
             root = Path(temp)
-            jar = root / "packages/runner-cli/build/libs/runner-cli-test-all.jar"
+            jar = root / "build/packages/runner-cli/libs/runner-cli-test-all.jar"
             jar.parent.mkdir(parents=True)
             jar.touch()
             out = root / "artifacts/test-trace.json"

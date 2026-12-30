@@ -1,1 +1,0 @@
-java/dev/mce2e/client/observation/StartupLog.java

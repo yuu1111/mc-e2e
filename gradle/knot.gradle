@@ -14,7 +14,7 @@ dependencies {
 
 sourceSets.test.java.srcDirs '../../agents/agent-client/src/test/java', '../../agents/agent-server/src/test/java'
 tasks.named('compileTestJava') {
-    source rootProject.file('packages/agents/agent-server/src/multiver/bridge/before/1.21.1/java/dev/mce2e/legacy/server/RecipeInputType.java')
+    source rootProject.file('packages/agents/agent-server/src/main/java/dev/mce2e/game/server/v1_20_1/RecipeInputType.java')
 }
 sourceSets.create('testMod') { compileClasspath += sourceSets.main.compileClasspath }
 multiverArtifacts.sources('testMod', 'test-mod')
@@ -39,7 +39,7 @@ def fixtureJar = tasks.register('testModJar', Jar) {
 }
 def argsDir = layout.buildDirectory.dir('direct')
 def agent = jar.archiveFile
-def assets = file('../../agents/agent-client/build/moddev/minecraft_assets.properties')
+def assets = project(':packages:agent-client').layout.buildDirectory.file('moddev/minecraft_assets.properties').get().asFile
 def logConfig = rootProject.file('gradle/log4j2.xml')
 def loaderCp = configurations.knot
 def apiJar = configurations.apiBundle

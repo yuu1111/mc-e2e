@@ -6,7 +6,7 @@ Minecraft Java Edition の Mod 開発向けに、実際のゲームを起動し�
 
 全バージョンをビルドするには JDK 16・17・21・25 が必要です。Gradle とランナーには Java 25 を使います。既定の Minecraft 26.4.1 には Vulkan、1.21.1・1.20.1・1.19.2・1.18.2 には OpenGL が必要です。`--headless` でウィンドウを隠しても描画は行います。
 
-[mc-multiver](https://github.com/yuu1111/mc-multiver/tree/b6814bc3c3861871cf755380a08e7e23a968fca8) を `../mc-multiver` にチェックアウトしてください。別の場所を使う場合は環境変数 `ORG_GRADLE_PROJECT_multiverRoot` に絶対パスを指定します。
+[mc-multiver](https://github.com/yuu1111/mc-multiver/tree/cdcfee6ecf05787ca285e4da2061cabab7bab835) を `../mc-multiver` にチェックアウトしてください。別の場所を使う場合は環境変数 `ORG_GRADLE_PROJECT_multiverRoot` に絶対パスを指定します。
 
 Mojang が同じバージョンの配布情報を改訂したかどうかは、`python3 -m scripts.production.check_mojang` で確認できます。固定値は自動更新しません。改訂があれば終了コード 1、取得や検証に失敗した場合は 2 を返します。
 
@@ -26,9 +26,11 @@ Mojang が同じバージョンの配布情報を改訂したかどうかは、`
 
 `scenario/examples/` は実行するシナリオとスイート、`scenario/fixtures/` は各シナリオから参照するワールド定義・テンプレート・パックです。機械の状態遷移は `:packages:test-mod:test --tests "*MachineStateTest"`、レシピ入力の判定は `:packages:agent-server:test --tests "*RecipeInputTypeTest"` で実行できます。
 
-ゲーム側は `src/multiver/<ロール>/` を起点にします。`shared` は各モジュールの共通部分、`bridge` は 1.21.1 までの一体型 JAR、`agent` と `agent-client`・`agent-server` は 26.4.1 の Fabric と NeoForge の入口です。割り当ては `settings.gradle` で確認できます。Knot の起動設定は `gradle/knot.gradle`、旧世代のビルド設定は `gradle/bridge.gradle` にあります。
+ゲーム側の共通コードは各モジュールの `src/main/java`、リソースは `src/main/resources` に置きます。旧 `src/multiver` と版の境界で分けたツリーは使いません。[設定](settings.gradle)の `modules` が各ノードで使う版別パッケージを、`compat` がインターフェースの実装を選びます。接続同期は `agent-client` の一部です。1.17.1〜1.19.2 の両ローダーと 1.20.1 の NeoForge でのみ使います。
 
-基準版は一体型 JAR とテスト Mod の両方が動く 1.21.1 です。`main` にはこの版の名前を使い、他の版の名前はリネーム表で変換します。描画などの API の違いは `compat` で実装を選びます。残る差分は `before/<版>`（未満）と `since/<版>`（以上）に置きます。旧グループと版別ディレクトリは使いません。例えば 1.20.1 以下は `before/1.21.1`、26.4.1 専用は `since/26.4.1` です。
+基準版は一体型 JAR とテスト Mod の両方が動く 1.21.1 です。共通コードから新旧の版へ名前を変換し、動作の違いは `ClientHud` などのインターフェースで分けます。残る差は `*Methods.java` でメソッド単位に限定し、型全体の置き換えは最後の手段にします。
+
+Knot の起動設定は [knot.gradle](gradle/knot.gradle)、一体型 JAR の設定は [minecraft.gradle](gradle/minecraft.gradle) にあります。出力先はルートの `build/packages/<プロジェクト名>/`、版ごとのプロジェクトは `build/packages/<版>/<ローダー>/` です。
 
 ## スクリプト
 
@@ -57,7 +59,7 @@ Windows（PowerShell 7）
 
 ```powershell
 .\gradlew.bat build :packages:runner-cli:runnerJar
-$jar = (Get-Item packages/runner-cli/build/libs/runner-cli-*-all.jar).FullName
+$jar = (Get-Item build/packages/runner-cli/libs/runner-cli-*-all.jar).FullName
 java -jar $jar run --scenario packages/scenario/examples/smoke/title-screen.json --headless
 ```
 
@@ -65,7 +67,7 @@ Linux（Bash）
 
 ```bash
 ./gradlew build :packages:runner-cli:runnerJar
-jar=(packages/runner-cli/build/libs/runner-cli-*-all.jar)
+jar=(build/packages/runner-cli/libs/runner-cli-*-all.jar)
 java -jar "$jar" run --scenario packages/scenario/examples/smoke/title-screen.json --headless
 ```
 

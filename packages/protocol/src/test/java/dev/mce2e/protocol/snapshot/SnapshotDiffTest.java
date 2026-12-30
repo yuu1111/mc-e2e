@@ -79,7 +79,7 @@ class SnapshotDiffTest {
     }
 
     @Test
-    void masksIgnoreOnlyCoveredDifferencesAndLeaveLegacyComparisonUnchanged() {
+    void masksIgnoreOnlyCoveredDifferencesAndLeaveDefaultComparisonUnchanged() {
         BufferedImage snapshot = solid(4, 2, 0xFF000000);
         BufferedImage actual = solid(4, 2, 0xFF000000);
         actual.setRGB(1, 0, 0xFFFFFFFF);

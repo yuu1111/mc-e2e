@@ -141,7 +141,7 @@ def main():
     parser.add_argument("--jar", type=Path)
     args = parser.parse_args()
     if args.jar is None:
-        args.jar, = (ROOT / "packages/runner-cli/build/libs").glob("runner-cli-*-all.jar")
+        args.jar, = (ROOT / "build/packages/runner-cli/libs").glob("runner-cli-*-all.jar")
     for loader in (("neoforge", "fabric") if args.loader == "both" else (args.loader,)):
         run(args.minecraft, loader, args.java, args.jar.resolve())
 

@@ -152,7 +152,7 @@ class DriveTest {
     }
 
     @Test
-    void forwardsServerReadLimitsAndLegacyFieldsThroughTheIntegratedProfile() throws Exception {
+    void forwardsServerReadLimitsAndIndexedFieldsThroughTheIntegratedProfile() throws Exception {
         Path game = open("world");
         var settings = new BridgeSettings("server", 0, "private-test-value", game.resolve("mce2e-server.json"));
         var server = new BridgeHttpServer(settings, "test", "1");
@@ -162,8 +162,8 @@ class DriveTest {
         var result = run(0, "read", "--target", "entity", "--entity", "minecraft:cow",
                 "--max-bytes", "256", "--max-depth", "256", "--max-nodes", "1000000");
         assertEquals(JsonParser.parseString("{target:entity,entity:'minecraft:cow',maxBytes:256,maxDepth:256,maxNodes:1000000}"), result);
-        var legacy = run(0, "read", "--target", "player", "--fields", "Items.0,mod:key");
-        assertEquals(JsonParser.parseString("['Items.0','mod:key']"), legacy.get("fields"));
+        var previous = run(0, "read", "--target", "player", "--fields", "Items.0,mod:key");
+        assertEquals(JsonParser.parseString("['Items.0','mod:key']"), previous.get("fields"));
         run(2, "read", "--target", "world", "--max-bytes", "255");
         var byId = run(0, "read", "--target", "recipe", "--recipe", "minecraft:stick");
         assertEquals("minecraft:stick", byId.get("recipe").getAsString());
