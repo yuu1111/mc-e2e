@@ -26,7 +26,7 @@ from scripts.production.prepare import main
 
 class ProductionClientTest(unittest.TestCase):
     def test_forge_only_releases_reject_fabric_before_creating_a_launch(self):
-        for version in ("1.11.2", "1.12.2", "1.13.2"):
+        for version in ("1.10.2", "1.11.2", "1.12.2", "1.13.2"):
             with (
                 self.subTest(version=version),
                 patch.object(sys, "argv", ["prepare", "--minecraft", version, "--loader", "fabric"]),
@@ -36,7 +36,7 @@ class ProductionClientTest(unittest.TestCase):
             self.assertIn(f"Unsupported loader fabric for Minecraft {version}", error.getvalue())
 
     def test_launchwrapper_requires_game_translated_greeting_in_addition_to_mixin_and_at(self):
-        for mc in ("1.11.2", "1.12.2"):
+        for mc in ("1.10.2", "1.11.2", "1.12.2"):
             with self.subTest(mc=mc), TemporaryDirectory() as folder:
                 log = Path(folder, "client-gradle.log")
                 markers = ("hello_multiver ResourceLocation Mixin applied\n"
@@ -47,55 +47,61 @@ class ProductionClientTest(unittest.TestCase):
                 log.write_text(markers + f"hello_multiver lang applied: Hello from Minecraft {mc}!\n", encoding="utf-8")
                 check_sample(Path(folder), "forge", mc)
 
-    def test_forge13_installs_embedded_universal_and_isolates_mixin_on_both_sides(self):
+    def test_launchwrapper_installs_embedded_universal_and_isolates_mixin_on_both_sides(self):
+        for release, version in ((releases.MC_1_10_2, "1.10.2-12.18.3.2511"),
+                                 (releases.MC_1_11_2, "1.11.2-13.20.1.2588")):
+            with self.subTest(mc=release.minecraft):
+                self.check_embedded_universal(release, version)
+
+    def check_embedded_universal(self, release, version):
         with (
             TemporaryDirectory() as folder, patch.object(releases, "REPO", Path(folder)),
             patch.object(releases, "MULTIVER", Path(folder)), patch.dict(releases.VERSIONS),
             patch.object(common, "assets_root", return_value=Path(folder)), redirect_stdout(io.StringIO()),
         ):
-            release = releases.MC_1_11_2
+            mc = release.minecraft
             root = release.root("forge")
             root.mkdir(parents=True)
-            libs = Path(folder, "packages/forge1112-mixin/build/libs")
+            libs = Path(folder, "packages/forge-launchwrapper-1.12-mixin/build/libs")
             libs.mkdir(parents=True)
             dependencies = ("mixin-0.8.5.jar", "asm-debug-all-5.2.jar", "guava-21.0.jar")
-            for name in ("forge1112-launcher.jar", "forge1112-engine.jar", *dependencies):
+            for name in ("forge-launchwrapper-1.12-launcher.jar", "forge-launchwrapper-1.12-engine.jar", *dependencies):
                 (libs / name).write_bytes(name.encode())
-                releases.VERSIONS["1.11.2.sha256." + name] = hashlib.sha256(name.encode()).hexdigest()
-            module = "net.minecraftforge:forge:1.11.2-13.20.1.2588"
-            universal = "forge-1.11.2-13.20.1.2588-universal.jar"
+                releases.VERSIONS[f"{mc}.sha256." + name] = hashlib.sha256(name.encode()).hexdigest()
+            module = f"net.minecraftforge:forge:{version}"
+            universal = f"forge-{version}-universal.jar"
             profile = json.dumps({
                 "install": {"path": module, "filePath": universal},
                 "versionInfo": {
-                    "id": "1.11.2-forge1.11.2-13.20.1.2588", "mainClass": "net.minecraft.launchwrapper.Launch",
+                    "id": f"{mc}-forge{version}", "mainClass": "net.minecraft.launchwrapper.Launch",
                     "minecraftArguments": "--tweakClass net.minecraftforge.fml.common.launcher.FMLTweaker --versionType Forge",
                     "libraries": [{"name": module}, {"name": "jline:jline:2.13", "clientreq": False,
                                    "serverreq": True, "checksums": [hashlib.sha1(b"jline").hexdigest()]}],
                 },
             }).encode()
-            installer = root / "forge-1.11.2-13.20.1.2588-installer.jar"
+            installer = root / f"forge-{version}-installer.jar"
             with ZipFile(installer, "w") as archive:
                 archive.writestr("install_profile.json", profile)
                 archive.writestr(universal, b"forge")
             release = release._replace(installer_sha256=hashlib.sha256(installer.read_bytes()).hexdigest(),
                                        profile_sha1=hashlib.sha1(profile).hexdigest())
             downloads = {s: {"url": s, "sha1": hashlib.sha1(s.encode()).hexdigest()} for s in ("client", "server")}
-            manifest = {"downloads": downloads, "assetIndex": {"id": "1.11"}, "libraries": []}
+            manifest = {"downloads": downloads, "assetIndex": {"id": mc.rsplit(".", 1)[0]}, "libraries": []}
             responses = {"client": b"client", "server": b"server",
                          "https://libraries.minecraft.net/jline/jline/2.13/jline-2.13.jar": b"jline"}
             with (patch("scripts.production.forge.game_manifest", return_value=manifest),
-                  patch("scripts.production.forge1112.LOG_CONFIG_SHA1", hashlib.sha1(b"xml").hexdigest()),
+                  patch("scripts.production.forge_launchwrapper.LOG_CONFIG_SHA1", hashlib.sha1(b"xml").hexdigest()),
                   patch("urllib.request.urlopen", side_effect=lambda url, timeout: io.BytesIO(
                       b"xml" if str(url).endswith(".xml") else responses[getattr(url, "full_url", url)]))):
-                for side, prepare, game in (("client", prepare_forge_client, "1.11.2.jar"),
-                                            ("server", prepare_forge_server, "minecraft_server.1.11.2.jar")):
+                for side, prepare, game in (("client", prepare_forge_client, f"{mc}.jar"),
+                                            ("server", prepare_forge_server, f"minecraft_server.{mc}.jar")):
                     prepare(Path("java"), "linux", release)
                     args = [json.loads(line) for line in (root / f"{side}.args").read_text(encoding="utf-8").splitlines()]
                     self.assertIn("-Dmcmultiver.side=" + side.upper(), args)
                     self.assertEqual(args[-2:], ["--tweakClass",
-                                                 "io.github.yuu1111.mcmultiver.v1_11_2.launcher.Forge1112MixinTweaker"])
+                                                 "io.github.yuu1111.mcmultiver.launchwrapper.v1_12.launcher.ForgeMixinTweaker"])
                     cp = args[args.index("-cp") + 1].split(os.pathsep)
-                    self.assertEqual([Path(path).name for path in cp], [universal, "forge1112-launcher.jar", game])
+                    self.assertEqual([Path(path).name for path in cp], [universal, "forge-launchwrapper-1.12-launcher.jar", game])
                     self.assertEqual(Path(cp[0]).read_bytes(), b"forge")
                 jline = root / "server/libraries/jline/jline/2.13/jline-2.13.jar"
                 jline.write_bytes(b"invalid")
@@ -175,11 +181,11 @@ class ProductionClientTest(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "Hash mismatch"):
                     prepare_forge_client(Path("java"), "linux", release)
 
-    def test_forge25_isolates_verified_mixin_from_modlauncher(self):
+    def test_modlauncher_2_1_5_isolates_verified_mixin(self):
         with TemporaryDirectory() as folder, patch.object(releases, "MULTIVER", Path(folder)):
-            libs = Path(folder, "packages/forge25-mixin/build/libs")
+            libs = Path(folder, "packages/forge-modlauncher-2.1.5-mixin/build/libs")
             libs.mkdir(parents=True)
-            launcher, engine, mixin = "forge25-launcher.jar", "forge25-engine.jar", "mixin-0.8.5.jar"
+            launcher, engine, mixin = "forge-modlauncher-2.1.5-launcher.jar", "forge-modlauncher-2.1.5-engine.jar", "mixin-0.8.5.jar"
             asm = ["asm-util-6.2.jar", "asm-analysis-6.2.jar"]
             for jar in (launcher, engine, mixin, *asm):
                 (libs / jar).write_bytes(jar.encode())
@@ -371,7 +377,7 @@ class ProductionClientTest(unittest.TestCase):
 
 
 class ProductionServerTest(unittest.TestCase):
-    def test_forge25_both_sides_require_gradle_processors_before_running_installer(self):
+    def test_modlauncher_2_1_5_both_sides_require_gradle_processors_before_running_installer(self):
         with (
             TemporaryDirectory() as folder, patch.object(releases, "REPO", Path(folder)),
             patch("subprocess.run", return_value=subprocess.CompletedProcess([], 0)) as installer_run,

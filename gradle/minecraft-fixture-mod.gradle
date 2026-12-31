@@ -1,0 +1,55 @@
+def loader = project.name
+def fixture = sourceSets.create('testMod') {
+    compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
+}
+multiverArtifacts.sources('testMod', 'fixture-mod')
+tasks.named(fixture.compileJavaTaskName, JavaCompile) { options.encoding = 'UTF-8' }
+
+tasks.named(fixture.processResourcesTaskName, ProcessResources) {
+    def metadata = project.ext.nodeMetadata
+    inputs.properties metadata
+    filesMatching(['fabric.mod.json', 'META-INF/mods.toml', 'META-INF/neoforge.mods.toml']) { expand(metadata) }
+    if (classicTests) {
+        def fabric = nodeLoader == 'fabric'
+        from(classicStructure) {
+            into (fabric || vanillaGameTest ? 'data/minecraft/structures' : 'data/mce2e_test/structures')
+            rename { fabric ? 'mce2e_test.machine.nbt' : 'mce2e_test.empty.nbt' }
+        }
+    } else if (nodeLoader == 'neoforge') {
+        from(rootProject.file('packages/loaders/forge/src/main/resources/v1_21_1/entrypoint/data/mce2e121/structure/mce2e121.empty.nbt')) {
+            into 'data/mce2e_test/structure'
+            rename { 'mce2e_test.empty.nbt' }
+        }
+    }
+}
+
+def artifact = 'mce2e-test-' + nodeMinecraft + '-' + loader
+def libs = layout.buildDirectory.dir('libs')
+def fixtureJar = tasks.register('testModJar', Jar) {
+    archiveFileName = artifact + '.jar'
+    destinationDirectory = libs
+    from fixture.output
+}
+assemble.dependsOn fixtureJar
+multiverArtifacts.verify('testModJar', 'testMod')
+
+if (nodeLoader == 'fabric') {
+    def loomPlugin = plugins.getPlugin('net.fabricmc.fabric-loom-remap')
+    def remapType = loomPlugin.class.classLoader.loadClass('net.fabricmc.loom.task.RemapJarTask')
+    def distribution = tasks.register('remapTestModJar', remapType) {
+        inputFile = fixtureJar.flatMap { it.archiveFile }
+        archiveFileName = artifact + '-intermediary.jar'
+        destinationDirectory = libs
+        addNestedDependencies = false
+        classpath.from(sourceSets.main.output)
+    }
+    assemble.dependsOn distribution
+    multiverArtifacts.verifyRemapped('remapTestModJar', 'testMod')
+} else if (project.hasProperty('nodeForgeToolchain')) {
+    java.registerFeature('testMod') { usingSourceSet(fixture) }
+    def distribution = obfuscation.reobfuscate(fixtureJar, fixture) { task ->
+        task.archiveFileName = artifact + '.jar'
+    }
+    assemble.dependsOn distribution
+    multiverArtifacts.verifyRemapped(distribution.name, 'testMod')
+}

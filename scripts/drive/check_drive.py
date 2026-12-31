@@ -18,7 +18,7 @@ def check(mc, loader, mode, runner, saved_fixture=None):
     java = Path(os.environ["JAVA_HOME"], "bin", "java.exe" if os.name == "nt" else "java")
     run_id = f"drive-{mc}-{loader}-{mode}-{uuid.uuid4().hex}".replace(".", "-")
     drive = Drive(java, runner, server, loader, env=dict(os.environ, MCE2E_MINECRAFT=mc), run_id=run_id)
-    fixture = [] if title else ["--fixture", saved_fixture or "packages/scenario/fixtures/gameplay.json"]
+    fixture = [] if title else ["--fixture", saved_fixture or "packages/scenario/worlds/definitions/gameplay.json"]
     info = drive("start", "--loader", loader, "--server", server, "--headless", *fixture)
     try:
         if not info["headless"] or info["loader"] != loader or info["serverMode"] != server:

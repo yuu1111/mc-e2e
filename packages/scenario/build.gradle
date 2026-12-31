@@ -15,7 +15,8 @@ dependencies {
 }
 
 test {
-    inputs.dir('examples')
+    inputs.dir('cases')
+    inputs.dir('worlds/definitions')
     useJUnitPlatform()
 }
 

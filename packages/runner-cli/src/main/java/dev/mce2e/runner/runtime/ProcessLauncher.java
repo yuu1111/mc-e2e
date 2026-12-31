@@ -198,7 +198,7 @@ public final class ProcessLauncher {
             BuildFreshness.check(root, runtime.minecraft + "/" + args.getParent().getFileName(), System.err);
             ProcessBuilder builder = javaProcess(args, directory);
             if (runtime == GameRuntime.MC112) {
-                legacyEnvironment(builder, args.resolveSibling(side + ".env"));
+                forge1122Environment(builder, args.resolveSibling(side + ".env"));
             } else if (runtime.usesModClasses(options.loader())) {
                 Path classes = args.resolveSibling("mod-classes.txt");
                 String paths = Files.readString(classes).strip();
@@ -230,26 +230,26 @@ public final class ProcessLauncher {
     private static ProcessBuilder productionProcess(Path args, Path directory) throws IOException {
         ProcessBuilder builder = javaProcess(args, directory);
         if (GameRuntime.selected().launchWrapper()) {
-            legacyMixins(builder, directory.resolve("mods"));
+            launchWrapperMixins(builder, directory.resolve("mods"));
         }
         return builder;
     }
 
-    static void legacyEnvironment(ProcessBuilder builder, Path file) throws IOException {
+    static void forge1122Environment(ProcessBuilder builder, Path file) throws IOException {
         Map<String, String> vars = new LinkedHashMap<>();
         for (String line : Files.readAllLines(file)) {
             int split = line.indexOf('=');
             if (split <= 0 || vars.putIfAbsent(line.substring(0, split), line.substring(split + 1)) != null) {
-                throw new IOException("Invalid LegacyDev environment: " + file);
+                throw new IOException("Invalid Minecraft 1.12.2 Forge environment: " + file);
             }
         }
         if (vars.getOrDefault("mainClass", "").isBlank()) {
-            throw new IOException("Missing LegacyDev mainClass: " + file);
+            throw new IOException("Missing Minecraft 1.12.2 Forge mainClass: " + file);
         }
         builder.environment().putAll(vars);
     }
 
-    static void legacyMixins(ProcessBuilder builder, Path mods) throws IOException {
+    static void launchWrapperMixins(ProcessBuilder builder, Path mods) throws IOException {
         List<String> command = builder.command();
         int gameDir = command.indexOf("--gameDir");
         String root = mods.getParent().toRealPath().toString();

@@ -2,7 +2,7 @@ apply plugin: 'java'
 base.archivesName = 'mce2e-' + nodeMinecraft + '-' + name
 repositories { mavenCentral() }
 
-ext.gameTests = !(nodeMinecraft in ['1.11.2', '1.12.2', '1.13.2', '1.14.4', '1.15.2', '1.16.5'])
+ext.gameTests = !(nodeMinecraft in ['1.10.2', '1.11.2', '1.12.2', '1.13.2', '1.14.4', '1.15.2', '1.16.5'])
 ext.classicTests = nodeMinecraft in ['1.17.1', '1.18.2', '1.19.2', '1.20.1']
 ext.vanillaGameTest = nodeMinecraft == '1.17.1' && nodeLoader == 'forge'
 def protocolSources = rootProject.fileTree('packages/protocol/src/main/java') {
@@ -24,13 +24,13 @@ ext.classicStructure = rootProject.file('packages/loaders/forge/src/main/resourc
 processResources {
     def metadata = project.ext.nodeMetadata
     inputs.properties metadata
-    if (nodeMinecraft in ['1.11.2', '1.12.2']) exclude 'META-INF/mods.toml'
+    if (nodeMinecraft in ['1.10.2', '1.11.2', '1.12.2']) exclude 'META-INF/mods.toml'
     if (nodeMinecraft in ['1.14.4', '1.15.2', '1.16.5', '1.17.1']) {
         filesMatching('mce2e120.client.mixins.json') {
             filter { it.replace('"ToastAccess",', '"ToastAccess", "ViewAreaAccess", "LevelRendererAccess", "ClientPacketAccess",') }
         }
     }
-    if (nodeMinecraft in ['1.11.2', '1.12.2', '1.13.2', '1.14.4', '1.15.2', '1.16.5', '1.17.1']) {
+    if (nodeMinecraft in ['1.10.2', '1.11.2', '1.12.2', '1.13.2', '1.14.4', '1.15.2', '1.16.5', '1.17.1']) {
         def compatibility = "JAVA_${java.toolchain.languageVersion.get().asInt()}".toString()
         filesMatching('*.mixins.json') { filter { it.replace('JAVA_17', compatibility) } }
     }
@@ -49,4 +49,4 @@ processResources {
 }
 
 apply from: rootProject.file("gradle/minecraft-${nodeLoader == 'fabric' ? 'fabric' : 'neo'}.gradle")
-if (gameTests) apply from: rootProject.file('gradle/minecraft-test-mod.gradle')
+if (gameTests) apply from: rootProject.file('gradle/minecraft-fixture-mod.gradle')

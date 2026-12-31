@@ -78,7 +78,7 @@ class FixturePacksTest {
 
     @Test
     void refusesToReplaceAPackCopiedFromTheTemplate() throws IOException {
-        Path template = Files.createDirectories(repo.resolve("packages/scenario/fixtures/templates/void"));
+        Path template = Files.createDirectories(repo.resolve("packages/scenario/worlds/templates/void"));
         Files.writeString(template.resolve("level.dat"), "level");
         Files.writeString(Files.createDirectories(template.resolve("datapacks")).resolve("rules.zip"), "original");
         zip("rules.zip", "pack.mcmeta");

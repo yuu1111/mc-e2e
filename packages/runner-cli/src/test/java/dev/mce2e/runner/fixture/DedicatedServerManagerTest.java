@@ -15,31 +15,31 @@ class DedicatedServerManagerTest {
                 "{\"source\":\"new\",\"worldName\":\"dedicated-world\",\"generation\":{\"seed\":123,\"worldType\":\"void\",\"structures\":false,\"bonusChest\":true,\"gameMode\":\"hardcore\",\"difficulty\":\"hard\",\"allowCheats\":true}}",
                 "test");
         String properties = DedicatedServerManager.serverProperties(fixture, 25565, GameRuntime.CURRENT);
-        for (GameRuntime runtime : java.util.List.of(GameRuntime.MC111, GameRuntime.MC112)) {
-            String legacy = DedicatedServerManager.serverProperties(fixture, 25565, runtime);
-            assertTrue(legacy.contains("level-type=flat"));
-            assertTrue(legacy.contains("generator-settings=3;minecraft:air;127;"));
-            assertTrue(legacy.contains("gamemode=0"));
-            assertTrue(legacy.contains("difficulty=3"));
-            assertTrue(legacy.contains("hardcore=true"));
+        for (GameRuntime runtime : java.util.List.of(GameRuntime.MC110, GameRuntime.MC111, GameRuntime.MC112)) {
+            String flatPreset = DedicatedServerManager.serverProperties(fixture, 25565, runtime);
+            assertTrue(flatPreset.contains("level-type=flat"));
+            assertTrue(flatPreset.contains("generator-settings=3;minecraft:air;127;"));
+            assertTrue(flatPreset.contains("gamemode=0"));
+            assertTrue(flatPreset.contains("difficulty=3"));
+            assertTrue(flatPreset.contains("hardcore=true"));
         }
-        String forge25 = DedicatedServerManager.serverProperties(fixture, 25565, GameRuntime.MC113);
-        assertTrue(forge25.contains("level-type=flat"));
-        assertTrue(forge25.contains("generator-settings=minecraft:air;minecraft:the_void;"));
-        assertTrue(forge25.contains("gamemode=0"));
-        assertTrue(forge25.contains("difficulty=3"));
-        assertTrue(forge25.contains("hardcore=true"));
+        String mc1132 = DedicatedServerManager.serverProperties(fixture, 25565, GameRuntime.MC113);
+        assertTrue(mc1132.contains("level-type=flat"));
+        assertTrue(mc1132.contains("generator-settings=minecraft:air;minecraft:the_void;"));
+        assertTrue(mc1132.contains("gamemode=0"));
+        assertTrue(mc1132.contains("difficulty=3"));
+        assertTrue(mc1132.contains("hardcore=true"));
         for (GameRuntime runtime : java.util.List.of(GameRuntime.MC114, GameRuntime.MC115)) {
-            String legacy = DedicatedServerManager.serverProperties(fixture, 25565, runtime);
-            assertTrue(legacy.contains("level-type=flat"));
-            assertTrue(legacy.contains("\"structures\":{}"));
-            assertFalse(legacy.contains("\"structures\":{\"structures\""));
+            String flatJson = DedicatedServerManager.serverProperties(fixture, 25565, runtime);
+            assertTrue(flatJson.contains("level-type=flat"));
+            assertTrue(flatJson.contains("\"structures\":{}"));
+            assertFalse(flatJson.contains("\"structures\":{\"structures\""));
         }
         for (GameRuntime runtime : java.util.List.of(GameRuntime.MC116, GameRuntime.MC117)) {
-            String old = DedicatedServerManager.serverProperties(fixture, 25565, runtime);
-            assertTrue(old.contains("level-type=flat"));
-            assertFalse(old.contains("structure_overrides"));
-            assertTrue(old.contains("\"structures\":{\"structures\":{}}"));
+            String nestedStructures = DedicatedServerManager.serverProperties(fixture, 25565, runtime);
+            assertTrue(nestedStructures.contains("level-type=flat"));
+            assertFalse(nestedStructures.contains("structure_overrides"));
+            assertTrue(nestedStructures.contains("\"structures\":{\"structures\":{}}"));
         }
         assertTrue(properties.contains("server-port=25565"));
         assertTrue(properties.contains("server-ip=127.0.0.1"));

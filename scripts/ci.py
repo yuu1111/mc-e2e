@@ -55,18 +55,17 @@ def check_gametest(command, log, *, vanilla=False):
 
 def build_classic(release):
     mc = release.minecraft
-    projects = tuple(release.forge_project if loader == release.forge_loader else loader for loader in release.loaders)
-    run(*GRADLE, *(f":packages:{mc}:{project}:assemble" for project in projects),
+    run(*GRADLE, *(f":packages:{mc}:{loader}:assemble" for loader in release.loaders),
         ":packages:runner-cli:runnerJar")
     run(*GRADLE, "--max-workers=2", "-p", "packages/sample",
         *(f":{mc}-{loader}:verifyArtifacts" for loader in release.loaders), cwd=production.MULTIVER)
     if not release.game_test:
         return
     Path("build").mkdir(exist_ok=True)
-    for project in projects:
+    for loader in release.loaders:
         check_gametest([*GRADLE, "--no-configuration-cache",
-                        f":packages:{mc}:{project}:runGameTestServer"], Path(f"build/gametest-{mc}-{project}.log"),
-                       vanilla=not release.forge_game_test and project == release.forge_project)
+                        f":packages:{mc}:{loader}:runGameTestServer"], Path(f"build/gametest-{mc}-{loader}.log"),
+                       vanilla=not release.forge_game_test and loader == release.forge_loader)
 
 
 def check_renames():
@@ -74,7 +73,7 @@ def check_renames():
     releases = production.releases()
     for mc in sorted(releases, key=lambda v: tuple(map(int, v.split(".")))):
         release = releases[mc]
-        if release in (production.MC_1_11_2, production.MC_1_12_2, production.MC_1_13_2, production.MC_1_14_4, production.MC_1_15_2, production.MC_1_16_5):
+        if release.uses_forge_gradle:
             games.append(release.forge_build_directory / "forgegradle/minecraft.jar")
             continue
         name = "minecraft-patched" if release == production.CURRENT else release.forge_artifact
@@ -101,7 +100,7 @@ def install_rendering_tools():
 
 def scenarios(runner, loader, prefix, paths, env):
     for path in paths:
-        flags = ["--test-mod"] if path.startswith("examples/test-mod/") else []
+        flags = ["--test-mod"] if path.startswith("cases/fixture-mod/") else []
         run(*XVFB, "java", "-jar", runner, "run", "--loader", loader, "--headless", *flags,
             "--scenario", f"packages/scenario/{path}.json", "--run-id", f"{prefix}-{loader}-{Path(path).name}",
             env=env)
@@ -117,11 +116,11 @@ def save_hashes(root):
 
 
 def check_saved_world(runner, loader, prefix, env):
-    templates = Path("packages/scenario/fixtures/templates")
+    templates = Path("packages/scenario/worlds/templates")
     templates.mkdir(parents=True, exist_ok=True)
     client = (*XVFB, "java", "-jar", runner, "run", "--loader", loader, "--headless")
     with tempfile.TemporaryDirectory(dir=templates) as save, tempfile.TemporaryDirectory() as temp:
-        run(*client, "--scenario", "packages/scenario/examples/smoke/mc1.17.1-1.20.1-integrated.json",
+        run(*client, "--scenario", "packages/scenario/cases/smoke/mc1.17.1-1.20.1-integrated.json",
             "--run-id", f"{prefix}-{loader}-integrated", "--template-output", Path(save).name, env=env)
         original = save_hashes(Path(save))
         fixture = Path(temp, "saved.json")
@@ -153,16 +152,16 @@ def check_classic(runner, release):
     env = dict(os.environ, MCE2E_MINECRAFT=mc, LIBGL_ALWAYS_SOFTWARE="true")
     for loader in release.loaders:
         if release == production.MC_1_20_1:
-            scenarios(runner, loader, prefix, ("examples/smoke/mc1.17.1-1.20.1-integrated",), env)
+            scenarios(runner, loader, prefix, ("cases/smoke/mc1.17.1-1.20.1-integrated",), env)
         else:
             check_saved_world(runner, loader, prefix, env)
         scenarios(runner, loader, prefix, (
-            "examples/smoke/mc1.17.1-1.20.1-dedicated", "examples/test-mod/mc1.17.1-1.20.1-machine",
-            "examples/gameplay/tick-freeze", "examples/gameplay/recipe",
-            "examples/gameplay/smithing-template" if release == production.MC_1_20_1 else "examples/gameplay/smithing-two-slot",
+            "cases/smoke/mc1.17.1-1.20.1-dedicated", "cases/fixture-mod/mc1.17.1-1.20.1-machine",
+            "cases/gameplay/tick-freeze", "cases/gameplay/recipe",
+            "cases/gameplay/smithing-template" if release == production.MC_1_20_1 else "cases/gameplay/smithing-two-slot",
         ), env)
         run(*XVFB, "java", "-jar", runner, "run-suite", "--loader", loader, "--headless",
-            "--suite", "packages/scenario/examples/suites/mc1.17.1-1.20.1-suite.json", "--run-id", f"{prefix}-{loader}-suite", env=env)
+            "--suite", "packages/scenario/suites/mc1.17.1-1.20.1-suite.json", "--run-id", f"{prefix}-{loader}-suite", env=env)
         run(*XVFB, PYTHON, "-m", "scripts.drive.check_drive", "--minecraft", mc, "--loader", loader, env=env)
     run(PYTHON, "-m", "scripts.production.check_production", "--minecraft", mc)
 
@@ -176,19 +175,19 @@ def check_graphics(runner, full):
     run(*XVFB, "vulkaninfo", "--summary", env=vulkan)
     opengl = dict(os.environ, MCE2E_MINECRAFT="1.21.1", LIBGL_ALWAYS_SOFTWARE="true")
     if not full:
-        scenarios(runner, production.CURRENT.forge_loader, "ci", ("examples/smoke/title-screen",), vulkan)
-        scenarios(runner, "fabric", "ci-121", ("examples/smoke/title-screen",), opengl)
+        scenarios(runner, production.CURRENT.forge_loader, "ci", ("cases/smoke/title-screen",), vulkan)
+        scenarios(runner, "fabric", "ci-121", ("cases/smoke/title-screen",), opengl)
         return
     for loader in production.CURRENT.loaders:
         scenarios(runner, loader, "ci", (
-            "examples/smoke/title-screen", "examples/test-mod/gametest-integrated",
-            "examples/test-mod/gametest-dedicated",
+            "cases/smoke/title-screen", "cases/fixture-mod/gametest-integrated",
+            "cases/fixture-mod/gametest-dedicated",
         ), vulkan)
     for loader in production.MC_1_21_1.loaders:
         scenarios(runner, loader, "ci-121", (
-            "examples/smoke/title-screen", "examples/smoke/mc1.21.1-integrated", "examples/smoke/mc1.21.1-dedicated",
-            "examples/gameplay/packs-1.21.1-integrated", "examples/gameplay/packs-1.21.1-dedicated", "examples/ui/render-menu",
-            "examples/test-mod/machine-integrated",
+            "cases/smoke/title-screen", "cases/smoke/mc1.21.1-integrated", "cases/smoke/mc1.21.1-dedicated",
+            "cases/gameplay/packs-1.21.1-integrated", "cases/gameplay/packs-1.21.1-dedicated", "cases/ui/render-menu",
+            "cases/fixture-mod/machine-integrated",
         ), opengl)
     run(PYTHON, "-m", "scripts.production.check_production", "--minecraft", "26.4.1", "1.21.1", env=production_env)
 

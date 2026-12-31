@@ -1,0 +1,29 @@
+{
+  "name": "mc1.17.1-1.20.1-tick-freeze",
+  "server": "integrated",
+  "fixture": "packages/scenario/worlds/definitions/new-void.json",
+  "steps": [
+    {"action":"assertState","server":{"tickFrozen":true,"time":{"dayTime":6000}}},
+    {"action":"command","command":"gamerule doDaylightCycle true"},
+    {"action":"command","command":"setblock 1 103 2 minecraft:sand"},
+    {"action":"command","command":"summon minecraft:item 3.5 103 3.5 {Item:{id:'minecraft:stone',Count:1b},PickupDelay:32767s}"},
+    {"action":"observe","target":"entity","entity":"minecraft:item","expect":{"y":103}},
+    {"action":"command","command":"setblock 2 100 4 minecraft:lever[face=floor,facing=north,powered=false]"},
+    {"action":"observe","target":"block","x":2,"y":100,"z":4,"expect":{"block":"minecraft:lever"}},
+    {"action":"interact","target":"block","x":2,"y":100,"z":4},
+    {"action":"observe","target":"entity","entity":"minecraft:item","expect":{"y":103}},
+    {"action":"command","command":"execute if block 2 100 4 minecraft:lever[powered=true]"},
+    {"action":"assertServer","target":"world","expect":{"state":{"tickFrozen":true,"dayTime":6000}}},
+    {"action":"command","command":"tick step 1"},
+    {"action":"waitForState","server":{"tickFrozen":true,"time":{"dayTime":6001}}},
+    {"action":"command","command":"execute if entity @e[type=minecraft:item,nbt={Age:1s}]"},
+    {"action":"command","command":"execute if block 1 103 2 minecraft:sand"},
+    {"action":"command","command":"tick unfreeze"},
+    {"action":"assertState","server":{"tickFrozen":false}},
+    {"action":"observe","target":"entity","entity":"minecraft:item","expect":{"y":100}},
+    {"action":"observe","target":"block","x":1,"y":100,"z":2,"expect":{"block":"minecraft:sand"}},
+    {"action":"command","command":"tick freeze"},
+    {"action":"assertServer","target":"world","expect":{"state":{"tickFrozen":true}}},
+    {"action":"command","command":"tick unfreeze"}
+  ]
+}

@@ -20,7 +20,8 @@ public enum GameRuntime {
     MC114("1.14.4", 8, RunnerOptions.Loader.FORGE, false),
     MC113("1.13.2", 8, RunnerOptions.Loader.FORGE, false),
     MC112("1.12.2", 8, RunnerOptions.Loader.FORGE, false),
-    MC111("1.11.2", 8, RunnerOptions.Loader.FORGE, false);
+    MC111("1.11.2", 8, RunnerOptions.Loader.FORGE, false),
+    MC110("1.10.2", 8, RunnerOptions.Loader.FORGE, false);
 
     final String minecraft;
     private final int javaVersion;
@@ -56,7 +57,7 @@ public enum GameRuntime {
                 return runtime;
             }
         }
-        throw new IllegalArgumentException("Expected MCE2E_MINECRAFT=26.4.1, 1.21.1, 1.20.1, 1.19.2, 1.18.2, 1.17.1, 1.16.5, 1.15.2, 1.14.4, 1.13.2, 1.12.2 or 1.11.2");
+        throw new IllegalArgumentException("Expected MCE2E_MINECRAFT=26.4.1, 1.21.1, 1.20.1, 1.19.2, 1.18.2, 1.17.1, 1.16.5, 1.15.2, 1.14.4, 1.13.2, 1.12.2, 1.11.2 or 1.10.2");
     }
 
     RunnerOptions.Loader defaultLoader() {
@@ -68,7 +69,7 @@ public enum GameRuntime {
     }
 
     public boolean launchWrapper() {
-        return this == MC111 || this == MC112;
+        return this == MC110 || this == MC111 || this == MC112;
     }
 
     boolean usesModClasses(RunnerOptions.Loader loader) {
@@ -95,11 +96,7 @@ public enum GameRuntime {
     }
 
     private static String module(RunnerOptions.Loader loader) {
-        return switch (loader) {
-            case FORGE -> "forge";
-            case FABRIC -> "fabric";
-            case NEOFORGE -> "neo";
-        };
+        return loader.name().toLowerCase(Locale.ROOT);
     }
 
     String gradleTask(RunnerOptions.Loader loader, String side) {
@@ -165,7 +162,7 @@ public enum GameRuntime {
     }
 
     Path bridgeArguments(Path root, RunnerOptions.Loader loader, String side) throws IOException {
-        Path args = bridgeDirect(root).resolve(loader.name().toLowerCase(Locale.ROOT)).resolve(side + ".args");
+        Path args = bridgeDirect(root).resolve(module(loader)).resolve(side + ".args");
         if (!Files.isRegularFile(args) || Files.size(args) == 0) {
             throw new IOException("Missing Minecraft " + minecraft + " launch arguments: " + root.relativize(args));
         }

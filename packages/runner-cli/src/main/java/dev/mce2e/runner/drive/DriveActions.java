@@ -68,7 +68,7 @@ final class DriveActions {
                 + "、--region x,y,width,height（画素）。例: `drive shot --out artifacts/view.png --settle-frames 2 --freeze-panorama`");
         usage.put("logs", "クライアントログを絞り込む。上限は 4096 件。--raw は機密情報を含む可能性がある。例: `drive logs --level WARN --limit 20`");
         usage.put("bench", "指定フレーム数の描画性能を測る。例: `drive bench --frames 60 --timeout-ms 30000`");
-        usage.put("fixture", "現在のワールドに runtime を適用する。例: `drive fixture --file packages/scenario/fixtures/drive-runtime.json`");
+        usage.put("fixture", "現在のワールドに runtime を適用する。例: `drive fixture --file packages/scenario/worlds/definitions/drive-runtime.json`");
         usage.put("packs", "読み込み済みパックを取得する。例: `drive packs` / `drive packs --side server`");
         return usage;
     }

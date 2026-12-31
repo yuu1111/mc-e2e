@@ -1,0 +1,18 @@
+{
+  "name": "external-jei",
+  "server": "integrated",
+  "fixture": "packages/scenario/worlds/definitions/gameplay.json",
+  "steps": [
+    {"action":"command","command":"setblock 0 100 2 minecraft:chest"},
+    {"action":"command","command":"item replace block 0 100 2 container.0 with minecraft:diamond_pickaxe"},
+    {"action":"observe","target":"block","x":0,"y":100,"z":2,"expect":{"block":"minecraft:chest"}},
+    {"action":"interact","target":"block","x":0,"y":100,"z":2},
+    {"action":"waitForInferred","kind":"slot","slot":0,"expect":{"element":{"item":"minecraft:diamond_pickaxe","inventory":"menu"}}},
+    {"action":"mouse","mode":"release","x":248,"y":124,"button":"left"},
+    {"action":"waitFrames","frames":8},
+    {"action":"key","key":"r","mode":"press"},
+    {"action":"waitForScreen","screen":"RecipesGui","timeoutMs":15000},
+    {"action":"key","key":"escape"},
+    {"action":"waitForInferred","kind":"slot","slot":0,"expect":{"element":{"item":"minecraft:diamond_pickaxe","count":1}}}
+  ]
+}

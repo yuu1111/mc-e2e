@@ -20,17 +20,19 @@ class BuildFreshnessTest {
     Path root;
 
     @Test
-    void mc1112UsesOnlyArgumentFilesForDirectLaunch() throws IOException {
-        String target = "1.11.2/forge";
-        String path = "build/packages/1.11.2/direct/forge/";
-        String args = "-classpath\n\"classes\"\n";
-        write(path + "client.args", args);
-        Path server = write(path + "server.args", args);
-        BuildFreshness.main(new String[] {root.toString(), target, root.resolve(path + "inputs.sha256").toString()});
-        write(path + "mod-classes.txt", "unused");
-        assertEquals("", warnings(target));
-        Files.writeString(server, args + "--nogui\n");
-        assertStale(target);
+    void forgeGradle22UsesOnlyArgumentFilesForDirectLaunch() throws IOException {
+        for (String version : new String[] {"1.10.2", "1.11.2"}) {
+            String target = version + "/forge";
+            String path = "build/packages/" + version + "/direct/forge/";
+            String args = "-classpath\n\"classes\"\n";
+            write(path + "client.args", args);
+            Path server = write(path + "server.args", args);
+            BuildFreshness.main(new String[] {root.toString(), target, root.resolve(path + "inputs.sha256").toString()});
+            write(path + "mod-classes.txt", "unused");
+            assertEquals("", warnings(target));
+            Files.writeString(server, args + "--nogui\n");
+            assertStale(target);
+        }
     }
 
     @Test
@@ -69,7 +71,7 @@ class BuildFreshnessTest {
 
         record("client");
         record("server");
-        write("packages/test-mod/src/main/java/dev/mce2e/common/fixture/machine/MachineState.java",
+        write("packages/fixture-mod/src/main/java/dev/mce2e/common/fixture/machine/MachineState.java",
                 "package dev.mce2e.common.fixture.machine; class MachineState {}");
         assertStale("client");
         assertStale("server");

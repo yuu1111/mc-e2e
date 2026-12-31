@@ -59,7 +59,7 @@ class Drive:
             "--server",
             self.server,
             "--fixture",
-            "packages/scenario/fixtures/gameplay.json",
+            "packages/scenario/worlds/definitions/gameplay.json",
             *extra,
         )
         try:

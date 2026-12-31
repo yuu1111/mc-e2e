@@ -1,0 +1,10 @@
+{
+  "name": "mixed-suite",
+  "scenarios": [
+    "packages/scenario/cases/smoke/title-smoke.json",
+    "packages/scenario/cases/smoke/title-smoke-state.json",
+    "packages/scenario/cases/gameplay/fixture-template-void.json",
+    "packages/scenario/cases/smoke/dedicated-title-smoke.json",
+    "packages/scenario/cases/smoke/title-screen.json"
+  ]
+}

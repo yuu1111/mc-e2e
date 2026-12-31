@@ -1,0 +1,18 @@
+{
+  "name": "packs121",
+  "source": "new",
+  "worldName": "mce2e-packs121",
+  "generation": {
+    "seed": 1234567890,
+    "worldType": "flat",
+    "structures": false,
+    "bonusChest": false,
+    "gameMode": "creative",
+    "difficulty": "normal",
+    "allowCheats": true
+  },
+  "runtime": {
+    "dataPacks": ["packages/scenario/worlds/packs/1.21.1/mce2e-data"],
+    "resourcePacks": ["packages/scenario/worlds/packs/1.21.1/mce2e-resources"]
+  }
+}

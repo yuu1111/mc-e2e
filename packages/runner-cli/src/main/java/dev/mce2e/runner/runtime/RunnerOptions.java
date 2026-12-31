@@ -252,7 +252,7 @@ public record RunnerOptions(
         }
         return repoRoot.resolve(loader == Loader.FABRIC
                 ? "build/packages/fabric/libs/mce2e-test-fabric-" + modVersion() + ".jar"
-                : "build/packages/test-mod/libs/mce2e-test.jar");
+                : "build/packages/fixture-mod/libs/mce2e-test.jar");
     }
 
     public void requireServerMode(boolean dedicated) {
@@ -262,7 +262,7 @@ public record RunnerOptions(
     }
 
     public Path templateRoot() {
-        return repoRoot.resolve("packages").resolve("scenario").resolve("fixtures").resolve("templates");
+        return repoRoot.resolve("packages").resolve("scenario").resolve("worlds").resolve("templates");
     }
 
     public void validateOutputs() throws IOException {
@@ -376,7 +376,7 @@ public record RunnerOptions(
                 "       runner-cli run-suite --suite <file> [options]",
                 "       runner-cli drive skill | drive <verb> [options] [--json]",
                 "Options:",
-                "  --loader neoforge|forge|fabric  Select mod loader (default: forge only on 1.11.2/1.12.2/1.13.2, forge on 1.14.4/1.15.2/1.16.5/1.17.1/1.18.2/1.19.2, otherwise neoforge)",
+                "  --loader neoforge|forge|fabric  Select mod loader (default: forge only on 1.10.2/1.11.2/1.12.2/1.13.2, forge on 1.14.4/1.15.2/1.16.5/1.17.1/1.18.2/1.19.2, otherwise neoforge)",
                 "  --suite <file>            Restart when the fixture or server mode changes",
                 "  --production-client <file> Load agents from jars using a trusted production Java argument file",
                 "  --production-server <file> Launch the dedicated server from jars using a trusted Java argument file",
@@ -389,7 +389,7 @@ public record RunnerOptions(
                 "  --profile-dir <dir>       Generated profile directory (default: <repo>/profile/runs/<run-id>)",
                 "  --artifacts-dir <dir>     JUnit XML and failure artifacts directory (default: <repo>/artifacts/runs/<run-id>)",
                 "  --run-id <id>             Run identifier for default profile/artifacts directories (default: generated)",
-                "  --template-output <name>  Save the newly generated world as <repo>/packages/scenario/fixtures/templates/<name>",
+                "  --template-output <name>  Save the newly generated world as <repo>/packages/scenario/worlds/templates/<name>",
                 "  --startup-timeout-ms <ms> Timeout waiting for the client bridge (default: 180000)"
         );
     }

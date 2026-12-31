@@ -35,8 +35,11 @@ test {
     systemProperty 'mce2e.catalog', catalog.absolutePath
     useJUnitPlatform()
     systemProperty "mce2e.root", rootProject.projectDir.absolutePath
-    inputs.dir(rootProject.file("packages/scenario/examples"))
-    inputs.files(rootProject.fileTree("packages/scenario/fixtures") { include "**/*.json" })
+    inputs.dir(rootProject.file("packages/scenario/cases"))
+    inputs.dir(rootProject.file("packages/scenario/suites"))
+    inputs.files(rootProject.fileTree("packages/scenario/worlds") {
+        include "definitions/*.json", "packs/**/pack.mcmeta", "templates/*/level.dat"
+    })
     inputs.files(rootProject.files("scripts/production/releases.py", "scripts/external/fetch_mods.py",
         "gradle.properties", "README.md", "LICENSE",
         "packages/runner-cli/src/main/java/dev/mce2e/runner/runtime/RunnerOptions.java"))
@@ -46,7 +49,7 @@ apply from: rootProject.file('gradle/freshness.gradle')
 
 tasks.register('runnerJar', Jar) {
     dependsOn ':packages:fabric:prepareDirectLaunch'
-    dependsOn ':packages:test-mod:jar'
+    dependsOn ':packages:fixture-mod:jar'
     dependsOn ':packages:agent-client:prepareDirectLaunch', ':packages:agent-server:prepareDirectLaunch'
     archiveClassifier = 'all'
     manifest {

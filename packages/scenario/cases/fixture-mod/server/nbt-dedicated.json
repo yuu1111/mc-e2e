@@ -1,0 +1,27 @@
+{
+  "name": "nbt-dedicated",
+  "server": "dedicated",
+  "fixture": "packages/scenario/worlds/definitions/gameplay.json",
+  "steps": [
+    {"action":"markEvents","side":"server"},
+    {"action":"give","item":"mce2e_test:machine","slot":0},
+    {"action":"observe","target":"hand","expect":{"item":"mce2e_test:machine"}},
+    {"action":"place","x":0,"y":100,"z":2,"block":"mce2e_test:machine"},
+    {"action":"waitForEvent","side":"server","type":"block_place","expect":{"block":"mce2e_test:machine"}},
+    {"action":"observe","target":"block","x":0,"y":100,"z":2,"expect":{"block":"mce2e_test:machine"}},
+    {"action":"give","item":"minecraft:diamond","slot":1},
+    {"action":"interact","target":"block","x":0,"y":100,"z":2},
+    {"action":"waitForScreen","screen":"MachineScreen"},
+    {"action":"waitForInferred","id":"gauge","expect":{"element":{"source":"explicit"}}},
+    {"action":"assertServer","target":"blockEntity","x":0,"y":100,"z":2,"expect":{"success":true,"state":{"phase":0,"energy":0,"level":0}},"fields":["phase","energy","level","running","slot"]},
+    {"action":"operate","id":"slider","op":"set","amount":4},
+    {"action":"waitForEvent","side":"server","type":"mce2e_test:changed","expect":{"op":"slider"}},
+    {"action":"operate","id":"slot","op":"click"},
+    {"action":"waitForEvent","side":"server","type":"mce2e_test:changed","expect":{"op":"slot"}},
+    {"action":"assertServer","target":"blockEntity","x":0,"y":100,"z":2,"expect":{"success":true,"state":{"level":4,"slot":{"id":"minecraft:diamond"}}},"fields":["phase","energy","level","running","slot"]},
+    {"action":"clickSemantic","id":"power"},
+    {"action":"waitForEvent","side":"server","type":"mce2e_test:changed","expect":{"op":"power"}},
+    {"action":"assertServer","target":"blockEntity","x":0,"y":100,"z":2,"expect":{"success":true,"state":{"energy":40,"phase":10,"level":4,"running":0,"slot":{"id":"minecraft:diamond"}}},"fields":["phase","energy","level","running","slot"]},
+    {"action":"key","key":"escape"}
+  ]
+}

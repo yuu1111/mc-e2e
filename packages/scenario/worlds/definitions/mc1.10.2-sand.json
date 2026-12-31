@@ -1,0 +1,41 @@
+{
+  "name": "mc1.10.2-sand",
+  "description": "Minecraft 1.10.2 dedicated sand fall",
+  "source": "new",
+  "worldName": "mce2e-gameplay",
+  "generation": {
+    "seed": 1234567890,
+    "worldType": "flat",
+    "structures": false,
+    "bonusChest": false,
+    "gameMode": "survival",
+    "difficulty": "normal",
+    "allowCheats": true
+  },
+  "runtime": {
+    "tickFreeze": false,
+    "gamerules": {
+      "spawn_mobs": false
+    },
+    "commands": [
+      "weather clear 1000000",
+      "fill -5 99 -5 9 99 9 minecraft:stone",
+      "setblock 2 100 4 minecraft:dirt",
+      "summon Cow 4.5 100 1.5 {NoAI:1b,PersistenceRequired:1b}"
+    ],
+    "player": {
+      "position": {
+        "x": 2.5,
+        "y": 100,
+        "z": 1.5
+      },
+      "rotation": {
+        "yaw": 0,
+        "pitch": 0
+      },
+      "gameMode": "survival",
+      "clearInventory": true,
+      "selectedSlot": 0
+    }
+  }
+}

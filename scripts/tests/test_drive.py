@@ -34,7 +34,7 @@ class DriveChecks(unittest.TestCase):
                 self.assertEqual(env["MCE2E_MINECRAFT"], version)
                 self.assertNotIn("MCE2E_MODS_DIR", env)
                 commands = [c.args for c in drive.call_args_list]
-                self.assertIn(f"packages/scenario/fixtures/{fixture}.json", commands[0])
+                self.assertIn(f"packages/scenario/worlds/definitions/{fixture}.json", commands[0])
                 self.assertEqual([c[c.index("--stage") + 1] for c in commands if c[0] == "shot"], stages)
                 self.assertEqual(commands[-1], ("stop",))
 

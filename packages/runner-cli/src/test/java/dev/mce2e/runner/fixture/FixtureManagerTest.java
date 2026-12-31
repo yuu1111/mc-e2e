@@ -25,7 +25,7 @@ class FixtureManagerTest {
     @Test
     void copiesTemplateWorldIntoProfileAndUsesQuickPlay() throws Exception {
         Path repo = createRepo();
-        Path template = repo.resolve("packages/scenario/fixtures/templates/void");
+        Path template = repo.resolve("packages/scenario/worlds/templates/void");
         Files.createDirectories(template.resolve("region"));
         Files.writeString(template.resolve("level.dat"), "level");
         Files.writeString(template.resolve("region/r.0.0.mca"), "region");
@@ -152,7 +152,7 @@ class FixtureManagerTest {
         Files.writeString(world.resolve("logs/latest.log"), "log");
         Files.writeString(world.resolve("session.lock"), "lock");
         FixtureManager.saveTemplate(prepared);
-        Path template = repo.resolve("packages/scenario/fixtures/templates/fresh");
+        Path template = repo.resolve("packages/scenario/worlds/templates/fresh");
         assertEquals("level", Files.readString(template.resolve("level.dat")));
         assertEquals("keep", Files.readString(template.resolve("data/keep.dat")));
         assertFalse(Files.exists(template.resolve("players")));

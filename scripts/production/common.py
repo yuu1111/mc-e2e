@@ -57,7 +57,7 @@ def mojang_assets(index: dict, cache: Path) -> Path:
 
 def assets_root(index: dict, release: Release) -> Path:
     project = release.forge_build_directory
-    if release.minecraft in ("1.11.2", "1.12.2", "1.13.2", "1.14.4", "1.15.2", "1.16.5"):
+    if release.uses_forge_gradle:
         return mojang_assets(index, project.parent / "assets")
     props = project / "moddev/minecraft_assets.properties"
     for line in props.read_text(encoding="utf-8").splitlines():

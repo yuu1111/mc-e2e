@@ -39,19 +39,27 @@ class Release(NamedTuple):
 
     @property
     def loaders(self) -> tuple[str, ...]:
-        if self.minecraft in ("1.11.2", "1.12.2", "1.13.2"):
+        if self.minecraft in ("1.10.2", "1.11.2", "1.12.2", "1.13.2"):
             return (self.forge_loader,)
         return self.forge_loader, "fabric"
 
     @property
-    def forge_project(self) -> str:
-        return "neo" if self.forge_loader == "neoforge" else self.forge_loader
+    def uses_forge_gradle(self) -> bool:
+        return f"{self.minecraft}.forgeGradle" in VERSIONS
+
+    @property
+    def launch_wrapper(self) -> bool:
+        return VERSIONS.get(f"{self.minecraft}.launchWrapper") == "true"
+
+    @property
+    def embedded_universal(self) -> bool:
+        return self.minecraft in ("1.10.2", "1.11.2")
 
     @property
     def forge_build_directory(self) -> Path:
         if self == CURRENT:
             return REPO / "build/packages/agent-client"
-        return REPO / "build/packages" / self.minecraft / self.forge_project
+        return REPO / "build/packages" / self.minecraft / self.forge_loader
 
     @property
     def module(self) -> list[str]:
@@ -71,7 +79,7 @@ class Release(NamedTuple):
 
     @property
     def forge_profile(self) -> str:
-        if self.minecraft == "1.11.2":
+        if self.embedded_universal:
             return f"{self.minecraft}-forge{self.forge_version}"
         if self.forge_artifact == "forge":
             return self.forge_version.replace("-", "-forge-", 1)
@@ -199,16 +207,24 @@ MC_1_11_2 = Release(
     forge_game_test=False,
     game_test=False,
 )
+MC_1_10_2 = Release(
+    "1.10.2", "819460dcabf1a2e41b0cf65d342b18ad8dc12281",
+    "664393c5a924b8f06cfb953903abcf9fe5e99ecbe6af8c7ea217339c766e519c",
+    "a34e4c55020130806d8efafd9469b86e77bc17ff",
+    forge_game_test=False,
+    game_test=False,
+)
 
 
 def releases() -> dict[str, Release]:
     return {release.minecraft: release for release in (
         CURRENT, MC_1_21_1, MC_1_20_1, MC_1_19_2, MC_1_18_2, MC_1_17_1, MC_1_16_5, MC_1_15_2, MC_1_14_4, MC_1_13_2,
-        MC_1_12_2, MC_1_11_2,
+        MC_1_12_2, MC_1_11_2, MC_1_10_2,
     )}
 
 
 JAVA17_RELEASES = {mc: release for mc, release in releases().items() if release.java == 17}
 CLASSIC_RELEASES = {r.minecraft: r for r in (
-    MC_1_20_1, MC_1_19_2, MC_1_18_2, MC_1_17_1, MC_1_16_5, MC_1_15_2, MC_1_14_4, MC_1_13_2, MC_1_12_2, MC_1_11_2,
+    MC_1_20_1, MC_1_19_2, MC_1_18_2, MC_1_17_1, MC_1_16_5, MC_1_15_2, MC_1_14_4, MC_1_13_2,
+    MC_1_12_2, MC_1_11_2, MC_1_10_2,
 )}

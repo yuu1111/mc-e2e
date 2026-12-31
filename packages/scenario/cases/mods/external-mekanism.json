@@ -1,0 +1,17 @@
+{
+  "name": "external-mekanism",
+  "server": "integrated",
+  "fixture": "packages/scenario/worlds/definitions/gameplay.json",
+  "steps": [
+    {"action":"give","item":"mekanism:enrichment_chamber","slot":0},
+    {"action":"observe","target":"hand","expect":{"item":"mekanism:enrichment_chamber"}},
+    {"action":"place","x":0,"y":100,"z":2,"block":"mekanism:enrichment_chamber"},
+    {"action":"observe","target":"block","x":0,"y":100,"z":2,"expect":{"block":"mekanism:enrichment_chamber"}},
+    {"action":"inspect","x":0,"y":100,"z":2,"expect":{"source":"nbt","state":{"id":"mekanism:enrichment_chamber","x":0,"y":100,"z":2}}},
+    {"action":"interact","target":"block","x":0,"y":100,"z":2},
+    {"action":"waitForScreen","screen":"GuiElectricMachine","timeoutMs":15000},
+    {"action":"key","key":"escape"},
+    {"action":"waitForState","client":{"screen":null}},
+    {"action":"command","command":"execute if block 0 100 2 mekanism:enrichment_chamber"}
+  ]
+}

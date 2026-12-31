@@ -17,7 +17,7 @@ plugins {
 
 rootProject.name = 'mc-e2e'
 
-include 'packages:protocol', 'packages:scenario', 'packages:runner-cli', 'packages:test-mod'
+include 'packages:protocol', 'packages:scenario', 'packages:runner-cli', 'packages:fixture-mod'
 [agents: ['agent-client', 'agent-server'], loaders: ['fabric']].each { role, modules ->
     modules.each { module ->
         include "packages:${module}"
@@ -26,8 +26,8 @@ include 'packages:protocol', 'packages:scenario', 'packages:runner-cli', 'packag
 }
 
 def fabricVersions = ['1.14.4', '1.15.2', '1.16.5', '1.17.1', '1.18.2', '1.19.2', '1.20.1', '1.21.1']
-def bundledVersions = ['1.11.2', '1.12.2', '1.13.2'] + fabricVersions
-def forgeProject = { version -> nodes.forgeLoader(version) == Loader.FORGE ? 'forge' : 'neo' }
+def bundledVersions = ['1.10.2', '1.11.2', '1.12.2', '1.13.2'] + fabricVersions
+def forgeProject = { version -> nodes.forgeLoader(version) == Loader.FORGE ? 'forge' : 'neoforge' }
 bundledVersions.each { version ->
     def path = ":packages:${version}"
     def projects = [path + ':' + forgeProject(version)]
@@ -47,11 +47,11 @@ nodes {
     roleSource('server', 'packages/agents/agent-server/src')
     roleSource('fabric', 'packages/loaders/fabric/src')
     roleSource('forge', 'packages/loaders/forge/src')
-    roleSource('test-mod', 'packages/test-mod/src')
+    roleSource('fixture-mod', 'packages/fixture-mod/src')
     def mc = providers.gradleProperty('minecraft_version').get()
     node(mc, forgeLoader(mc), [':packages:agent-client': ['client'],
                                ':packages:agent-server': ['server'],
-                               ':packages:test-mod': ['test-mod']])
+                               ':packages:fixture-mod': ['fixture-mod']])
     node(mc, Loader.FABRIC, [':packages:fabric': ['client', 'server', 'fabric']])
     bundledVersions.each { version ->
         def family = forgeProject(version)
@@ -85,6 +85,7 @@ nodes {
     def forge113 = ['v1_13_2', 'v1_13_2_forge', 'v1_14_4_forge', 'v1_15_2_forge', 'v1_16_5_forge'] + game113
     def forge112 = ['v1_12_2', 'v1_12_2_forge'] + (forge113 - 'v1_21_1_glfw')
     def forge111 = forge112 - ['v1_21_1_advancements', 'v1_20_1_functions', 'v1_18_2_toasts']
+    modules('1.10.2', Loader.FORGE, ['v1_10_2', 'v1_11_2'] + forge111)
     modules('1.11.2', Loader.FORGE, ['v1_11_2'] + forge111)
     modules('1.12.2', Loader.FORGE, ['v1_12_2_longarray'] + forge112)
     modules('1.13.2', Loader.FORGE, forge113)
@@ -109,14 +110,16 @@ nodes {
     def fixtureVersions = ['1.17.1', '1.18.2', '1.19.2', '1.20.1']
     fixtureVersions.eachWithIndex { version, index ->
         def shared = fixtureVersions.drop(index).collect { 'v' + it.replace('.', '_') }
-        def variants = { loader -> shared.collectMany { [it + '_' + loader, it] } }
-        roleModules('test-mod', version, forgeLoader(version), variants('forge') + 'v1_21_1')
-        roleModules('test-mod', version, Loader.FABRIC, variants('fabric') + ['v1_21_1_fabric', 'v1_21_1'])
+        def variants = { loader -> shared.collectMany { [it + '_' + loader(it), it] } }
+        roleModules('fixture-mod', version, forgeLoader(version), variants { it == 'v1_20_1' ? 'neoforge' : 'forge' } + 'v1_21_1')
+        roleModules('fixture-mod', version, Loader.FABRIC, variants { 'fabric' } + ['v1_21_1_fabric', 'v1_21_1'])
     }
     ['SectionVisibility', 'ClientHud'].each { type ->
         compat("dev.mce2e.shared.${type}") { api ->
-            api.bindVersion('1.11.2', type == 'ClientHud' ? 'dev.mce2e.shared.v1_11_2.ClientHudImpl'
-                    : 'dev.mce2e.shared.v1_21_1.SectionVisibilityImpl')
+            ['1.10.2', '1.11.2'].each { version ->
+                api.bindVersion(version, type == 'ClientHud' ? 'dev.mce2e.shared.v1_11_2.ClientHudImpl'
+                        : 'dev.mce2e.shared.v1_21_1.SectionVisibilityImpl')
+            }
             ['1.12.2', '1.13.2'].each { version ->
                 api.bindVersion(version, type == 'ClientHud' ? 'dev.mce2e.shared.v1_13_2.ClientHudImpl'
                         : 'dev.mce2e.shared.v1_21_1.SectionVisibilityImpl')

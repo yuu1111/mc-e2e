@@ -1,0 +1,9 @@
+{
+  "name": "smithing19",
+  "server": "integrated",
+  "fixture": "packages/scenario/worlds/definitions/new-void.json",
+  "steps": [
+    {"action":"assertServer","target":"recipe","recipe":"minecraft:netherite_sword_smithing","input":{"width":2,"height":1,"stacks":[{"id":"minecraft:diamond_sword","components":{"minecraft:damage":37}},{"id":"minecraft:netherite_ingot"}]},"expect":{"truncated":false,"state":{"recipes":[{"matched":true,"assembled":{"id":"minecraft:netherite_sword","count":1,"components":{"minecraft:damage":37}}}]}}},
+    {"action":"assertServer","target":"recipe","recipe":"minecraft:netherite_sword_smithing","input":{"width":2,"height":1,"stacks":[{"id":"minecraft:netherite_ingot"},{"id":"minecraft:diamond_sword","components":{"minecraft:damage":37}}]},"expect":{"truncated":false,"state":{"recipes":[{"matched":false,"accepts":{"base":false,"addition":false},"assembled":null}]}}}
+  ]
+}

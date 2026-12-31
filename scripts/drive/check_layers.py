@@ -123,7 +123,7 @@ def run(mc, loader, java, jar):
     folder = ROOT / "artifacts/drive" / run_id
     print(loader, folder, flush=True)
     drive("start", "--headless", "--loader", loader, "--test-mod",
-          "--fixture", f"packages/scenario/fixtures/{fixture}.json")
+          "--fixture", f"packages/scenario/worlds/definitions/{fixture}.json")
     try:
         prepare(drive)
         for layer in stages:

@@ -12,7 +12,7 @@ import org.junit.jupiter.api.Test;
 class WorldFixtureParserTest {
     @Test
     void parsesNewNormalFixture() throws Exception {
-        WorldFixture fixture = WorldFixtureParser.parse(Path.of("fixtures/new-normal.json"));
+        WorldFixture fixture = WorldFixtureParser.parse(Path.of("worlds/definitions/new-normal.json"));
         assertEquals("new-normal", fixture.name());
         assertTrue(fixture.hudStabilize());
         assertEquals(WorldFixture.Source.NEW, fixture.source());
@@ -61,7 +61,7 @@ class WorldFixtureParserTest {
 
     @Test
     void parsesTemplateVoidFixture() throws Exception {
-        WorldFixture fixture = WorldFixtureParser.parse(Path.of("fixtures/template-void.json"));
+        WorldFixture fixture = WorldFixtureParser.parse(Path.of("worlds/definitions/template-void.json"));
         assertEquals(WorldFixture.Source.TEMPLATE, fixture.source());
         assertEquals("void", fixture.template());
         assertNull(fixture.generation());
@@ -72,7 +72,7 @@ class WorldFixtureParserTest {
 
     @Test
     void parsesNewVoidFixture() throws Exception {
-        WorldFixture fixture = WorldFixtureParser.parse(Path.of("fixtures/new-void.json"));
+        WorldFixture fixture = WorldFixtureParser.parse(Path.of("worlds/definitions/new-void.json"));
         assertEquals(WorldFixture.WorldType.VOID, fixture.generation().worldType());
         assertEquals(WorldFixture.GameMode.CREATIVE, fixture.generation().gameMode());
         assertFalse(fixture.generation().structures());

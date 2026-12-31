@@ -109,7 +109,7 @@ class DriveLifecycleTest {
 
     @Test
     void dedicatedDefaultsToGameplayBeforeLaunchingServer() throws IOException {
-        Path fixtures = Files.createDirectories(root.resolve("packages/scenario/fixtures"));
+        Path fixtures = Files.createDirectories(root.resolve("packages/scenario/worlds/definitions"));
         Files.writeString(fixtures.resolve("gameplay.json"), """
                 {"source":"new","worldName":"gameplay-test","generation":{
                   "seed":9527,"worldType":"flat","structures":false,"bonusChest":false,

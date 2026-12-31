@@ -7,6 +7,7 @@ def bridgeMixins = ['mce2e120.tick.mixins.json', 'mce2e120.server.mixins.json', 
 if (project.nodeForgeGradle) {
     multiverArtifacts.forgeMixin('mce2e120.refmap.json')
     jar { manifest.attributes('MixinConfigs': bridgeMixins.join(',')) }
+    if (nodeMinecraft == '1.10.2') jar.manifest.attributes('FMLAT': 'accesstransformer.cfg')
     directRoots = multiverArtifacts.forgeDevelopment(parent.layout.buildDirectory.dir('direct/' + loader).get(), bridgeMixins)
 } else if (forgeToolchain) {
     apply plugin: 'net.neoforged.moddev.legacyforge'
@@ -93,7 +94,7 @@ if (!project.nodeForgeGradle) ['client', 'server'].each { side ->
 
 apply from: rootProject.file('gradle/minecraft-launch.gradle')
 
-if (forgeToolchain || (project.nodeForgeGradle && !(nodeMinecraft in ['1.11.2', '1.12.2']))) {
+if (forgeToolchain || (project.nodeForgeGradle && !(nodeMinecraft in ['1.10.2', '1.11.2', '1.12.2']))) {
     def modClasses = (directRoots ?: sourceSets.main.output.files).collect { 'mce2e120%%' + it.absolutePath }.join(File.pathSeparator)
     def modFile = parent.layout.buildDirectory.file("direct/${loader}/mod-classes.txt")
     def recordMods = tasks.register('recordModClasses') {

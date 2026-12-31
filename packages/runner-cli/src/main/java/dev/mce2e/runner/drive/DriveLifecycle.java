@@ -47,7 +47,7 @@ final class DriveLifecycle {
             throw new FileAlreadyExistsException("drive session " + id);
         }
         if (dedicated && fixtureFile == null) {
-            fixtureFile = root.resolve("packages/scenario/fixtures/gameplay.json");
+            fixtureFile = root.resolve("packages/scenario/worlds/definitions/gameplay.json");
         }
         WorldFixture fixture = fixtureFile == null ? null : WorldFixtureParser.parse(fixtureFile);
         if (fixture != null) {

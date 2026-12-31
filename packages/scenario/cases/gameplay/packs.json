@@ -1,0 +1,22 @@
+{
+  "name": "packs",
+  "server": "integrated",
+  "fixture": "packages/scenario/worlds/definitions/packs.json",
+  "steps": [
+    {"action":"assertServer","target":"recipe","recipe":"mce2e:worn_pickaxe","input":{"width":1,"height":1,"stacks":[{"id":"minecraft:iron_pickaxe","components":{"minecraft:damage":200}}]},"expect":{"truncated":false,"state":{"recipes":[{"matched":true,"ingredients":[{"accepts":true}]}]}}},
+    {"action":"assertServer","target":"recipe","recipe":"mce2e:worn_pickaxe","input":{"width":1,"height":1,"stacks":[{"id":"minecraft:iron_pickaxe","components":{"minecraft:damage":199}}]},"expect":{"truncated":false,"state":{"recipes":[{"matched":false,"ingredients":[{"accepts":false}]}]}}},
+    {
+      "action": "waitForState",
+      "client": {
+        "inWorld": true,
+        "integratedServer": true
+      },
+      "server": {
+        "gameRules": {
+          "keep_inventory": "true"
+        }
+      },
+      "timeoutMs": 10000
+    }
+  ]
+}

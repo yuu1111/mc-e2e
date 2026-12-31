@@ -1,0 +1,14 @@
+{
+  "name": "mc1.21.1-dedicated",
+  "server": "dedicated",
+  "fixture": "packages/scenario/worlds/definitions/gameplay.json",
+  "steps": [
+    {"action":"waitForState","client":{"inWorld":true},"server":{"seed":1234567890}},
+    {"action":"observe","target":"block","x":2,"y":100,"z":4,"expect":{"block":"minecraft:lever"}},
+    {"action":"command","command":"setblock 0 100 2 minecraft:gold_block"},
+    {"action":"observe","target":"block","x":0,"y":100,"z":2,"expect":{"block":"minecraft:gold_block"}},
+    {"action":"markEvents","side":"server"},
+    {"action":"command","command":"execute as @p positioned 16 100 16 run test run mce2e121.sandfalls"},
+    {"action":"waitForEvent","side":"server","type":"gametest","expect":{"test":"mce2e121.sandfalls","passed":true},"timeoutMs":15000}
+  ]
+}

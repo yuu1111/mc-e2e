@@ -48,13 +48,11 @@ class RepositoryContractTest {
             assertEquals(System.getProperty("mce2e." + mc + ".fabric"), catalog.getProperty(mc + ".fabricApi"));
             versions.add(mc);
         }
-        assertNull(System.getProperty("mce2e.1.11.2.fabric"));
-        assertNull(catalog.getProperty("1.11.2.fabricApi"));
-        assertNull(System.getProperty("mce2e.1.12.2.fabric"));
-        assertNull(catalog.getProperty("1.12.2.fabricApi"));
-        assertNull(System.getProperty("mce2e.1.13.2.fabric"));
-        assertNull(catalog.getProperty("1.13.2.fabricApi"));
-        assertEquals(java.util.Set.of(properties.getProperty("minecraft_version"), "1.21.1", "1.20.1", "1.19.2", "1.18.2", "1.17.1", "1.16.5", "1.15.2", "1.14.4", "1.13.2", "1.12.2", "1.11.2"), versions);
+        for (String version : java.util.List.of("1.10.2", "1.11.2", "1.12.2", "1.13.2")) {
+            assertNull(System.getProperty("mce2e." + version + ".fabric"));
+            assertNull(catalog.getProperty(version + ".fabricApi"));
+        }
+        assertEquals(java.util.Set.of(properties.getProperty("minecraft_version"), "1.21.1", "1.20.1", "1.19.2", "1.18.2", "1.17.1", "1.16.5", "1.15.2", "1.14.4", "1.13.2", "1.12.2", "1.11.2", "1.10.2"), versions);
     }
 
     @Test
@@ -68,7 +66,7 @@ class RepositoryContractTest {
     void jeiExampleChecksRecipeInputsAndOutputBeforeLookingUpUses() throws IOException {
         var backgrounds = new java.util.ArrayList<String>();
         for (var step : JsonParser.parseString(read(ROOT.resolve(
-                "packages/scenario/examples/mods/jei-mekanism-integrated.json"))).getAsJsonObject().getAsJsonArray("steps")) {
+                "packages/scenario/cases/mods/jei-mekanism-integrated.json"))).getAsJsonObject().getAsJsonArray("steps")) {
             var action = step.getAsJsonObject();
             if (action.has("key") && action.get("key").getAsString().equals("u")) break;
             if (action.has("background")) backgrounds.add(action.get("background").getAsString());
@@ -77,34 +75,55 @@ class RepositoryContractTest {
     }
 
     @Test
-    void examplesResolveSuiteMembersAndWorldFixtures() throws IOException {
-        Path examples = ROOT.resolve("packages/scenario/examples");
-        Path fixtures = ROOT.resolve("packages/scenario/fixtures");
-        try (var files = Files.walk(examples)) {
+    void suitesResolveCasesAndWorldDefinitions() throws IOException {
+        Path cases = ROOT.resolve("packages/scenario/cases");
+        Path definitions = ROOT.resolve("packages/scenario/worlds/definitions");
+        try (var files = Files.list(ROOT.resolve("packages/scenario/suites"))) {
             for (Path file : files.filter(p -> p.toString().endsWith(".json")).toList()) {
-                var json = JsonParser.parseString(read(file)).getAsJsonObject();
-                if (json.has("scenarios")) {
-                    for (var entry : json.getAsJsonArray("scenarios")) {
-                        Path member = ROOT.resolve(entry.getAsString()).normalize();
-                        assertTrue(member.startsWith(examples), file.toString());
-                        ScenarioParser.parse(member);
+                var suite = JsonParser.parseString(read(file)).getAsJsonObject();
+                for (var entry : suite.getAsJsonArray("scenarios")) {
+                    Path member = ROOT.resolve(entry.getAsString()).normalize();
+                    assertTrue(member.startsWith(cases) && Files.isRegularFile(member), member.toString());
+                }
+            }
+        }
+        try (var files = Files.walk(cases)) {
+            for (Path file : files.filter(p -> p.toString().endsWith(".json")).toList()) {
+                String reference = ScenarioParser.parse(file).fixture();
+                if (reference == null) continue;
+                Path definition = ROOT.resolve(reference).normalize();
+                assertTrue(definition.startsWith(definitions) && Files.isRegularFile(definition), reference);
+            }
+        }
+    }
+
+    @Test
+    void worldDefinitionsResolvePacksAndTemplates() throws IOException {
+        Path worlds = ROOT.resolve("packages/scenario/worlds");
+        try (var files = Files.list(worlds.resolve("definitions"))) {
+            for (Path file : files.filter(p -> p.toString().endsWith(".json")).toList()) {
+                var world = WorldFixtureParser.parse(file);
+                if (world.template() != null) {
+                    Path save = worlds.resolve("templates").resolve(world.template()).normalize();
+                    assertTrue(save.startsWith(worlds.resolve("templates")) && Files.isRegularFile(save.resolve("level.dat")), file.toString());
+                }
+                var runtime = world.runtime();
+                if (runtime == null) continue;
+                for (var paths : java.util.List.of(runtime.dataPacks(), runtime.resourcePacks())) {
+                    for (String path : paths) {
+                        Path pack = ROOT.resolve(path).normalize();
+                        assertTrue(pack.startsWith(worlds.resolve("packs")) && Files.isRegularFile(pack.resolve("pack.mcmeta")), path);
                     }
-                } else {
-                    String reference = ScenarioParser.parse(file).fixture();
-                    if (reference == null) continue;
-                    Path fixture = ROOT.resolve(reference).normalize();
-                    assertTrue(fixture.startsWith(fixtures), file.toString());
-                    WorldFixtureParser.parse(fixture);
                 }
             }
         }
     }
 
     @Test
-    void exampleScreenshotsHaveNoMissingOrUnusedBaselines() throws IOException {
-        Path examples = ROOT.resolve("packages/scenario/examples");
+    void caseScreenshotsHaveNoMissingOrUnusedBaselines() throws IOException {
+        Path cases = ROOT.resolve("packages/scenario/cases");
         var used = new java.util.TreeSet<Path>();
-        try (var scenarios = Files.walk(examples)) {
+        try (var scenarios = Files.walk(cases)) {
             for (Path file : scenarios.filter(p -> p.toString().endsWith(".json")).toList()) {
                 var json = JsonParser.parseString(read(file));
                 if (!json.isJsonObject() || !json.getAsJsonObject().has("steps")) continue;
@@ -115,7 +134,7 @@ class RepositoryContractTest {
                 }
             }
         }
-        try (var files = Files.walk(examples)) {
+        try (var files = Files.walk(cases)) {
             var present = files.filter(p -> p.toString().endsWith(".png")).collect(Collectors.toSet());
             assertEquals(used, present);
         }

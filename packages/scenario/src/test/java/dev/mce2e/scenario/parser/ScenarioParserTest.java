@@ -53,9 +53,9 @@ class ScenarioParserTest {
 
     @Test
     void parsesFixtureSampleScenario() throws Exception {
-        Scenario scenario = ScenarioParser.parse(Path.of("examples/smoke/title-smoke.json"));
+        Scenario scenario = ScenarioParser.parse(Path.of("cases/smoke/title-smoke.json"));
         assertEquals("title-smoke", scenario.name());
-        assertEquals("packages/scenario/fixtures/new-normal.json", scenario.fixture());
+        assertEquals("packages/scenario/worlds/definitions/new-normal.json", scenario.fixture());
         assertEquals(java.util.List.of("waitForState", "assertEvent", "observe", "expectScreenshot"),
                 scenario.steps().stream().map(ScenarioStep::action).toList());
         assertEquals(Scenario.ServerMode.INTEGRATED, scenario.serverMode());
@@ -71,9 +71,9 @@ class ScenarioParserTest {
 
     @Test
     void parsesDedicatedServerMode() throws Exception {
-        Scenario scenario = ScenarioParser.parse(Path.of("examples/smoke/dedicated-title-smoke.json"));
+        Scenario scenario = ScenarioParser.parse(Path.of("cases/smoke/dedicated-title-smoke.json"));
         assertEquals(Scenario.ServerMode.DEDICATED, scenario.serverMode());
-        assertEquals("packages/scenario/fixtures/new-normal.json", scenario.fixture());
+        assertEquals("packages/scenario/worlds/definitions/new-normal.json", scenario.fixture());
     }
 
     @Test
@@ -85,7 +85,7 @@ class ScenarioParserTest {
 
     @Test
     void parsesTitleScreenScenario() throws Exception {
-        Scenario scenario = ScenarioParser.parse(Path.of("examples/smoke/title-screen.json"));
+        Scenario scenario = ScenarioParser.parse(Path.of("cases/smoke/title-screen.json"));
         assertNull(scenario.fixture());
         assertEquals(4, scenario.steps().size());
         assertInstanceOf(ScenarioStep.WaitForScreen.class, scenario.steps().get(0));
@@ -98,7 +98,7 @@ class ScenarioParserTest {
 
     @Test
     void machineScenariosRequireExplicitDragTargetAndTickCounter() throws Exception {
-        var scenario = ScenarioParser.parse(Path.of("examples/test-mod/machine-dedicated.json"));
+        var scenario = ScenarioParser.parse(Path.of("cases/fixture-mod/machine-dedicated.json"));
         assertEquals(Scenario.ServerMode.DEDICATED, scenario.serverMode());
         assertThrows(ScenarioFormatException.class, () -> ScenarioParser.parse("""
                 {"steps":[{"action":"operate","id":"slot","op":"drag"}]}
@@ -248,8 +248,8 @@ class ScenarioParserTest {
 
     @Test
     void snapshotDirectoryIsAdjacentToScenario() {
-        Path snapshotDir = ScenarioParser.snapshotDirectory(Path.of("packages/scenario/examples/smoke/title-smoke.json"));
+        Path snapshotDir = ScenarioParser.snapshotDirectory(Path.of("packages/scenario/cases/smoke/title-smoke.json"));
         assertEquals("title-smoke-snapshots", snapshotDir.getFileName().toString());
-        assertEquals(Path.of("packages/scenario/examples/smoke").toAbsolutePath().normalize(), snapshotDir.getParent());
+        assertEquals(Path.of("packages/scenario/cases/smoke").toAbsolutePath().normalize(), snapshotDir.getParent());
     }
 }

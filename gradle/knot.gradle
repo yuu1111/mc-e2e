@@ -17,7 +17,7 @@ tasks.named('compileTestJava') {
     source rootProject.file('packages/agents/agent-server/src/main/java/dev/mce2e/v1_20_1/game/server/RecipeInputType.java')
 }
 sourceSets.create('testMod') { compileClasspath += sourceSets.main.compileClasspath }
-multiverArtifacts.sources('testMod', 'test-mod')
+multiverArtifacts.sources('testMod', 'fixture-mod')
 tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
 test {
     useJUnitPlatform()
