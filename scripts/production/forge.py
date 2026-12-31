@@ -7,7 +7,7 @@ from collections import deque
 from pathlib import Path
 from zipfile import ZipFile
 
-from . import releases
+from . import forge1112, releases
 from .common import (
     client_artifacts,
     fetch,
@@ -22,6 +22,8 @@ MIXIN_TWEAKER = "org.spongepowered.asm.launch.MixinTweaker"
 
 
 def service_classpath(release: Release) -> list[str]:
+    if release.minecraft == "1.11.2":
+        return forge1112.launcher_classpath()
     names = VERSIONS.get(f"{release.minecraft}.forgeServices")
     if not names:
         return []
@@ -137,6 +139,13 @@ def install(java: Path, release: Release, root: Path, side: str = "client") -> N
 
 def prepare_forge_server(java: Path, system: str, release: Release) -> None:
     root = release.root(release.forge_loader)
+    if release.minecraft == "1.11.2":
+        _, launcher, server = forge1112.install(forge_installer(root, release), release, root, "server",
+                                                game_manifest(root, release))
+        cp = os.pathsep.join([launcher.as_posix(), *service_classpath(release), server.as_posix()])
+        write_server(root, [*forge1112.jvm_args(root, "SERVER"), "-cp", cp, VERSIONS["1.11.2.forgeServerMain"],
+                            "--tweakClass", forge1112.TWEAKER], release)
+        return
     libraries = root / "server/libraries"
     platform_args = "win_args.txt" if system == "windows" else "unix_args.txt"
     neo = libraries / release.group_path / release.forge_artifact / release.forge_version
@@ -205,13 +214,14 @@ def prepare_forge_server(java: Path, system: str, release: Release) -> None:
     write_server(root, args, release)
 
 
-def launchwrapper_client(root: Path, system: str, release: Release, loader: dict, base: dict, jar: Path) -> None:
+def launchwrapper_client(root: Path, system: str, release: Release, loader: dict, base: dict, jar: Path,
+                         universal: Path | None = None) -> None:
     libraries = root / "client/libraries"
     natives = root / "client/natives" / system
     # LaunchWrapper must not see both Forge and vanilla versions of Log4j.
     overridden = {lib["name"].rsplit(":", 1)[0] for lib in loader["libraries"]}
     vanilla = [lib for lib in base["libraries"] if lib["name"].rsplit(":", 1)[0] not in overridden]
-    paths = []
+    paths = [universal.as_posix()] if universal else []
     for lib in loader["libraries"] + vanilla:
         classifier = lib.get("natives", {}).get(system)
         for artifact in client_artifacts([lib], system):
@@ -229,13 +239,20 @@ def launchwrapper_client(root: Path, system: str, release: Release, loader: dict
     paths.extend(service_classpath(release))
     args = loader["minecraftArguments"].split()
     tweaker = args[args.index("--tweakClass") + 1]
+    mixin = forge1112.TWEAKER if release.minecraft == "1.11.2" else MIXIN_TWEAKER
+    jvm = forge1112.jvm_args(root, "CLIENT") if release.minecraft == "1.11.2" else []
     loader["arguments"] = {"versionType": args[args.index("--versionType") + 1],
-                           "game": ["--userType", "legacy", "--tweakClass", tweaker, "--tweakClass", MIXIN_TWEAKER]}
-    write_launch(root, base["assetIndex"], loader, paths, jar, [], release.forge_profile, release, natives.as_posix())
+                           "game": ["--userType", "legacy", "--tweakClass", tweaker, "--tweakClass", mixin]}
+    write_launch(root, base["assetIndex"], loader, paths, jar, jvm, release.forge_profile, release, natives.as_posix())
 
 
 def prepare_forge_client(java: Path, system: str, release: Release) -> None:
     root = release.root(release.forge_loader)
+    if release.minecraft == "1.11.2":
+        base = game_manifest(root, release)
+        loader, universal, jar = forge1112.install(forge_installer(root, release), release, root, "client", base)
+        launchwrapper_client(root, system, release, loader, base, jar, universal)
+        return
     client = root / "client"
     libraries = client / "libraries"
     neo = release.forge_profile

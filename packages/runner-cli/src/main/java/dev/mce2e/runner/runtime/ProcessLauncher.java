@@ -229,7 +229,7 @@ public final class ProcessLauncher {
 
     private static ProcessBuilder productionProcess(Path args, Path directory) throws IOException {
         ProcessBuilder builder = javaProcess(args, directory);
-        if (GameRuntime.selected() == GameRuntime.MC112) {
+        if (GameRuntime.selected().launchWrapper()) {
             legacyMixins(builder, directory.resolve("mods"));
         }
         return builder;

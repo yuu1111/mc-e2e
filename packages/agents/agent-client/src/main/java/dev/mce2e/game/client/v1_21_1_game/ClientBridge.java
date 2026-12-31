@@ -129,7 +129,7 @@ public final class ClientBridge {
                     : Map.of("success", true, "semantic", node.semantic(), "path", node.path());
         }));
         server.register("POST", "/click", request -> mainThread.call(() -> {
-            if (request.has("id") && request.size() == 1) {
+            if (request.has("id") && request.entrySet().size() == 1) {
                 Screen screen = currentScreen();
                 Api.UiNode node = ClientUiTree.semantic(screen, requiredString(request, "id"));
                 if (node != null && node.path().startsWith("virtual/")) {

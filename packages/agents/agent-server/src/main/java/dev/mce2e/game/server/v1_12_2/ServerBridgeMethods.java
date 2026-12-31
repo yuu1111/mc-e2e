@@ -84,9 +84,12 @@ class ServerBridgeMethods {
         }
     }
 
-    private static boolean movePlayer(ServerPlayer player, ServerLevel level, double x, double y, double z, float yaw, float pitch) {
-        BlockPos target = blockPosition(x, y, z);
+    private static void loadDestination(ServerLevel level, BlockPos target) {
         level.getChunk(target.getX() >> 4, target.getZ() >> 4);
+    }
+
+    private static boolean movePlayer(ServerPlayer player, ServerLevel level, double x, double y, double z, float yaw, float pitch) {
+        loadDestination(level, blockPosition(x, y, z));
         if (player.getServerWorld() != level) {
             level.getMinecraftServer().getPlayerList().transferPlayerToDimension(player, level.provider.getDimension(), level.getDefaultTeleporter());
         }

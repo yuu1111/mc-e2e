@@ -1,4 +1,4 @@
-package dev.mce2e.game.client.v1_18_2;
+package dev.mce2e.game.client.v1_18_2_toasts;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;

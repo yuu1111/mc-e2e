@@ -45,7 +45,7 @@ public final class FrameControl {
     private static CompletableFuture<Map<String, Object>> submit(JsonObject request) {
         JsonElement op = request.get("op");
         if (op == null || !op.isJsonPrimitive() || !op.getAsJsonPrimitive().isString()
-                || request.size() != (request.has("autoResumeMs") ? 2 : 1)
+                || request.entrySet().size() != (request.has("autoResumeMs") ? 2 : 1)
                 || (request.has("autoResumeMs") && !op.getAsString().equals("pause"))) {
             throw BridgeException.badRequest(Protocol.INVALID_REQUEST, "Expected frame op; autoResumeMs only applies to pause");
         }

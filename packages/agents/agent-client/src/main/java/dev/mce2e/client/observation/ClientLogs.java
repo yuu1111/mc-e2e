@@ -38,6 +38,10 @@ public final class ClientLogs {
         return StreamHolder.LOGS;
     }
 
+    private static long timestamp(LogEvent event) {
+        return event.getTimeMillis();
+    }
+
     private static final class StreamHolder {
         private static final GameEvents.Logs LOGS = install();
 
@@ -50,7 +54,7 @@ public final class ClientLogs {
             AbstractAppender appender = new AbstractAppender("mc-e2e-log-stream", null, null, true) {
                 @Override
                 public void append(LogEvent event) {
-                    logs.record(event.getTimeMillis(), safe(event.getLevel().name()),
+                    logs.record(timestamp(event), safe(event.getLevel().name()),
                             safe(String.valueOf(event.getLoggerName())), safe(String.valueOf(event.getMessage().getFormattedMessage())));
                 }
             };

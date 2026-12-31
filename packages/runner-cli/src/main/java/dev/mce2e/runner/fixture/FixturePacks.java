@@ -18,7 +18,7 @@ final class FixturePacks {
     private FixturePacks() {}
 
     static List<String> ids(List<String> paths) {
-        String prefix = GameRuntime.selected() == GameRuntime.MC112 ? "" : "file/";
+        String prefix = GameRuntime.selected().launchWrapper() ? "" : "file/";
         return paths.stream().map(path -> prefix + Path.of(path).getFileName()).toList();
     }
 

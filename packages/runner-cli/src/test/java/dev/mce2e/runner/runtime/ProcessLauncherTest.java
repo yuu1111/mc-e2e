@@ -44,7 +44,7 @@ class ProcessLauncherTest {
 
     @Test
     void legacyForgeOnlyVersionsRejectOtherLoaders() {
-        for (String version : List.of("1.12.2", "1.13.2")) {
+        for (String version : List.of("1.11.2", "1.12.2", "1.13.2")) {
             var runtime = GameRuntime.fromEnvironment(Map.of("MCE2E_MINECRAFT", version));
             assertEquals(RunnerOptions.Loader.FORGE, runtime.defaultLoader());
             runtime.validateLoader(RunnerOptions.Loader.FORGE);
@@ -92,7 +92,7 @@ class ProcessLauncherTest {
         Path java = Files.createDirectories(tempDir.resolve("bin")).resolve(ProcessLauncher.isWindows() ? "java.exe" : "java");
         Files.createFile(java);
         if (!ProcessLauncher.isWindows()) assertTrue(java.toFile().setExecutable(true));
-        for (var game : Map.of(GameRuntime.MC112, 8, GameRuntime.MC113, 8, GameRuntime.MC114, 8, GameRuntime.MC115, 8,
+        for (var game : Map.of(GameRuntime.MC111, 8, GameRuntime.MC112, 8, GameRuntime.MC113, 8, GameRuntime.MC114, 8, GameRuntime.MC115, 8,
                 GameRuntime.MC116, 8, GameRuntime.MC117, 16, GameRuntime.MC118, 17, GameRuntime.MC121, 21).entrySet()) {
             GameRuntime runtime = game.getKey();
             int version = game.getValue();

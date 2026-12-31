@@ -17,14 +17,14 @@ def check_sample(profile, loader, mc):
     access = {"neoforge": "NeoForge AT", "forge": "Forge AT", "fabric": "Fabric AW"}[loader]
     log = profile / "client-gradle.log"
     lines = log.read_text(encoding="utf-8", errors="replace").splitlines()
-    target = "ResourceLocation" if mc in ("1.12.2", "1.13.2", "1.14.4", "1.15.2") else "ResourceKey"
+    target = "ResourceLocation" if mc in ("1.11.2", "1.12.2", "1.13.2", "1.14.4", "1.15.2") else "ResourceKey"
     markers = [f"hello_multiver {target} Mixin applied", f"hello_multiver {access} applied: hello_multiver:example"]
-    if mc == "1.12.2":
+    if mc in ("1.11.2", "1.12.2"):
         markers.append(f"hello_multiver lang applied: Hello from Minecraft {mc}!")
     for marker in markers:
         if not any(line.endswith(marker) for line in lines):
             raise ValueError(f"{log}: missing {marker}")
-    if mc == "1.12.2":
+    if mc in ("1.11.2", "1.12.2"):
         return
     lang = profile / "client/generated-sample/assets/hello_multiver/lang/en_us.json"
     data = json.loads(lang.read_bytes())
@@ -39,7 +39,7 @@ def run_sample(client, env, loader, run_id):
     with tempfile.TemporaryDirectory() as mods:
         shutil.copyfile(sample, Path(mods, sample.name))
         sample_env = dict(env, MCE2E_MODS_DIR=mods)
-        if mc != "1.12.2":
+        if mc not in ("1.11.2", "1.12.2"):
             sample_env["JAVA_TOOL_OPTIONS"] = "-Dhello_multiver.datagen=generated-sample"
         subprocess.run([*client, "--scenario", "packages/scenario/examples/smoke/title-screen.json",
                         "--run-id", run_id], env=sample_env, check=True)
@@ -71,7 +71,7 @@ def run_pair(release, loader, runner):
         env["LIBGL_ALWAYS_SOFTWARE"] = "true"
         name = "mc1.17.1-1.20.1-dedicated" if classic else "mc1.21.1-dedicated"
         if not release.game_test:
-            name = "mc1.12.2-dedicated" if mc == "1.12.2" else "mc1.16.5-dedicated"
+            name = f"mc{mc}-dedicated" if mc in ("1.11.2", "1.12.2") else "mc1.16.5-dedicated"
             print(f"{mc} {loader}: GameTest unsupported; verifying sand fall on a dedicated server", flush=True)
         scenario = f"examples/smoke/{name}"
     else:

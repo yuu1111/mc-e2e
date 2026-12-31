@@ -26,7 +26,7 @@ include 'packages:protocol', 'packages:scenario', 'packages:runner-cli', 'packag
 }
 
 def fabricVersions = ['1.14.4', '1.15.2', '1.16.5', '1.17.1', '1.18.2', '1.19.2', '1.20.1', '1.21.1']
-def bundledVersions = ['1.12.2', '1.13.2'] + fabricVersions
+def bundledVersions = ['1.11.2', '1.12.2', '1.13.2'] + fabricVersions
 def forgeProject = { version -> nodes.forgeLoader(version) == Loader.FORGE ? 'forge' : 'neo' }
 bundledVersions.each { version ->
     def path = ":packages:${version}"
@@ -59,12 +59,12 @@ nodes {
             node(version, Loader.FABRIC, [(":packages:${version}:fabric".toString()): ['client', 'server', 'fabric']])
         }
     }
-    def game = ['v1_21_1_game', 'v1_21_1_glfw', 'v1_21_1']
+    def game = ['v1_21_1_advancements', 'v1_21_1_game', 'v1_21_1_glfw', 'v1_21_1']
     def log = ['v1_21_1_log']
     def connect = ['v1_20_1_connect']
-    def game120 = ['v1_20_1', 'v1_20_1_chunkmap'] + game
+    def game120 = ['v1_20_1', 'v1_20_1_functions', 'v1_20_1_chunkmap'] + game
     def game119 = ['v1_19_2', 'v1_19_2_connect'] + game120 + connect
-    def game118 = ['v1_18_2'] + game119
+    def game118 = ['v1_18_2', 'v1_18_2_toasts'] + game119
     def game117 = ['v1_17_1', 'v1_17_1_chunktick'] + game118
     def game116 = ['v1_16_5'] + game117
     def game115 = ['v1_15_2'] + game116
@@ -82,7 +82,10 @@ nodes {
     game118 += tests118 + access119
     game117 += ['v1_17_1_tests'] + tests118 + access117
     def forge113 = ['v1_13_2', 'v1_13_2_forge', 'v1_14_4_forge', 'v1_15_2_forge', 'v1_16_5_forge'] + game113
-    modules('1.12.2', Loader.FORGE, ['v1_12_2', 'v1_12_2_forge'] + (forge113 - 'v1_21_1_glfw'))
+    def forge112 = ['v1_12_2', 'v1_12_2_forge'] + (forge113 - 'v1_21_1_glfw')
+    def forge111 = forge112 - ['v1_21_1_advancements', 'v1_20_1_functions', 'v1_18_2_toasts']
+    modules('1.11.2', Loader.FORGE, ['v1_11_2'] + forge111)
+    modules('1.12.2', Loader.FORGE, ['v1_12_2_longarray'] + forge112)
     modules('1.13.2', Loader.FORGE, forge113)
     modules('1.14.4', Loader.FORGE, ['v1_14_4_forge', 'v1_15_2_forge', 'v1_16_5_forge'] + game114)
     modules('1.14.4', Loader.FABRIC, ['v1_14_4_fabric'] + game114)
@@ -104,6 +107,8 @@ nodes {
     modules(mc, Loader.FABRIC, ['v26_4_1_fabric', 'v26_4_1'] + log)
     ['SectionVisibility', 'ClientHud'].each { type ->
         compat("dev.mce2e.shared.${type}") { api ->
+            api.bindVersion('1.11.2', type == 'ClientHud' ? 'dev.mce2e.shared.v1_11_2.ClientHudImpl'
+                    : 'dev.mce2e.shared.v1_21_1.SectionVisibilityImpl')
             ['1.12.2', '1.13.2'].each { version ->
                 api.bindVersion(version, type == 'ClientHud' ? 'dev.mce2e.shared.v1_13_2.ClientHudImpl'
                         : 'dev.mce2e.shared.v1_21_1.SectionVisibilityImpl')

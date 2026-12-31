@@ -7,7 +7,7 @@ on:
       track:
         type: choice
         default: all
-        options: [all, "26.4.1+1.21.1", "1.20.1", "1.19.2", "1.18.2", "1.17.1", "1.16.5", "1.15.2", "1.14.4", "1.13.2", "1.12.2"]
+        options: [all, "26.4.1+1.21.1", "1.20.1", "1.19.2", "1.18.2", "1.17.1", "1.16.5", "1.15.2", "1.14.4", "1.13.2", "1.12.2", "1.11.2"]
 
 permissions:
   contents: read
@@ -15,11 +15,11 @@ permissions:
 jobs:
   linux:
     runs-on: ubuntu-24.04
-    timeout-minutes: ${{ (matrix.track == '1.18.2' || matrix.track == '1.17.1' || matrix.track == '1.16.5' || matrix.track == '1.15.2' || matrix.track == '1.14.4' || matrix.track == '1.13.2' || matrix.track == '1.12.2') && 60 || 45 }}
+    timeout-minutes: ${{ (matrix.track == '1.18.2' || matrix.track == '1.17.1' || matrix.track == '1.16.5' || matrix.track == '1.15.2' || matrix.track == '1.14.4' || matrix.track == '1.13.2' || matrix.track == '1.12.2' || matrix.track == '1.11.2') && 60 || 45 }}
     strategy:
       fail-fast: false
       matrix:
-        track: ${{ fromJSON(github.event_name != 'workflow_dispatch' && '["smoke"]' || inputs.track == 'all' && '["26.4.1+1.21.1","1.20.1","1.19.2","1.18.2","1.17.1","1.16.5","1.15.2","1.14.4","1.13.2","1.12.2"]' || format('[{0}]', toJSON(inputs.track))) }}
+        track: ${{ fromJSON(github.event_name != 'workflow_dispatch' && '["smoke"]' || inputs.track == 'all' && '["26.4.1+1.21.1","1.20.1","1.19.2","1.18.2","1.17.1","1.16.5","1.15.2","1.14.4","1.13.2","1.12.2","1.11.2"]' || format('[{0}]', toJSON(inputs.track))) }}
     env:
       ORG_GRADLE_PROJECT_multiverRoot: ${{ github.workspace }}/build/mc-multiver
     steps:
@@ -29,7 +29,7 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
           repository: yuu1111/mc-multiver
-          ref: 30c99bbb177c4fa3dc87dac0bc03f8ae3fd86764
+          ref: d3de4994e8d32ad14c8dea74909352b99ba130bd
           path: build/mc-multiver
           persist-credentials: false
       - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961

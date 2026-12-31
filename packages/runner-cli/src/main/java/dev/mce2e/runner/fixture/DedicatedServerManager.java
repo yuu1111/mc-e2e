@@ -57,7 +57,7 @@ public final class DedicatedServerManager {
             lines.add("generator-settings=" + generatorSettings(worldType, runtime));
             lines.add("generate-structures=" + generation.structures());
         }
-        if (runtime == GameRuntime.MC112 || runtime == GameRuntime.MC113) {
+        if (runtime.launchWrapper() || runtime == GameRuntime.MC113) {
             lines.add("gamemode=" + switch (gameMode) {
                 case SURVIVAL, HARDCORE -> 0;
                 case CREATIVE -> 1;
@@ -114,7 +114,7 @@ public final class DedicatedServerManager {
     }
 
     private static String levelType(WorldFixture.WorldType worldType, GameRuntime runtime) {
-        if (runtime == GameRuntime.MC112 || runtime == GameRuntime.MC113 || runtime == GameRuntime.MC114 || runtime == GameRuntime.MC115
+        if (runtime.launchWrapper() || runtime == GameRuntime.MC113 || runtime == GameRuntime.MC114 || runtime == GameRuntime.MC115
                 || runtime == GameRuntime.MC116 || runtime == GameRuntime.MC117) {
             return switch (worldType) {
                 case NORMAL -> "default";
@@ -132,7 +132,7 @@ public final class DedicatedServerManager {
     }
 
     private static String generatorSettings(WorldFixture.WorldType worldType, GameRuntime runtime) {
-        if (runtime == GameRuntime.MC112) {
+        if (runtime.launchWrapper()) {
             return switch (worldType) {
                 case FLAT -> "3;minecraft:bedrock,2*minecraft:dirt,minecraft:grass;1;";
                 case VOID -> "3;minecraft:air;127;";

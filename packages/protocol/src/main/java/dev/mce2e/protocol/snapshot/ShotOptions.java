@@ -26,7 +26,7 @@ public record ShotOptions(String stage, Rect region) {
             return new ShotOptions(stage, null);
         }
         if (!request.get("region").isJsonObject()
-                || request.getAsJsonObject("region").size() != 4
+                || request.getAsJsonObject("region").entrySet().size() != 4
                 || !List.of("x", "y", "width", "height").stream().allMatch(request.getAsJsonObject("region")::has)) {
             throw new IllegalArgumentException("region requires x, y, width, height");
         }

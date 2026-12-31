@@ -19,7 +19,8 @@ public enum GameRuntime {
     MC115("1.15.2", 8, RunnerOptions.Loader.FORGE, false),
     MC114("1.14.4", 8, RunnerOptions.Loader.FORGE, false),
     MC113("1.13.2", 8, RunnerOptions.Loader.FORGE, false),
-    MC112("1.12.2", 8, RunnerOptions.Loader.FORGE, false);
+    MC112("1.12.2", 8, RunnerOptions.Loader.FORGE, false),
+    MC111("1.11.2", 8, RunnerOptions.Loader.FORGE, false);
 
     final String minecraft;
     private final int javaVersion;
@@ -55,7 +56,7 @@ public enum GameRuntime {
                 return runtime;
             }
         }
-        throw new IllegalArgumentException("Expected MCE2E_MINECRAFT=26.4.1, 1.21.1, 1.20.1, 1.19.2, 1.18.2, 1.17.1, 1.16.5, 1.15.2, 1.14.4, 1.13.2 or 1.12.2");
+        throw new IllegalArgumentException("Expected MCE2E_MINECRAFT=26.4.1, 1.21.1, 1.20.1, 1.19.2, 1.18.2, 1.17.1, 1.16.5, 1.15.2, 1.14.4, 1.13.2, 1.12.2 or 1.11.2");
     }
 
     RunnerOptions.Loader defaultLoader() {
@@ -66,8 +67,12 @@ public enum GameRuntime {
         return nativeQuickPlay;
     }
 
+    public boolean launchWrapper() {
+        return this == MC111 || this == MC112;
+    }
+
     boolean usesModClasses(RunnerOptions.Loader loader) {
-        return (this != MC112 && loader == RunnerOptions.Loader.FORGE)
+        return (!launchWrapper() && loader == RunnerOptions.Loader.FORGE)
                 || (this == MC120 && loader == RunnerOptions.Loader.NEOFORGE);
     }
 
@@ -76,7 +81,7 @@ public enum GameRuntime {
     }
 
     void validateLoader(RunnerOptions.Loader loader) {
-        boolean forgeOnly = this == MC112 || this == MC113;
+        boolean forgeOnly = launchWrapper() || this == MC113;
         if (loader != defaultLoader() && (forgeOnly || loader != RunnerOptions.Loader.FABRIC)) {
             throw new IllegalArgumentException("Minecraft " + minecraft + " requires --loader "
                     + defaultLoader().name().toLowerCase(Locale.ROOT) + (forgeOnly ? "" : " or fabric"));

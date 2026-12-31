@@ -20,6 +20,20 @@ class BuildFreshnessTest {
     Path root;
 
     @Test
+    void mc1112UsesOnlyArgumentFilesForDirectLaunch() throws IOException {
+        String target = "1.11.2/forge";
+        String path = "build/packages/1.11.2/direct/forge/";
+        String args = "-classpath\n\"classes\"\n";
+        write(path + "client.args", args);
+        Path server = write(path + "server.args", args);
+        BuildFreshness.main(new String[] {root.toString(), target, root.resolve(path + "inputs.sha256").toString()});
+        write(path + "mod-classes.txt", "unused");
+        assertEquals("", warnings(target));
+        Files.writeString(server, args + "--nogui\n");
+        assertStale(target);
+    }
+
+    @Test
     void mc1171TracksModClassesForForgeAndLaunchConfigForFabric() throws IOException {
         for (String loader : new String[] {"forge", "fabric"}) {
             String target = "1.17.1/" + loader;

@@ -2,7 +2,6 @@ package dev.mce2e.game.server.v1_21_1_game;
 
 import dev.mce2e.protocol.GameEvents;
 import java.util.Map;
-import net.minecraft.advancements.AdvancementHolder;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.damagesource.DamageSource;
@@ -52,12 +51,6 @@ public final class ServerEventSink {
                 "player", player.getScoreboardName(),
                 "item", ServerBridge.itemKey(item).toString(),
                 "count", count));
-    }
-
-    public static void advancement(Player player, AdvancementHolder advancement) {
-        GameEvents.emit("advancement", Map.of(
-                "player", player.getScoreboardName(),
-                "advancement", advancement.id().toString()));
     }
 
     private static String damageType(DamageSource source) {

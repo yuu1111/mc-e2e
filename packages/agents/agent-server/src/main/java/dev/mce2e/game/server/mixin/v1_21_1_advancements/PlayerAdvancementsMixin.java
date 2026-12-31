@@ -1,4 +1,4 @@
-package dev.mce2e.game.server.mixin.v1_21_1_game;
+package dev.mce2e.game.server.mixin.v1_21_1_advancements;
 
 import dev.mce2e.game.server.ServerEventSink;
 import net.minecraft.advancements.AdvancementHolder;

@@ -13,7 +13,7 @@ import org.lwjgl.glfw.GLFW;
 
 final class WindowResize {
     static JsonObject execute(JsonObject request, MainThreadExecutor mainThread) {
-        if (request.size() != 3 || !request.has("width") || !request.has("height") || !request.has("guiScale")) {
+        if (request.entrySet().size() != 3 || !request.has("width") || !request.has("height") || !request.has("guiScale")) {
             throw BridgeException.badRequest(Protocol.INVALID_REQUEST, "Expected width, height and guiScale");
         }
         int width = Observation.positiveInt(request, "width", 0, 999999);

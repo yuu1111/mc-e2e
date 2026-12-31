@@ -1,4 +1,4 @@
-package dev.mce2e.game.server.mixin.v1_20_1;
+package dev.mce2e.game.server.mixin.v1_20_1_functions;
 
 import dev.mce2e.game.server.TickFreeze;
 import net.minecraft.server.MinecraftServer;

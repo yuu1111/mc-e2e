@@ -33,7 +33,7 @@ class ServerBridgeMethods {
                 try {
                     level.disableLevelSaving = false;
                     level.saveAllChunks(true, null);
-                    level.flushToDisk();
+                    flushChunks(level);
                 } catch (SessionLockException e) {
                     throw BridgeException.internal("World save failed: " + e.getMessage());
                 } finally {
@@ -42,6 +42,10 @@ class ServerBridgeMethods {
             }
             return Map.of("saved", true);
         });
+    }
+
+    private static void flushChunks(ServerLevel level) {
+        level.flushToDisk();
     }
 
     static String difficultyName(Difficulty difficulty) {

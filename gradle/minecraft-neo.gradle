@@ -93,7 +93,7 @@ if (!project.nodeForgeGradle) ['client', 'server'].each { side ->
 
 apply from: rootProject.file('gradle/minecraft-launch.gradle')
 
-if (forgeToolchain || (project.nodeForgeGradle && nodeMinecraft != '1.12.2')) {
+if (forgeToolchain || (project.nodeForgeGradle && !(nodeMinecraft in ['1.11.2', '1.12.2']))) {
     def modClasses = (directRoots ?: sourceSets.main.output.files).collect { 'mce2e120%%' + it.absolutePath }.join(File.pathSeparator)
     def modFile = parent.layout.buildDirectory.file("direct/${loader}/mod-classes.txt")
     def recordMods = tasks.register('recordModClasses') {
