@@ -12,7 +12,6 @@ from .releases import VERSIONS, Release
 TWEAKER = "io.github.yuu1111.mcmultiver.v1_11_2.launcher.Forge1112MixinTweaker"
 LOG_CONFIG_SHA1 = "4bb89a97a66f350bc9f73b3ca8509632682aea2e"
 
-# The Forge 13 profile omits checksums for these entries, so it cannot verify them alone.
 LIBRARY_SHA1 = {
     "net.minecraft:launchwrapper:1.12": "111e7bea9c968cdb3d06ef4632bf7ff0824d0f36",
     "org.ow2.asm:asm-all:5.0.3": "4333508b8dd8ee72aa4e39afa713b3a74579b773",
@@ -37,7 +36,6 @@ def launcher_classpath() -> list[str]:
 
 
 def jvm_args(root: Path, side: str) -> list[str]:
-    # The vanilla client XML emits XML events instead of the text markers consumed by the runner.
     config = root / "log4j2_17-111.xml"
     fetch(config, f"https://launcher.mojang.com/v1/objects/{LOG_CONFIG_SHA1}/{config.name}", LOG_CONFIG_SHA1)
     return [f"-Dmcmultiver.side={side}", f"-Dlog4j.configurationFile={config.as_uri()}"]
@@ -55,7 +53,6 @@ def install(installer: Path, release: Release, root: Path, side: str, base: dict
         universal = archive.read(setup["filePath"])
 
     target = root / side
-    # Only the server may resolve the manifest Class-Path relative to its libraries directory.
     directory = target if side == "server" else target / "libraries" / release.group_path / "forge" / release.forge_version
     directory.mkdir(parents=True, exist_ok=True)
     forge = directory / f"forge-{release.forge_version}-universal.jar"

@@ -12,7 +12,6 @@ import org.spongepowered.asm.mixin.injection.Redirect;
 
 @Mixin(value = ForgeHooks.class, remap = false)
 abstract class BlockItemMixin {
-    // The placement events can still be cancelled; only committed snapshots reach this call.
     @Redirect(method = "onPlaceItemIntoWorld", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/world/World;markAndNotifyBlock(Lnet/minecraft/util/math/BlockPos;Lnet/minecraft/world/chunk/Chunk;Lnet/minecraft/block/state/IBlockState;Lnet/minecraft/block/state/IBlockState;I)V"))
     private static void mce2e$placed(World world, BlockPos pos, Chunk chunk, IBlockState before, IBlockState after, int flags) {

@@ -17,7 +17,6 @@ class ServerBridgeMethods {
                     requiredDouble(position, "y"), requiredDouble(position, "z"));
         });
         if (target != null) {
-            // A full chunk on the client does not imply that the server is ticking its entities.
             long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(15);
             while (!mainThread.call(() -> entityTicking(overworld(server), target))) {
                 if (System.nanoTime() - deadline >= 0) {

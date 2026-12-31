@@ -24,7 +24,6 @@ class ClientPacketFreezeMixinMethods {
         ClientPacketListener listener = (ClientPacketListener) (Object) this;
         PacketUtils.ensureRunningOnSameThread(packet, listener, Minecraft.getInstance());
         if (listener.getConnection().isConnected() && Minecraft.getInstance().getConnection() == listener) {
-            // Releasing here would double-release the buffer owned by SPacketCustomPayload.
             mce2e$applyFreeze(packet.getBufferData());
         }
     }

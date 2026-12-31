@@ -4,7 +4,6 @@ import com.google.common.collect.MapMaker;
 import java.util.Map;
 
 public final class WidgetTranslations {
-    // Equal translations may come from different keys, so a value-based reverse lookup is ambiguous.
     private static final Map<String, String> KEYS = new MapMaker().weakKeys().makeMap();
 
     private WidgetTranslations() {}

@@ -32,7 +32,6 @@ def service_classpath(release: Release) -> list[str]:
     adapter = VERSIONS.get(f"{release.minecraft}.forgeAdapter")
     if adapter:
         directory = releases.MULTIVER / "packages" / adapter / "build/libs"
-        # Mixin's bundled launch service requires a newer ModLauncher, so it cannot share the launcher classpath.
         mixin = f"mixin-{VERSIONS[release.minecraft + '.forgeMixin']}.jar"
         verify(directory / mixin, VERSIONS[f"{release.minecraft}.sha256.{mixin}"], "sha256")
         for jar in (directory / "forge25-engine.jar", directory / "forge25-launcher.jar"):
@@ -162,7 +161,6 @@ def prepare_forge_server(java: Path, system: str, release: Release) -> None:
         module = ":".join(release.module)
         verify(launcher, artifacts[module]["sha1"])
         if release.minecraft == "1.12.2":
-            # Forge 14 launches the vanilla server via its manifest rather than patching a server JAR.
             server = root / "server" / f"minecraft_server.{release.minecraft}.jar"
             verify(server, game_manifest(root, release)["downloads"]["server"]["sha1"])
             for library in profile["libraries"]:
@@ -177,7 +175,6 @@ def prepare_forge_server(java: Path, system: str, release: Release) -> None:
         verify(neo / f"{name}-server.jar", setup["data"]["PATCHED_SHA"]["server"].strip("'"))
         args = ["-jar", launcher.as_posix()]
         if services := service_classpath(release):
-            # -jar ignores the extra service providers on the classpath.
             args = ["-cp", os.pathsep.join([launcher.as_posix(), *services]), VERSIONS[f"{release.minecraft}.forgeServerMain"]]
             if target := VERSIONS.get(f"{release.minecraft}.forgeServerTarget"):
                 with ZipFile(launcher) as jar:
@@ -218,7 +215,6 @@ def launchwrapper_client(root: Path, system: str, release: Release, loader: dict
                          universal: Path | None = None) -> None:
     libraries = root / "client/libraries"
     natives = root / "client/natives" / system
-    # LaunchWrapper must not see both Forge and vanilla versions of Log4j.
     overridden = {lib["name"].rsplit(":", 1)[0] for lib in loader["libraries"]}
     vanilla = [lib for lib in base["libraries"] if lib["name"].rsplit(":", 1)[0] not in overridden]
     paths = [universal.as_posix()] if universal else []
@@ -228,7 +224,6 @@ def launchwrapper_client(root: Path, system: str, release: Release, loader: dict
             path = libraries / artifact["path"]
             fetch(path, artifact["url"], artifact["sha1"])
             if classifier and artifact == lib["downloads"]["classifiers"][classifier]:
-                # LWJGL 2 does not extract native libraries from the classpath.
                 natives.mkdir(parents=True, exist_ok=True)
                 with ZipFile(path) as archive:
                     for entry in archive.namelist():

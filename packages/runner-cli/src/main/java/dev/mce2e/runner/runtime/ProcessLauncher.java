@@ -250,7 +250,6 @@ public final class ProcessLauncher {
     }
 
     static void legacyMixins(ProcessBuilder builder, Path mods) throws IOException {
-        // FML compares classpath and mods entries as File objects, without resolving ".".
         List<String> command = builder.command();
         int gameDir = command.indexOf("--gameDir");
         String root = mods.getParent().toRealPath().toString();
