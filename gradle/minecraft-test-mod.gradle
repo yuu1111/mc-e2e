@@ -6,8 +6,9 @@ multiverArtifacts.sources('testMod', 'test-mod')
 tasks.named(fixture.compileJavaTaskName, JavaCompile) { options.encoding = 'UTF-8' }
 
 tasks.named(fixture.processResourcesTaskName, ProcessResources) {
-    inputs.properties nodeMetadata
-    filesMatching(['fabric.mod.json', 'META-INF/mods.toml', 'META-INF/neoforge.mods.toml']) { expand nodeMetadata }
+    def metadata = project.ext.nodeMetadata
+    inputs.properties metadata
+    filesMatching(['fabric.mod.json', 'META-INF/mods.toml', 'META-INF/neoforge.mods.toml']) { expand(metadata) }
     if (classicTests) {
         def fabric = nodeLoader == 'fabric'
         from(classicStructure) {

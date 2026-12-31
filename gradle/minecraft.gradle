@@ -22,7 +22,8 @@ if ((classicTests || !gameTests) && nodeLoader != 'fabric') {
 }
 ext.classicStructure = rootProject.file('packages/loaders/forge/src/main/resources/v1_20_1/gametest/data/mce2e120/structures/mce2e120.empty.nbt')
 processResources {
-    inputs.properties nodeMetadata
+    def metadata = project.ext.nodeMetadata
+    inputs.properties metadata
     if (nodeMinecraft in ['1.11.2', '1.12.2']) exclude 'META-INF/mods.toml'
     if (nodeMinecraft in ['1.14.4', '1.15.2', '1.16.5', '1.17.1']) {
         filesMatching('mce2e120.client.mixins.json') {
@@ -33,7 +34,7 @@ processResources {
         def compatibility = "JAVA_${java.toolchain.languageVersion.get().asInt()}".toString()
         filesMatching('*.mixins.json') { filter { it.replace('JAVA_17', compatibility) } }
     }
-    filesMatching(['mcmod.info', 'fabric.mod.json', 'META-INF/mods.toml', 'META-INF/neoforge.mods.toml']) { expand(nodeMetadata) }
+    filesMatching(['mcmod.info', 'fabric.mod.json', 'META-INF/mods.toml', 'META-INF/neoforge.mods.toml']) { expand(metadata) }
     if (vanillaGameTest) {
         from(classicStructure) {
             into 'data/minecraft/structures'
