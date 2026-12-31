@@ -7,7 +7,6 @@ def bridgeMixins = ['mce2e120.tick.mixins.json', 'mce2e120.server.mixins.json', 
 if (project.nodeForgeGradle) {
     multiverArtifacts.forgeMixin('mce2e120.refmap.json')
     jar { manifest.attributes('MixinConfigs': bridgeMixins.join(',')) }
-    if (nodeMinecraft == '1.14.4') return
     directRoots = multiverArtifacts.forgeDevelopment(parent.layout.buildDirectory.dir('direct/' + loader).get(), bridgeMixins)
 } else if (forgeToolchain) {
     apply plugin: 'net.neoforged.moddev.legacyforge'

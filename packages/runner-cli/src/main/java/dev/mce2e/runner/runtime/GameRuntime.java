@@ -89,15 +89,7 @@ public enum GameRuntime {
         };
     }
 
-    private void requireDevelopmentLaunch(RunnerOptions.Loader loader) {
-        if (this == MC114 && loader == RunnerOptions.Loader.FORGE) {
-            throw new IllegalArgumentException("MinecraftForge 1.14.4 requires production launch arguments; "
-                    + "use --production-client and --production-server for a dedicated world");
-        }
-    }
-
     String gradleTask(RunnerOptions.Loader loader, String side) {
-        requireDevelopmentLaunch(loader);
         if (this != CURRENT) {
             return ":packages:" + minecraft + ":" + module(loader) + ":runBridge" + side;
         }
@@ -155,7 +147,6 @@ public enum GameRuntime {
     }
 
     Path bridgeArguments(Path root, RunnerOptions.Loader loader, String side) throws IOException {
-        requireDevelopmentLaunch(loader);
         Path args = bridgeDirect(root).resolve(loader.name().toLowerCase(Locale.ROOT)).resolve(side + ".args");
         if (!Files.isRegularFile(args) || Files.size(args) == 0) {
             throw new IOException("Missing Minecraft " + minecraft + " launch arguments: " + root.relativize(args));

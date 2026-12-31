@@ -6,7 +6,7 @@ Minecraft Java Edition の Mod 開発向けに、実際のゲームを起動し�
 
 全バージョンをビルドするには JDK 8・16・17・21・25 が必要です。Gradle とランナーには Java 25 を使います。既定の Minecraft 26.4.1 には Vulkan、1.21.1・1.20.1・1.19.2・1.18.2・1.17.1・1.16.5・1.15.2・1.14.4 には OpenGL が必要です。`--headless` でウィンドウを隠しても描画は行います。
 
-[mc-multiver](https://github.com/yuu1111/mc-multiver/tree/1bd9c2dd50589275de5ecf860871bb6e1190a0db) を `../mc-multiver` にチェックアウトしてください。別の場所を使う場合は環境変数 `ORG_GRADLE_PROJECT_multiverRoot` に絶対パスを指定します。
+[mc-multiver](https://github.com/yuu1111/mc-multiver/tree/96f003804636caa6f144369ef075b05fd1f21e38) を `../mc-multiver` にチェックアウトしてください。別の場所を使う場合は環境変数 `ORG_GRADLE_PROJECT_multiverRoot` に絶対パスを指定します。
 
 Mojang が同じバージョンの配布情報を改訂したかどうかは、`python3 -m scripts.production.check_mojang` で確認できます。固定値は自動更新しません。改訂があれば終了コード 1、取得や検証に失敗した場合は 2 を返します。
 
@@ -87,7 +87,7 @@ java -jar "$jar" drive stop --run-id demo
 
 `java -jar "$jar" drive --help` で操作一覧を表示します。スクリプトから結果を読むには、操作に `--json` を付けてください。
 
-1.14.4〜1.21.1 で実行する場合は、各コマンドで環境変数 `MCE2E_MINECRAFT` を同じ値に設定してください。`1.21.1` では `JDK21` に JDK 21 のルートを、`1.20.1`・`1.19.2`・`1.18.2` では `JDK17` に JDK 17 のルートを、`1.17.1` では `JDK16` に JDK 16 のルートを、`1.14.4`・`1.15.2`・`1.16.5` では `JDK8` に JDK 8 のルートを指定します。1.15.2 と 1.16.5 の MinecraftForge は通常の `run --loader forge` で開発用のクライアントと専用サーバーを起動できます。1.14.4 の MinecraftForge は配布版の起動引数を指定してください。
+1.14.4〜1.21.1 で実行する場合は、各コマンドで環境変数 `MCE2E_MINECRAFT` を同じ値に設定してください。`1.21.1` では `JDK21` に JDK 21 のルートを、`1.20.1`・`1.19.2`・`1.18.2` では `JDK17` に JDK 17 のルートを、`1.17.1` では `JDK16` に JDK 16 のルートを、`1.14.4`・`1.15.2`・`1.16.5` では `JDK8` に JDK 8 のルートを指定します。1.14.4・1.15.2・1.16.5 の MinecraftForge は通常の `run --loader forge` で開発用のクライアントと専用サーバーを起動できます。
 
 ## 保存済みのワールドをコピーして開く
 

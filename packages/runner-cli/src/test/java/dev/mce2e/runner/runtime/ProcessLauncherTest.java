@@ -50,12 +50,7 @@ class ProcessLauncherTest {
             boolean fabric = loader == RunnerOptions.Loader.FABRIC;
             String module = fabric ? "fabric" : primaryModule;
             for (String side : List.of("Client", "Server")) {
-                if (runtime == GameRuntime.MC114 && !fabric) {
-                    assertThrows(IllegalArgumentException.class, () -> runtime.gradleTask(loader, side));
-                    assertThrows(IllegalArgumentException.class, () -> runtime.bridgeArguments(tempDir, loader, side));
-                } else {
-                    assertEquals(":packages:" + minecraft + ":" + module + ":runBridge" + side, runtime.gradleTask(loader, side));
-                }
+                assertEquals(":packages:" + minecraft + ":" + module + ":runBridge" + side, runtime.gradleTask(loader, side));
             }
             Path libs = tempDir.resolve("build/packages/" + minecraft + "/" + module + "/libs");
             assertEquals(libs.resolve("mce2e-" + minecraft + "-" + module + "-4.5.6.jar"),
@@ -113,7 +108,7 @@ class ProcessLauncherTest {
     @Test
     void directArgumentsNeverFallBackToCurrentOrAnotherLoader() throws Exception {
         Path current = Files.createDirectories(tempDir.resolve("build/packages/fabric/direct"));
-        for (var runtime : List.of(GameRuntime.MC121, GameRuntime.MC116, GameRuntime.MC115)) {
+        for (var runtime : List.of(GameRuntime.MC121, GameRuntime.MC116, GameRuntime.MC115, GameRuntime.MC114)) {
             for (var loader : List.of(runtime.defaultLoader(), RunnerOptions.Loader.FABRIC)) {
                 String folder = loader.name().toLowerCase(java.util.Locale.ROOT);
                 Path dir = Files.createDirectories(tempDir.resolve("build/packages/" + runtime.minecraft + "/direct").resolve(folder));
