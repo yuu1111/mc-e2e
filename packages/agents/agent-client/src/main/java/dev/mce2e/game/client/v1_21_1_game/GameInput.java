@@ -199,7 +199,7 @@ final class GameInput {
     private record Input(BooleanSupplier press, BooleanSupplier release) {}
 
     static void moveCursor(Minecraft mc, Screen screen, double x, double y) {
-        Window window = mc.getWindow();
+        Window window = WindowResize.window(mc);
         mc.setLastInputType(InputType.MOUSE);
         mc.mouseHandler.setIgnoreFirstMove();
         ((MouseAccess) mc.mouseHandler).mce2e$onMove(window.getWindow(), x * window.getScreenWidth() / window.getGuiScaledWidth(),
@@ -382,7 +382,7 @@ final class GameInput {
         result.addProperty("key", name);
         int action = body.has("repeat") && body.get("repeat").getAsBoolean() ? GLFW.GLFW_REPEAT : GLFW.GLFW_PRESS;
         KeyboardAccess keyboard = (KeyboardAccess) mc.keyboardHandler;
-        long window = mc.getWindow().getWindow();
+        long window = WindowResize.window(mc).getWindow();
         press = () -> {
             keyboard.mce2e$keyPress(window, code, scan, action, modifiers);
             return true;

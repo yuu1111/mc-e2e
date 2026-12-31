@@ -39,6 +39,7 @@ class ProcessLauncherTest {
         checkVersionedLaunch("1.17.1", RunnerOptions.Loader.FORGE, "forge");
         checkVersionedLaunch("1.16.5", RunnerOptions.Loader.FORGE, "forge");
         checkVersionedLaunch("1.15.2", RunnerOptions.Loader.FORGE, "forge");
+        checkVersionedLaunch("1.14.4", RunnerOptions.Loader.FORGE, "forge");
     }
 
     private void checkVersionedLaunch(String minecraft, RunnerOptions.Loader primary, String primaryModule) {
@@ -49,7 +50,7 @@ class ProcessLauncherTest {
             boolean fabric = loader == RunnerOptions.Loader.FABRIC;
             String module = fabric ? "fabric" : primaryModule;
             for (String side : List.of("Client", "Server")) {
-                if (runtime == GameRuntime.MC115 && !fabric) {
+                if (runtime == GameRuntime.MC114 && !fabric) {
                     assertThrows(IllegalArgumentException.class, () -> runtime.gradleTask(loader, side));
                     assertThrows(IllegalArgumentException.class, () -> runtime.bridgeArguments(tempDir, loader, side));
                 } else {
@@ -83,7 +84,7 @@ class ProcessLauncherTest {
         Path java = Files.createDirectories(tempDir.resolve("bin")).resolve(ProcessLauncher.isWindows() ? "java.exe" : "java");
         Files.createFile(java);
         if (!ProcessLauncher.isWindows()) assertTrue(java.toFile().setExecutable(true));
-        for (var game : Map.of(GameRuntime.MC115, 8, GameRuntime.MC116, 8, GameRuntime.MC117, 16, GameRuntime.MC118, 17, GameRuntime.MC121, 21).entrySet()) {
+        for (var game : Map.of(GameRuntime.MC114, 8, GameRuntime.MC115, 8, GameRuntime.MC116, 8, GameRuntime.MC117, 16, GameRuntime.MC118, 17, GameRuntime.MC121, 21).entrySet()) {
             GameRuntime runtime = game.getKey();
             int version = game.getValue();
             assertThrows(IOException.class, () -> runtime.javaExecutable(Map.of()));
@@ -112,7 +113,7 @@ class ProcessLauncherTest {
     @Test
     void directArgumentsNeverFallBackToCurrentOrAnotherLoader() throws Exception {
         Path current = Files.createDirectories(tempDir.resolve("build/packages/fabric/direct"));
-        for (var runtime : List.of(GameRuntime.MC121, GameRuntime.MC116)) {
+        for (var runtime : List.of(GameRuntime.MC121, GameRuntime.MC116, GameRuntime.MC115)) {
             for (var loader : List.of(runtime.defaultLoader(), RunnerOptions.Loader.FABRIC)) {
                 String folder = loader.name().toLowerCase(java.util.Locale.ROOT);
                 Path dir = Files.createDirectories(tempDir.resolve("build/packages/" + runtime.minecraft + "/direct").resolve(folder));

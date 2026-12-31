@@ -164,7 +164,7 @@ public final class Gameplay {
 
     private void release() {
         if (held != null) {
-            held.setDown(false);
+            setDown(held, false);
         }
         if (mining && mc.gameMode != null && mc.level == level) {
             mc.gameMode.stopDestroyBlock();
@@ -182,6 +182,14 @@ public final class Gameplay {
     private void abort(RuntimeException error) {
         release();
         result.completeExceptionally(error);
+    }
+
+    static void setDown(KeyMapping key, boolean down) {
+        key.setDown(down);
+    }
+
+    private static boolean consumesAction(InteractionResult result) {
+        return result.consumesAction();
     }
 
     static float yaw(LocalPlayer player) {
@@ -263,7 +271,7 @@ public final class Gameplay {
         Vec3 start = player.position();
         Vec3 axis = Vec3.directionFromRotation(0, yaw(player) + offset);
         held = key;
-        held.setDown(true);
+        setDown(held, true);
         check = elapsed -> {
             double moved = player.position().subtract(start).dot(axis);
             boolean reached = distance > 0 ? moved >= distance : elapsed == limit && moved > 1.0e-5;
@@ -371,7 +379,7 @@ public final class Gameplay {
             }
         }
         InteractionResult used = useItemOn(hit);
-        if (!used.consumesAction()) {
+        if (!consumesAction(used)) {
             throw new IllegalArgumentException("block_interaction_rejected");
         }
         swing();
@@ -422,10 +430,10 @@ public final class Gameplay {
             Vec3 hit = target.getBoundingBox().clip(eyePosition(), target.getBoundingBox().getCenter())
                     .orElse(target.getBoundingBox().getCenter());
             InteractionResult used = mc.gameMode.interactAt(player, target, new EntityHitResult(target, hit), HAND);
-            if (!used.consumesAction()) {
+            if (!consumesAction(used)) {
                 used = mc.gameMode.interact(player, target, HAND);
             }
-            if (!used.consumesAction()) {
+            if (!consumesAction(used)) {
                 throw new IllegalArgumentException("entity_interaction_rejected");
             }
             swing();

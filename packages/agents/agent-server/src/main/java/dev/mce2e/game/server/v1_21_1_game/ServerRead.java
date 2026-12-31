@@ -22,6 +22,7 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.storage.WorldData;
+import net.minecraft.world.phys.Vec3;
 
 final class ServerRead {
     private ServerRead() {}
@@ -171,9 +172,10 @@ final class ServerRead {
         state.put("entityId", entity.getId());
         state.put("dimension", ServerBridge.dimensionId(entity.getCommandSenderWorld()).toString());
         state.put("alive", entity.isAlive());
-        state.put("x", entity.getX());
-        state.put("y", entity.getY());
-        state.put("z", entity.getZ());
+        Vec3 coordinates = entity.position();
+        state.put("x", coordinates.x);
+        state.put("y", coordinates.y);
+        state.put("z", coordinates.z);
         if (entity instanceof LivingEntity living) {
             state.put("health", living.getHealth());
         }

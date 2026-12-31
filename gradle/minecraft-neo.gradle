@@ -5,12 +5,9 @@ def directRoots
 def forgeToolchain = project.hasProperty('nodeForgeToolchain')
 def bridgeMixins = ['mce2e120.tick.mixins.json', 'mce2e120.server.mixins.json', 'mce2e120.client.mixins.json', 'mce2e120.window.mixins.json']
 if (project.nodeForgeGradle) {
-    dependencies {
-        annotationProcessor 'org.spongepowered:mixin:0.8.5:processor'
-    }
     multiverArtifacts.forgeMixin('mce2e120.refmap.json')
     jar { manifest.attributes('MixinConfigs': bridgeMixins.join(',')) }
-    if (nodeMinecraft == '1.15.2') return
+    if (nodeMinecraft == '1.14.4') return
     directRoots = multiverArtifacts.forgeDevelopment(parent.layout.buildDirectory.dir('direct/' + loader).get(), bridgeMixins)
 } else if (forgeToolchain) {
     apply plugin: 'net.neoforged.moddev.legacyforge'

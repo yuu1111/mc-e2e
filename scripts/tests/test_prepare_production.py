@@ -120,6 +120,7 @@ class ProductionClientTest(unittest.TestCase):
             ("MC_1_17_1", "1.17.1", 16, "net/minecraftforge", "forge", "1.17.1-forge-37.1.1"),
             ("MC_1_16_5", "1.16.5", 8, "net/minecraftforge", "forge", "1.16.5-forge-36.2.34"),
             ("MC_1_15_2", "1.15.2", 8, "net/minecraftforge", "forge", "1.15.2-forge-31.2.57"),
+            ("MC_1_14_4", "1.14.4", 8, "net/minecraftforge", "forge", "1.14.4-forge-28.2.26"),
         ):
             with self.subTest(minecraft=mc):
                 self.check_forge_client(name, mc, java, group, artifact, profile)
@@ -130,7 +131,7 @@ class ProductionClientTest(unittest.TestCase):
         vanilla = json.dumps({"assetIndex": {"id": "17"}, "downloads": {"client": game}, "libraries": []}).encode()
         loader = json.dumps({
             "mainClass": "BootstrapLauncher", "libraries": [],
-            "arguments": {"game": []} if mc == "1.15.2" else {"game": [], "jvm": [
+            "arguments": {"game": []} if mc in ("1.14.4", "1.15.2") else {"game": [], "jvm": [
                 "-DignoreList=client-extra,${version_name}.jar",
                 *(["--add-exports=java.base/sun.security.util=ALL-UNNAMED",
                    "--add-opens=java.base/java.util.jar=ALL-UNNAMED"] if java_version == 8 else [
@@ -142,6 +143,10 @@ class ProductionClientTest(unittest.TestCase):
         with (
             TemporaryDirectory() as folder,
             patch.object(releases, name, release),
+            patch.dict(releases.VERSIONS, {
+                "1.14.4.forgeServices": "mixin.jar",
+                "1.14.4.sha256.mixin.jar": hashlib.sha256(b"service").hexdigest(),
+            }),
             patch.object(releases, "REPO", Path(folder)),
             patch.object(common, "assets_root", return_value=Path(folder)),
             patch.object(sys, "argv", ["prepare", "--minecraft", mc]),
@@ -175,9 +180,18 @@ class ProductionClientTest(unittest.TestCase):
             with patch("urllib.request.urlopen", return_value=io.BytesIO(vanilla)), self.assertRaisesRegex(ValueError, "Missing installed"):
                 main()
             (mods / (neo + "-client.jar")).touch()
+            if mc == "1.14.4":
+                service = release.forge_build_directory / "forgegradle/libraries/mixin.jar"
+                service.parent.mkdir(parents=True)
+                service.write_bytes(b"invalid")
+                with self.assertRaisesRegex(ValueError, "Hash mismatch"):
+                    main()
+                service.write_bytes(b"service")
             main()
             args = [json.loads(line) for line in (root / "client.args").read_text(encoding="utf-8").splitlines()]
-            self.assertEqual(f"-DignoreList=client-extra,{mc}.jar" in args, mc != "1.15.2")
+            if mc == "1.14.4":
+                self.assertIn(service.as_posix(), args[args.index("-cp") + 1].split(os.pathsep))
+            self.assertEqual(f"-DignoreList=client-extra,{mc}.jar" in args, mc not in ("1.14.4", "1.15.2"))
             self.assertEqual(args[args.index("--version") + 1], profile)
             self.assertEqual("--enable-native-access=ALL-UNNAMED" in args, java_version >= 17)
             self.assertEqual("-Dforge.enableGameTest=true" in args, artifact == "forge" and java_version >= 17)
@@ -264,7 +278,8 @@ class ProductionServerTest(unittest.TestCase):
                     prepare_forge_server(Path("java"), system, release)
 
     def test_fabric_server_uses_bundle_without_client_assets_or_client_libraries(self):
-        for version in (releases.CURRENT, releases.MC_1_18_2, releases.MC_1_17_1, releases.MC_1_16_5, releases.MC_1_15_2):
+        for version in (releases.CURRENT, releases.MC_1_18_2, releases.MC_1_17_1, releases.MC_1_16_5,
+                        releases.MC_1_15_2, releases.MC_1_14_4):
             with self.subTest(version=version.minecraft):
                 self.check_server_bundle(version)
 
@@ -299,6 +314,10 @@ class ProductionServerTest(unittest.TestCase):
             if version == releases.MC_1_15_2:
                 self.assertEqual(url, "https://cdn.modrinth.com/data/P7dR8mSH/versions/0.28.5%2B1.15/"
                                       "fabric-api-0.28.5%2B1.15.jar")
+                return io.BytesIO(b"api")
+            if version == releases.MC_1_14_4:
+                self.assertEqual(url, "https://cdn.modrinth.com/data/P7dR8mSH/versions/0.28.5%2B1.14/"
+                                      "fabric-api-0.28.5%2B1.14.jar")
                 return io.BytesIO(b"api")
             if url.startswith(releases.FABRIC_MAVEN):
                 return io.BytesIO(b"api")

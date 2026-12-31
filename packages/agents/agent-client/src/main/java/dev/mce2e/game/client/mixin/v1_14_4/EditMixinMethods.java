@@ -1,0 +1,17 @@
+package dev.mce2e.game.client.mixin.v1_14_4;
+
+class EditMixinMethods {
+    @Inject(method = "renderButton", at = @At("HEAD"))
+    private void mce2e$edit(int x, int y, float delta, CallbackInfo ci) {
+        if (!DrawCapture.active()) {
+            return;
+        }
+        EditBox box = (EditBox) (Object) this;
+        Map<String, Object> entry = DrawCapture.add("edit",
+                box.x, box.y, box.getWidth(), ((WidgetAccess) box).mce2e$height());
+        if (entry != null) {
+            entry.put("focused", box.isFocused());
+            entry.put("type", box.getClass().getName());
+        }
+    }
+}

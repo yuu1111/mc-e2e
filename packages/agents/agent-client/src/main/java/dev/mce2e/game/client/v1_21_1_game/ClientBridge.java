@@ -216,7 +216,7 @@ public final class ClientBridge {
             boolean chunksLoaded = loadedChunks >= expectedChunks;
             boolean sectionQueueEmpty = ClientWorld.sectionQueueEmpty(minecraft);
             boolean playerSectionCompiled = ClientWorld.playerSectionReady(minecraft);
-            long window = minecraft.getWindow().getWindow();
+            long window = WindowResize.window(minecraft).getWindow();
             String headless = System.getenv().getOrDefault("MCE2E_HEADLESS", System.getProperty("mce2e.headless", ""));
             return new Api.ClientState(
                     minecraft.level != null,
@@ -226,9 +226,9 @@ public final class ClientBridge {
                     ClientWorld.dimension(minecraft),
                     minecraft.getSingleplayerServer() != null,
                     minecraft.getOverlay() == null ? null : ClientUiTree.screenName(minecraft.getOverlay()),
-                    minecraft.player == null ? null : minecraft.player.getX(),
-                    minecraft.player == null ? null : minecraft.player.getY(),
-                    minecraft.player == null ? null : minecraft.player.getZ(),
+                    minecraft.player == null ? null : minecraft.player.position().x,
+                    minecraft.player == null ? null : minecraft.player.position().y,
+                    minecraft.player == null ? null : minecraft.player.position().z,
                     minecraft.player == null ? null : Gameplay.yaw(minecraft.player),
                     minecraft.player == null ? null : Gameplay.pitch(minecraft.player),
                     loadedChunks,

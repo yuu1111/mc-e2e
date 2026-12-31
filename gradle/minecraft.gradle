@@ -2,7 +2,7 @@ apply plugin: 'java'
 base.archivesName = 'mce2e-' + nodeMinecraft + '-' + name
 repositories { mavenCentral() }
 
-ext.gameTests = !(nodeMinecraft in ['1.15.2', '1.16.5'])
+ext.gameTests = !(nodeMinecraft in ['1.14.4', '1.15.2', '1.16.5'])
 ext.classicTests = nodeMinecraft in ['1.17.1', '1.18.2', '1.19.2', '1.20.1']
 ext.vanillaGameTest = nodeMinecraft == '1.17.1' && nodeLoader == 'forge'
 def protocolSources = rootProject.fileTree('packages/protocol/src/main/java') {
@@ -22,7 +22,7 @@ if ((classicTests || !gameTests) && nodeLoader != 'fabric') {
 }
 processResources {
     inputs.properties metadata
-    if (nodeMinecraft in ['1.15.2', '1.16.5', '1.17.1']) {
+    if (nodeMinecraft in ['1.14.4', '1.15.2', '1.16.5', '1.17.1']) {
         filesMatching('mce2e120.client.mixins.json') {
             filter { it.replace('"ToastAccess",', '"ToastAccess", "ViewAreaAccess", "LevelRendererAccess", "ClientPacketAccess",') }
         }

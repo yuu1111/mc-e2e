@@ -118,6 +118,10 @@ public final class ScreenshotService {
         }
     }
 
+    private static void bindColorTexture(RenderTarget target) {
+        RenderSystem.bindTexture(colorTexture(target));
+    }
+
     private static int colorTexture(RenderTarget target) {
         return target.getColorTextureId();
     }
@@ -138,7 +142,7 @@ public final class ScreenshotService {
             uiTarget = target;
             replay(mc, partialTick, normal);
             try (NativeImage image = new NativeImage(main.width, main.height, false)) {
-                RenderSystem.bindTexture(colorTexture(target));
+                bindColorTexture(target);
                 image.downloadTexture(0, false);
                 image.flipY();
                 save(request, "ui", image);
@@ -156,7 +160,7 @@ public final class ScreenshotService {
 
     private static void replay(Minecraft mc, float partialTick, boolean normal) {
         GuiGraphics gui = new GuiGraphics(mc, mc.renderBuffers().bufferSource());
-        Window window = mc.getWindow();
+        Window window = WindowResize.window(mc);
         int x = (int) (mc.mouseHandler.xpos() * window.getGuiScaledWidth() / window.getScreenWidth());
         int y = (int) (mc.mouseHandler.ypos() * window.getGuiScaledHeight() / window.getScreenHeight());
         if (normal && mc.level != null) {
@@ -229,7 +233,7 @@ public final class ScreenshotService {
                 }
             }
             byte[] payload = payload(current);
-            Window window = minecraft.getWindow();
+            Window window = WindowResize.window(minecraft);
             int windowWidth = window.getWidth();
             int windowHeight = window.getHeight();
             int guiScale = (int) window.getGuiScale();

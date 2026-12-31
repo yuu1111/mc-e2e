@@ -63,7 +63,7 @@ def check_renames():
     releases = production.releases()
     for mc in sorted(releases, key=lambda v: tuple(map(int, v.split(".")))):
         release = releases[mc]
-        if release in (production.MC_1_15_2, production.MC_1_16_5):
+        if release in (production.MC_1_14_4, production.MC_1_15_2, production.MC_1_16_5):
             games.append(release.forge_build_directory / "forgegradle/minecraft.jar")
             continue
         name = "minecraft-patched" if release == production.CURRENT else release.forge_artifact

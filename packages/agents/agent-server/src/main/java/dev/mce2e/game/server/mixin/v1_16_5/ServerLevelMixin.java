@@ -16,8 +16,18 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(ServerLevel.class)
 abstract class ServerLevelMixin {
     @org.spongepowered.asm.mixin.Unique
+    private static boolean mce2e$carriesPlayer(Entity entity) {
+        return entity.getSelfAndPassengers().anyMatch(ServerPlayer.class::isInstance);
+    }
+
+    @org.spongepowered.asm.mixin.Unique
     private static Iterable<Entity> mce2e$entities(ServerLevel level) {
         return level.getAllEntities();
+    }
+
+    @org.spongepowered.asm.mixin.Unique
+    private static void mce2e$tickCache(ServerChunkCache chunks, BooleanSupplier hasTime) {
+        chunks.tick(hasTime);
     }
 
     @Inject(method = "tick", at = @At("HEAD"), cancellable = true)
@@ -29,7 +39,7 @@ abstract class ServerLevelMixin {
         ci.cancel();
 
         ServerChunkCache chunks = level.getChunkSource();
-        chunks.tick(hasTime);
+        mce2e$tickCache(chunks, hasTime);
         ChunkMapAccess map = (ChunkMapAccess) chunks.chunkMap;
         for (ChunkHolder holder : map.mce2e$chunks()) {
             LevelChunk chunk = holder.getTickingChunk();
@@ -42,8 +52,7 @@ abstract class ServerLevelMixin {
             if (entity.removed || entity.isPassenger()) {
                 continue;
             }
-            if (entity instanceof ServerPlayer || entity.isVehicle()
-                    && entity.getSelfAndPassengers().anyMatch(ServerPlayer.class::isInstance)) {
+            if (entity instanceof ServerPlayer || entity.isVehicle() && mce2e$carriesPlayer(entity)) {
                 level.guardEntityTick(level::tickNonPassenger, entity);
             }
         }

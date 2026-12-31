@@ -5,6 +5,7 @@ import java.util.concurrent.TimeUnit;
 import net.minecraft.server.level.TicketType;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.biome.Biomes;
+import net.minecraft.world.phys.Vec3;
 
 class ServerBridgeMethods {
     private static Map<String, Object> fixture(MainThreadExecutor mainThread, MinecraftServer server, JsonObject request) {
@@ -40,7 +41,8 @@ class ServerBridgeMethods {
     private static boolean movePlayer(ServerPlayer player, ServerLevel level, double x, double y, double z, float yaw, float pitch) {
         level.getChunkSource().addRegionTicket(TicketType.POST_TELEPORT, new ChunkPos(blockPosition(x, y, z)), 1, player.getId());
         player.teleportTo(level, x, y, z, yaw, pitch);
-        return player.getLevel() == level && player.getX() == x && player.getY() == y && player.getZ() == z;
+        Vec3 coordinates = player.position();
+        return player.getLevel() == level && coordinates.x == x && coordinates.y == y && coordinates.z == z;
     }
 
     private static Map<String, Object> save(MainThreadExecutor mainThread, MinecraftServer server) {

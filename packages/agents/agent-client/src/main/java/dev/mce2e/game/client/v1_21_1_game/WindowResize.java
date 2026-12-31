@@ -21,7 +21,7 @@ final class WindowResize {
         int scale = Observation.positiveInt(request, "guiScale", 0, 999999);
         mainThread.call(() -> {
             Minecraft mc = Minecraft.getInstance();
-            Window window = mc.getWindow();
+            Window window = WindowResize.window(mc);
             if (window.isFullscreen()) {
                 throw BridgeException.badRequest(Protocol.INVALID_REQUEST, "Windowed mode required");
             }
@@ -38,7 +38,7 @@ final class WindowResize {
         }
         return mainThread.call(() -> {
             Minecraft mc = Minecraft.getInstance();
-            Window window = mc.getWindow();
+            Window window = WindowResize.window(mc);
             RenderTarget target = mc.getMainRenderTarget();
             boolean matches = window.getScreenWidth() == width && window.getScreenHeight() == height
                     && window.getGuiScale() == scale && target.width == window.getWidth() && target.height == window.getHeight();
@@ -53,6 +53,10 @@ final class WindowResize {
             result.addProperty("language", language(mc));
             return result;
         });
+    }
+
+    static Window window(Minecraft mc) {
+        return mc.getWindow();
     }
 
     private static void setGuiScale(Minecraft mc, int scale) {

@@ -18,9 +18,14 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(BlockItem.class)
 abstract class BlockItemMixin {
+    @org.spongepowered.asm.mixin.Unique
+    private static boolean mce2e$placedBlock(InteractionResult result) {
+        return result.consumesAction();
+    }
+
     @Inject(method = "place", at = @At("RETURN"))
     private void mce2e$placed(BlockPlaceContext context, CallbackInfoReturnable<InteractionResult> ci) {
-        if (!ci.getReturnValue().consumesAction() || !(context.getLevel() instanceof ServerLevel level)) {
+        if (!mce2e$placedBlock(ci.getReturnValue()) || !(context.getLevel() instanceof ServerLevel level)) {
             return;
         }
         BlockPos pos = context.getClickedPos();

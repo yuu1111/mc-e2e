@@ -15,10 +15,12 @@ class DedicatedServerManagerTest {
                 "{\"source\":\"new\",\"worldName\":\"dedicated-world\",\"generation\":{\"seed\":123,\"worldType\":\"void\",\"structures\":false,\"bonusChest\":true,\"gameMode\":\"hardcore\",\"difficulty\":\"hard\",\"allowCheats\":true}}",
                 "test");
         String properties = DedicatedServerManager.serverProperties(fixture, 25565, GameRuntime.CURRENT);
-        String legacy = DedicatedServerManager.serverProperties(fixture, 25565, GameRuntime.MC115);
-        assertTrue(legacy.contains("level-type=flat"));
-        assertTrue(legacy.contains("\"structures\":{}"));
-        assertFalse(legacy.contains("\"structures\":{\"structures\""));
+        for (GameRuntime runtime : java.util.List.of(GameRuntime.MC114, GameRuntime.MC115)) {
+            String legacy = DedicatedServerManager.serverProperties(fixture, 25565, runtime);
+            assertTrue(legacy.contains("level-type=flat"));
+            assertTrue(legacy.contains("\"structures\":{}"));
+            assertFalse(legacy.contains("\"structures\":{\"structures\""));
+        }
         for (GameRuntime runtime : java.util.List.of(GameRuntime.MC116, GameRuntime.MC117)) {
             String old = DedicatedServerManager.serverProperties(fixture, 25565, runtime);
             assertTrue(old.contains("level-type=flat"));

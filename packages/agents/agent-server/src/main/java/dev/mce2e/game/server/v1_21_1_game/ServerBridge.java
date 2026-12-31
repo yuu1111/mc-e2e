@@ -48,6 +48,7 @@ import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
 import net.minecraft.world.level.levelgen.NoiseGeneratorSettings;
 import net.minecraft.world.level.storage.LevelData;
 import net.minecraft.world.level.storage.WorldData;
+import net.minecraft.world.phys.Vec3;
 
 public final class ServerBridge {
     private ServerBridge() {}
@@ -263,13 +264,14 @@ public final class ServerBridge {
             String item = id == null ? "unknown" : id.toString();
             items.put(slotName(i), stack.getCount() == 1 ? item : item + " " + stack.getCount());
         }
+        Vec3 coordinates = player.position();
         return new Api.PlayerInfo(
                 player.getName().getString(),
                 player.getUUID().toString(),
                 dimensionId(level).toString(),
-                player.getX(),
-                player.getY(),
-                player.getZ(),
+                coordinates.x,
+                coordinates.y,
+                coordinates.z,
                 yaw(player),
                 pitch(player),
                 player.gameMode.getGameModeForPlayer().getName(),
@@ -291,10 +293,15 @@ public final class ServerBridge {
         return switch (requiredString(request, "action")) {
             case "give" -> give(player, request);
             case "teleport" -> teleport(player, request);
-            case "position" -> Map.of("success", true, "x", player.getX(), "y", player.getY(), "z", player.getZ(),
-                    "grounded", grounded(player));
+            case "position" -> position(player);
             default -> throw BridgeException.badRequest(Protocol.INVALID_REQUEST, "Expected give, teleport or position");
         };
+    }
+
+    private static Map<String, Object> position(ServerPlayer player) {
+        Vec3 coordinates = player.position();
+        return Map.of("success", true, "x", coordinates.x, "y", coordinates.y, "z", coordinates.z,
+                "grounded", grounded(player));
     }
 
     private static Map<String, Object> give(ServerPlayer player, JsonObject request) {
@@ -350,7 +357,8 @@ public final class ServerBridge {
         if (!movePlayer(player, level, x, y, z, yaw, pitch)) {
             return Map.of("success", false, "reason", "teleport_failed");
         }
-        return Map.of("success", true, "reason", "ok", "x", player.getX(), "y", player.getY(), "z", player.getZ(),
+        Vec3 coordinates = player.position();
+        return Map.of("success", true, "reason", "ok", "x", coordinates.x, "y", coordinates.y, "z", coordinates.z,
                 "yaw", yaw(player), "pitch", pitch(player));
     }
 
@@ -515,9 +523,10 @@ public final class ServerBridge {
         }
         for (ServerPlayer player : players) {
             if (position != null || rotation != null) {
-                double targetX = x == null ? player.getX() : x;
-                double targetY = y == null ? player.getY() : y;
-                double targetZ = z == null ? player.getZ() : z;
+                Vec3 coordinates = player.position();
+                double targetX = x == null ? coordinates.x : x;
+                double targetY = y == null ? coordinates.y : y;
+                double targetZ = z == null ? coordinates.z : z;
                 float targetYaw = yaw == null ? yaw(player) : yaw;
                 float targetPitch = pitch == null ? pitch(player) : pitch;
                 movePlayer(player, overworld(server), targetX, targetY, targetZ, targetYaw, targetPitch);

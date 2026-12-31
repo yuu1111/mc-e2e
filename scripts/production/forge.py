@@ -19,6 +19,19 @@ from .common import (
 from .releases import VERSIONS, Release
 
 
+def service_classpath(release: Release) -> list[str]:
+    names = VERSIONS.get(f"{release.minecraft}.forgeServices")
+    if not names:
+        return []
+    paths = []
+    for name in names.split(","):
+        digest = VERSIONS[f"{release.minecraft}.sha256.{name}"]
+        jar = release.forge_build_directory / "forgegradle/libraries" / name
+        verify(jar, digest, "sha256")
+        paths.append(jar.as_posix())
+    return paths
+
+
 def forge_installer(root: Path, release: Release) -> Path:
     jar = root / f"{release.forge_artifact}-{release.forge_version}-installer.jar"
     repo = VERSIONS[f"{release.forge_loader}.repository"].rstrip("/")
@@ -88,7 +101,7 @@ def prepare_forge_server(java: Path, system: str, release: Release) -> None:
     platform_args = "win_args.txt" if system == "windows" else "unix_args.txt"
     neo = libraries / release.group_path / release.forge_artifact / release.forge_version
     name = f"{release.forge_artifact}-{release.forge_version}"
-    if release.minecraft in ("1.15.2", "1.16.5"):
+    if release.minecraft in ("1.14.4", "1.15.2", "1.16.5"):
         launcher = root / "server" / f"{name}.jar"
         if not launcher.exists():
             install(java, release, root, "server")
@@ -101,7 +114,11 @@ def prepare_forge_server(java: Path, system: str, release: Release) -> None:
         verify(launcher, artifacts[module]["sha1"])
         verify(neo / f"{name}-universal.jar", artifacts[module + ":universal"]["sha1"])
         verify(neo / f"{name}-server.jar", setup["data"]["PATCHED_SHA"]["server"].strip("'"))
-        write_server(root, ["-jar", launcher.as_posix()], release)
+        args = ["-jar", launcher.as_posix()]
+        if services := service_classpath(release):
+            # -jar ignores the extra service providers on the classpath.
+            args = ["-cp", os.pathsep.join([launcher.as_posix(), *services]), VERSIONS[f"{release.minecraft}.forgeServerMain"]]
+        write_server(root, args, release)
         return
     if not (neo / platform_args).exists():
         install(java, release, root, "server")
@@ -156,6 +173,7 @@ def prepare_forge_client(java: Path, system: str, release: Release) -> None:
         path = libraries / download["path"]
         fetch(path, download.get("url", ""), download["sha1"])
         paths.append(path.as_posix())
+    paths.extend(service_classpath(release))
     jvm = [arg.replace("${library_directory}", libraries.as_posix())
               .replace("${classpath_separator}", os.pathsep)
               .replace("${version_name}", release.minecraft) for arg in loader["arguments"].get("jvm", [])]

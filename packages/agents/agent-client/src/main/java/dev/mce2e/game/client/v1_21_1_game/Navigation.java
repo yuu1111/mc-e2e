@@ -147,14 +147,14 @@ final class Navigation {
             }
         }
         BlockPos next = route.getFirst();
-        double dx = next.getX() + 0.5 - player.getX();
-        double dz = next.getZ() + 0.5 - player.getZ();
+        double dx = next.getX() + 0.5 - player.position().x;
+        double dz = next.getZ() + 0.5 - player.position().z;
         double distance = Math.hypot(dx, dz);
         boolean grounded = grounded();
-        boolean arrived = grounded && distance < 0.25 && Math.abs(player.getY() - next.getY()) < 0.05;
+        boolean arrived = grounded && distance < 0.25 && Math.abs(player.position().y - next.getY()) < 0.05;
         if (arrived) {
-            mc.options.keyJump.setDown(false);
-            mc.options.keyUp.setDown(false);
+            Gameplay.setDown(mc.options.keyJump, false);
+            Gameplay.setDown(mc.options.keyUp, false);
             if (next.equals(goal)) {
                 if (stopped(player)) {
                     finish("ok");
@@ -171,8 +171,8 @@ final class Navigation {
             return;
         }
         Gameplay.rotate(player, (float) Math.toDegrees(Math.atan2(-dx, dz)), 0);
-        mc.options.keyJump.setDown(grounded && next.getY() - player.getY() > 0.5);
-        mc.options.keyUp.setDown(grounded || distance > 0.35);
+        Gameplay.setDown(mc.options.keyJump, grounded && next.getY() - player.position().y > 0.5);
+        Gameplay.setDown(mc.options.keyUp, grounded || distance > 0.35);
     }
 
     private record Node(BlockPos pos, Node parent, int cost, int remaining) {
@@ -250,8 +250,8 @@ final class Navigation {
     }
 
     private void release() {
-        mc.options.keyUp.setDown(false);
-        mc.options.keyJump.setDown(false);
+        Gameplay.setDown(mc.options.keyUp, false);
+        Gameplay.setDown(mc.options.keyJump, false);
         active = null;
     }
 
@@ -272,9 +272,9 @@ final class Navigation {
         result.addProperty("success", reason.equals("ok"));
         result.addProperty("reason", reason);
         if (player != null) {
-            result.addProperty("x", player.getX());
-            result.addProperty("y", player.getY());
-            result.addProperty("z", player.getZ());
+            result.addProperty("x", player.position().x);
+            result.addProperty("y", player.position().y);
+            result.addProperty("z", player.position().z);
         }
         return result;
     }
