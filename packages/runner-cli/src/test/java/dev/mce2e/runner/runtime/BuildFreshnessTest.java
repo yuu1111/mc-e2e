@@ -69,8 +69,8 @@ class BuildFreshnessTest {
 
         record("client");
         record("server");
-        write("packages/test-mod/src/main/java/dev/mce2e/testmod/machine/MachineState.java",
-                "package dev.mce2e.testmod.machine; class MachineState {}");
+        write("packages/test-mod/src/main/java/dev/mce2e/common/fixture/machine/MachineState.java",
+                "package dev.mce2e.common.fixture.machine; class MachineState {}");
         assertStale("client");
         assertStale("server");
     }
@@ -144,12 +144,12 @@ class BuildFreshnessTest {
         String[] record = {root.toString(), target, root.resolve(path + "inputs.sha256").toString()};
         BuildFreshness.main(record);
         assertEquals("", warnings(target));
-        write("packages/loaders/fabric/src/main/java/dev/mce2e/game/fabric/v1_19_2_fabric/Mod.java",
-                "package dev.mce2e.game.fabric.v1_19_2_fabric; class Mod {}");
+        write("packages/loaders/fabric/src/main/java/dev/mce2e/v1_19_2/game/fabric/Mod.java",
+                "package dev.mce2e.v1_19_2.game.fabric; class Mod {}");
         assertStale(target);
         BuildFreshness.main(record);
-        write("packages/agents/agent-client/src/main/java/dev/mce2e/game/window/mixin/v1_19_2/ConnectMixinMethods.java",
-                "package dev.mce2e.game.window.mixin.v1_19_2; class ConnectMixinMethods {}");
+        write("packages/agents/agent-client/src/main/java/dev/mce2e/v1_19_2/game/window/mixin/ConnectMixinMethods.java",
+                "package dev.mce2e.v1_19_2.game.window.mixin; class ConnectMixinMethods {}");
         assertStale(target);
         BuildFreshness.main(record);
         write("packages/loaders/forge/src/main/resources/v1_20_1/"

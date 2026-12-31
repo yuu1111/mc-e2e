@@ -6,6 +6,8 @@ import shlex
 import subprocess
 import sys
 import tempfile
+import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 if __package__:
@@ -18,6 +20,15 @@ JDKS = ("-Dorg.gradle.java.installations.fromEnv=JAVA_HOME_8_X64,JAVA_HOME_16_X6
 GRADLE = ("./gradlew", "--no-daemon", "-Dorg.gradle.internal.http.socketTimeout=120000", JDKS)
 XVFB = ("xvfb-run", "-a")
 PYTHON = sys.executable
+
+
+def timed(phase, *args):
+    start = time.monotonic()
+    try:
+        return phase(*args)
+    finally:
+        elapsed = time.monotonic() - start
+        print(f"CI timing: {phase.__name__} {elapsed:.1f}s", flush=True)
 
 
 def run(*command, cwd=None, env=None):
@@ -71,15 +82,13 @@ def check_renames():
     run(PYTHON, production.MULTIVER / "scripts/renames/check.py", "--minecraft-jars", *games)
 
 
-def build_all(full):
-    if full:
-        run(PYTHON, "-m", "scripts.production.check_mojang", "--warn-on-revision")
-    run(*GRADLE, "verifyAll", "build", "test", ":packages:runner-cli:runnerJar")
+def build_all():
+    run(*GRADLE, "--max-workers=2", "verifyAll", "build", "test", ":packages:runner-cli:runnerJar")
+
+
+def check_python():
     run(PYTHON, "-m", "compileall", "-q", "scripts")
     run(PYTHON, "-m", "unittest", "discover", "-s", "scripts/tests")
-    check_renames()
-    if full:
-        run(PYTHON, "-m", "scripts.generate_preset_suites", "--server", "dedicated")
 
 
 def install_rendering_tools():
@@ -148,7 +157,8 @@ def check_classic(runner, release):
         else:
             check_saved_world(runner, loader, prefix, env)
         scenarios(runner, loader, prefix, (
-            "examples/smoke/mc1.17.1-1.20.1-dedicated", "examples/gameplay/tick-freeze", "examples/gameplay/recipe",
+            "examples/smoke/mc1.17.1-1.20.1-dedicated", "examples/test-mod/mc1.17.1-1.20.1-machine",
+            "examples/gameplay/tick-freeze", "examples/gameplay/recipe",
             "examples/gameplay/smithing-template" if release == production.MC_1_20_1 else "examples/gameplay/smithing-two-slot",
         ), env)
         run(*XVFB, "java", "-jar", runner, "run-suite", "--loader", loader, "--headless",
@@ -183,15 +193,34 @@ def check_graphics(runner, full):
     run(PYTHON, "-m", "scripts.production.check_production", "--minecraft", "26.4.1", "1.21.1", env=production_env)
 
 
+def smoke():
+    with ThreadPoolExecutor(max_workers=1) as background:
+        build = background.submit(timed, build_all)
+        timed(check_python)
+        timed(install_rendering_tools)
+        build.result()
+        renames = background.submit(timed, check_renames)
+        runner, = Path("build/packages/runner-cli/libs").glob("runner-cli-*-all.jar")
+        timed(check_graphics, str(runner), False)
+        renames.result()
+
+
 def main():
     parser = argparse.ArgumentParser(description="Run one Ubuntu CI track, including apt installation of Mesa and Xvfb.")
     parser.add_argument("--track", choices=("smoke", "26.4.1+1.21.1", *production.CLASSIC_RELEASES), default="smoke")
     args = parser.parse_args()
+    if args.track == "smoke":
+        timed(smoke)
+        return
     release = production.CLASSIC_RELEASES.get(args.track)
     if release:
         build_classic(release)
     else:
-        build_all(args.track != "smoke")
+        run(PYTHON, "-m", "scripts.production.check_mojang", "--warn-on-revision")
+        build_all()
+        check_python()
+        check_renames()
+        run(PYTHON, "-m", "scripts.generate_preset_suites", "--server", "dedicated")
     install_rendering_tools()
     if release and not release.game_test:
         run(PYTHON, "-m", "scripts.production.check_production", "--minecraft", release.minecraft)
@@ -200,7 +229,7 @@ def main():
     if release:
         check_classic(str(runner), release)
     else:
-        check_graphics(str(runner), args.track != "smoke")
+        check_graphics(str(runner), True)
 
 
 if __name__ == "__main__":

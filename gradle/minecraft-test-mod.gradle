@@ -5,12 +5,17 @@ def fixture = sourceSets.create('testMod') {
 multiverArtifacts.sources('testMod', 'test-mod')
 tasks.named(fixture.compileJavaTaskName, JavaCompile) { options.encoding = 'UTF-8' }
 
-def metadata = [version: project.version]
 tasks.named(fixture.processResourcesTaskName, ProcessResources) {
-    inputs.properties metadata
-    filesMatching(['fabric.mod.json', 'META-INF/neoforge.mods.toml']) { expand metadata }
-    if (nodeLoader == 'neoforge') {
-        from(rootProject.file('packages/loaders/forge/src/main/resources/v1_21_1_entry/data/mce2e121/structure/mce2e121.empty.nbt')) {
+    inputs.properties nodeMetadata
+    filesMatching(['fabric.mod.json', 'META-INF/mods.toml', 'META-INF/neoforge.mods.toml']) { expand nodeMetadata }
+    if (classicTests) {
+        def fabric = nodeLoader == 'fabric'
+        from(classicStructure) {
+            into (fabric || vanillaGameTest ? 'data/minecraft/structures' : 'data/mce2e_test/structures')
+            rename { fabric ? 'mce2e_test.machine.nbt' : 'mce2e_test.empty.nbt' }
+        }
+    } else if (nodeLoader == 'neoforge') {
+        from(rootProject.file('packages/loaders/forge/src/main/resources/v1_21_1/entrypoint/data/mce2e121/structure/mce2e121.empty.nbt')) {
             into 'data/mce2e_test/structure'
             rename { 'mce2e_test.empty.nbt' }
         }
@@ -39,4 +44,11 @@ if (nodeLoader == 'fabric') {
     }
     assemble.dependsOn distribution
     multiverArtifacts.verifyRemapped('remapTestModJar', 'testMod')
+} else if (project.hasProperty('nodeForgeToolchain')) {
+    java.registerFeature('testMod') { usingSourceSet(fixture) }
+    def distribution = obfuscation.reobfuscate(fixtureJar, fixture) { task ->
+        task.archiveFileName = artifact + '.jar'
+    }
+    assemble.dependsOn distribution
+    multiverArtifacts.verifyRemapped(distribution.name, 'testMod')
 }

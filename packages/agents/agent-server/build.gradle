@@ -45,7 +45,7 @@ sourceSets.test {
 }
 
 tasks.named('compileTestJava') {
-    source 'src/main/java/dev/mce2e/game/server/v1_20_1/RecipeInputType.java'
+    source 'src/main/java/dev/mce2e/v1_20_1/game/server/RecipeInputType.java'
 }
 
 test {

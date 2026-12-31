@@ -22,7 +22,7 @@ if (classicTests || !gameTests) {
     }
 } else {
     processResources {
-        from(rootProject.file('packages/loaders/forge/src/main/resources/v1_21_1_entry/data/mce2e121/structure/mce2e121.empty.nbt')) {
+        from(rootProject.file('packages/loaders/forge/src/main/resources/v1_21_1/entrypoint/data/mce2e121/structure/mce2e121.empty.nbt')) {
             into 'data/mce2e121/structure'
             rename { 'empty.nbt' }
         }

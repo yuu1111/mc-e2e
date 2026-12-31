@@ -2,7 +2,10 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from contextlib import redirect_stdout
+from io import StringIO
 from pathlib import Path
+from threading import Event
 from unittest.mock import patch
 
 from scripts import ci
@@ -10,9 +13,10 @@ from scripts.ci import check_gametest
 
 
 class Coverage(unittest.TestCase):
-    def commands(self, track=None):
+    def commands(self, track=None, execute=None):
         args = ["ci.py"] if track is None else ["ci.py", "--track", track]
-        with patch.object(sys, "argv", args), patch.object(ci, "run") as run, \
+        with redirect_stdout(StringIO()), patch.object(sys, "argv", args), \
+                patch.object(ci, "run", side_effect=execute) as run, \
                 patch.object(ci, "check_gametest") as server, \
                 patch.object(ci, "check_saved_world") as saved, \
                 patch.object(Path, "glob", side_effect=lambda pattern: [Path(__file__)]):
@@ -21,7 +25,8 @@ class Coverage(unittest.TestCase):
 
     def test_push_builds_and_checks_renames_but_only_launches_two_titles(self):
         commands, servers, saves = self.commands()
-        self.assertTrue(any("verifyAll" in c and "test" in c for c in commands))
+        build, = [c for c in commands if "verifyAll" in c]
+        self.assertTrue({"build", "test", "--max-workers=2"}.issubset(build))
         self.assertTrue(any("unittest" in c for c in commands))
         renames, = [c for c in commands if "--minecraft-jars" in c]
         games = renames[renames.index("--minecraft-jars") + 1:]
@@ -34,6 +39,20 @@ class Coverage(unittest.TestCase):
             self.assertIn("packages/scenario/examples/smoke/title-screen.json", command)
         self.assertEqual((servers, saves), (0, 0))
         self.assertFalse(any("scripts.production.check_production" in c or "scripts.drive.check_drive" in c for c in commands))
+
+    def test_smoke_waits_for_rename_failure_even_when_titles_can_start(self):
+        launched = Event()
+
+        def execute(*cmd, **kwargs):
+            if "--minecraft-jars" in cmd:
+                self.assertTrue(launched.wait(timeout=2), "title launch blocked by rename check")
+                raise subprocess.CalledProcessError(7, cmd)
+            if "-jar" in cmd:
+                launched.set()
+
+        with self.assertRaises(subprocess.CalledProcessError) as error:
+            self.commands(execute=execute)
+        self.assertEqual(error.exception.returncode, 7)
 
     def test_manual_tracks_cover_every_release_once_and_supported_classic_loaders(self):
         versions = []

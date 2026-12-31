@@ -29,7 +29,7 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
           repository: yuu1111/mc-multiver
-          ref: d3de4994e8d32ad14c8dea74909352b99ba130bd
+          ref: c21619a8b09d0d597f7e23ace77143fcb5ee5202
           path: build/mc-multiver
           persist-credentials: false
       - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961
@@ -48,11 +48,13 @@ jobs:
         if: matrix.track == 'smoke'
         run: python3 build/mc-multiver/scripts/ci_cache.py .
       - name: Cache Gradle dependencies and Minecraft tool outputs
+        id: dependencies
         if: matrix.track == 'smoke'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
           key: ubuntu-24.04-${{ runner.arch }}-${{ steps.minecraft.outputs.key }}
           path: ${{ steps.minecraft.outputs.paths }}
-      - run: python3 scripts/ci.py --track "$TRACK"
+      - name: Verify (cache ${{ matrix.track != 'smoke' && 'off' || steps.dependencies.outputs.cache-hit == 'true' && 'hit' || 'miss' }})
+        run: python3 scripts/ci.py --track "$TRACK"
         env:
           TRACK: ${{ matrix.track }}

@@ -14,7 +14,7 @@ dependencies {
 
 sourceSets.test.java.srcDirs '../../agents/agent-client/src/test/java', '../../agents/agent-server/src/test/java'
 tasks.named('compileTestJava') {
-    source rootProject.file('packages/agents/agent-server/src/main/java/dev/mce2e/game/server/v1_20_1/RecipeInputType.java')
+    source rootProject.file('packages/agents/agent-server/src/main/java/dev/mce2e/v1_20_1/game/server/RecipeInputType.java')
 }
 sourceSets.create('testMod') { compileClasspath += sourceSets.main.compileClasspath }
 multiverArtifacts.sources('testMod', 'test-mod')

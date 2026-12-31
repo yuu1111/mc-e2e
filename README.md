@@ -26,9 +26,11 @@ Mojang が同じバージョンの配布情報を改訂したかどうかは、`
 
 `scenario/examples/` は実行するシナリオとスイート、`scenario/fixtures/` は各シナリオから参照するワールド定義・テンプレート・パックです。機械の状態遷移は `:packages:test-mod:test --tests "*MachineStateTest"`、レシピ入力の判定は `:packages:agent-server:test --tests "*RecipeInputTypeTest"` で実行できます。
 
-ゲーム側の共通コードは各モジュールの `src/main/java`、リソースは `src/main/resources` に置きます。旧 `src/multiver` と版の境界で分けたツリーは使いません。[設定](settings.gradle)の `modules` が各ノードで使う版別パッケージを、`compat` がインターフェースの実装を選びます。接続同期は `agent-client` の一部です。1.17.1〜1.19.2 の両ローダーと 1.20.1 の NeoForge でのみ使います。
+ゲーム側の Java は `src/main/java/dev/mce2e/` の直下を `common` と版 (`v1_20_1` など) に分けます。ローダーや用途を限定する場合は、版のすぐ下に `fabric`、`forge`、`neoforge`、`gametest` などの選択名を置き、その下に役割を置きます。ソースの package 宣言は配置に合わせ、import は合成後の名前を使います。リソースは `src/main/resources` が起点です。[設定](settings.gradle)の `modules` が各ノードで使う版別パッケージを、`compat` がインターフェースの実装を選びます。接続同期は `agent-client` の一部です。1.17.1〜1.19.2 の両ローダーと 1.20.1 の NeoForge でのみ使います。
 
-基準版は一体型 JAR とテスト Mod の両方が動く 1.21.1 です。共通コードから新旧の版へ名前を変換し、動作の違いは `ClientHud` などのインターフェースで分けます。残る差は `*Methods.java` でメソッド単位に限定し、型全体の置き換えは最後の手段にします。
+`--test-mod` は 1.17.1〜26.4.1 の両ローダーで利用できます。`fixture` が機械・コンソール・プローブを提供します。1.16.5 以下には機械の動作を検証する GameTest API がありません。
+
+基準版は 1.21.1 です。共通コードから新旧の版へ名前を変換し、動作の違いは `ClientHud` などのインターフェースで分けます。残る差は `*Methods.java` でメソッド単位に限定し、型全体の置き換えは最後の手段にします。
 
 Knot の起動設定は [knot.gradle](gradle/knot.gradle)、一体型 JAR の設定は [minecraft.gradle](gradle/minecraft.gradle) にあります。出力先はルートの `build/packages/<プロジェクト名>/`、版ごとのプロジェクトは `build/packages/<版>/<ローダー>/` です。
 

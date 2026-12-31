@@ -41,6 +41,7 @@ bundledVersions.each { version ->
 }
 
 nodes {
+    sourcePackage('dev.mce2e')
     baseVersion = '1.21.1'
     roleSource('client', 'packages/agents/agent-client/src')
     roleSource('server', 'packages/agents/agent-server/src')
@@ -59,7 +60,7 @@ nodes {
             node(version, Loader.FABRIC, [(":packages:${version}:fabric".toString()): ['client', 'server', 'fabric']])
         }
     }
-    def game = ['v1_21_1_advancements', 'v1_21_1_game', 'v1_21_1_glfw', 'v1_21_1']
+    def game = ['v1_21_1_advancements', 'v1_21_1_glfw', 'v1_21_1']
     def log = ['v1_21_1_log']
     def connect = ['v1_20_1_connect']
     def game120 = ['v1_20_1', 'v1_20_1_functions', 'v1_20_1_chunkmap'] + game
@@ -74,13 +75,13 @@ nodes {
     def access119 = ['v1_19_2_access'] + access
     def access117 = ['v1_17_1_access'] + access119
     game116 += ['v1_16_5_access'] + access117
-    def tests120 = ['v1_20_1_tests', 'v1_21_1_tests']
-    def tests118 = ['v1_18_2_tests'] + tests120
-    game += ['v1_21_1_tests'] + access
-    game120 += tests120 + access
-    game119 += tests120 + access119
-    game118 += tests118 + access119
-    game117 += ['v1_17_1_tests'] + tests118 + access117
+    def gameTest120 = ['v1_20_1_gametest', 'v1_21_1_gametest']
+    def gameTest118 = ['v1_18_2_gametest'] + gameTest120
+    game += ['v1_21_1_gametest'] + access
+    game120 += gameTest120 + access
+    game119 += gameTest120 + access119
+    game118 += gameTest118 + access119
+    game117 += ['v1_17_1_gametest'] + gameTest118 + access117
     def forge113 = ['v1_13_2', 'v1_13_2_forge', 'v1_14_4_forge', 'v1_15_2_forge', 'v1_16_5_forge'] + game113
     def forge112 = ['v1_12_2', 'v1_12_2_forge'] + (forge113 - 'v1_21_1_glfw')
     def forge111 = forge112 - ['v1_21_1_advancements', 'v1_20_1_functions', 'v1_18_2_toasts']
@@ -101,10 +102,17 @@ nodes {
     modules('1.19.2', Loader.FABRIC, game119 + log)
     modules('1.20.1', Loader.NEOFORGE, game120 + log + connect)
     modules('1.20.1', Loader.FABRIC, game120 + log + 'v1_20_1_fabric')
-    modules('1.21.1', Loader.NEOFORGE, ['v1_21_1_entry', 'v1_21_1_neoforge'] + game + log)
-    modules('1.21.1', Loader.FABRIC, ['v1_21_1_entry', 'v1_21_1_fabric'] + game + log)
+    modules('1.21.1', Loader.NEOFORGE, ['v1_21_1_entrypoint', 'v1_21_1_neoforge'] + game + log)
+    modules('1.21.1', Loader.FABRIC, ['v1_21_1_entrypoint', 'v1_21_1_fabric'] + game + log)
     modules(mc, Loader.NEOFORGE, ['v26_4_1_neoforge', 'v26_4_1'] + log)
     modules(mc, Loader.FABRIC, ['v26_4_1_fabric', 'v26_4_1'] + log)
+    def fixtureVersions = ['1.17.1', '1.18.2', '1.19.2', '1.20.1']
+    fixtureVersions.eachWithIndex { version, index ->
+        def shared = fixtureVersions.drop(index).collect { 'v' + it.replace('.', '_') }
+        def variants = { loader -> shared.collectMany { [it + '_' + loader, it] } }
+        roleModules('test-mod', version, forgeLoader(version), variants('forge') + 'v1_21_1')
+        roleModules('test-mod', version, Loader.FABRIC, variants('fabric') + ['v1_21_1_fabric', 'v1_21_1'])
+    }
     ['SectionVisibility', 'ClientHud'].each { type ->
         compat("dev.mce2e.shared.${type}") { api ->
             api.bindVersion('1.11.2', type == 'ClientHud' ? 'dev.mce2e.shared.v1_11_2.ClientHudImpl'
@@ -123,6 +131,10 @@ nodes {
 
 renames {
     since('1.18.2') { table ->
+        table.type('net.minecraftforge.fmllegacy.network.NetworkDirection', 'net.minecraftforge.network.NetworkDirection')
+        table.type('net.minecraftforge.fmllegacy.network.NetworkEvent', 'net.minecraftforge.network.NetworkEvent')
+        table.type('net.minecraftforge.fmllegacy.network.NetworkRegistry', 'net.minecraftforge.network.NetworkRegistry')
+        table.type('net.minecraftforge.fmllegacy.network.simple.SimpleChannel', 'net.minecraftforge.network.simple.SimpleChannel')
         table.type('org.apache.logging.log4j.LogManager', 'com.mojang.logging.LogUtils')
     }
     since('1.20.1') { table ->

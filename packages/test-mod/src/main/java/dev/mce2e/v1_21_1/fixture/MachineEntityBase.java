@@ -1,0 +1,105 @@
+package dev.mce2e.v1_21_1.fixture;
+
+import dev.mce2e.fixture.machine.MachineState;
+import dev.mce2e.protocol.GameEvents;
+import dev.mce2e.protocol.Inspectable;
+import java.util.Map;
+import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+
+abstract class MachineEntityBase extends BlockEntity implements Inspectable {
+    private MachineState machine = MachineState.IDLE;
+    private String note = "";
+    private ItemStack slot = ItemStack.EMPTY;
+
+    MachineEntityBase(BlockPos pos, BlockState state) {
+        super(TestMod.machineType(), pos, state);
+    }
+
+    public int energy() { return machine.energy(); }
+    public int phase() { return machine.phase(); }
+    public int level() { return machine.level(); }
+    public int page() { return machine.page(); }
+    public int count() { return slot.getCount(); }
+
+    @Override
+    public Map<String, ?> inspectState() {
+        return Map.of("energy", energy(), "phase", phase(), "level", level(), "page", page(), "count", count());
+    }
+
+    void apply(Player player, String op, int value) {
+        switch (op) {
+            case "slot" -> {
+                if (value != 1 || !slot.isEmpty()) { return; }
+                Inventory inventory = player.getInventory();
+                for (int i = 0; i < inventory.items.size(); i++) {
+                    if (inventory.getItem(i).getItem() == Items.DIAMOND) {
+                        slot = inventory.removeItem(i, 1);
+                        break;
+                    }
+                }
+                if (slot.isEmpty()) { return; }
+                player.inventoryMenu.broadcastChanges();
+            }
+            case "drag" -> {
+                if (value != 1 || slot.isEmpty()) { return; }
+                Inventory inventory = player.getInventory();
+                if (inventory.getFreeSlot() < 0 && inventory.getSlotWithRemainingSpace(slot) < 0) { return; }
+                if (!inventory.add(slot)) { return; }
+                slot = ItemStack.EMPTY;
+                player.inventoryMenu.broadcastChanges();
+            }
+            default -> {
+                java.util.Optional<MachineState> next = machine.control(op, value);
+                if (next.isEmpty()) { return; }
+                machine = next.get();
+            }
+        }
+        syncState();
+        GameEvents.emit("mce2e_test:changed", Map.of("op", op, "value", value, "count", count(),
+                "level", level(), "page", page(), "energy", energy(), "phase", phase()));
+    }
+
+    void tick() {
+        if (!machine.running()) { return; }
+        machine = machine.tick();
+        syncState();
+    }
+
+    private void syncState() {
+        setChanged();
+        BlockState state = getBlockState();
+        level.sendBlockUpdated(worldPosition, state, state, Block.UPDATE_CLIENTS);
+    }
+
+    void dropInventory() {
+        ItemStack dropped = slot;
+        slot = ItemStack.EMPTY;
+        Block.popResource(level, worldPosition, dropped);
+    }
+
+    final ItemStack slot() { return slot; }
+
+    final void saveState(CompoundTag output) {
+        output.putInt("energy", energy());
+        output.putInt("phase", phase());
+        output.putInt("level", level());
+        output.putInt("page", page());
+        output.putBoolean("running", machine.running());
+        output.putString("test:作業メモ.01", note);
+    }
+
+    final void loadState(CompoundTag input, ItemStack stack) {
+        machine = new MachineState(input.getInt("energy"), input.getInt("phase"),
+                input.getInt("level"), input.getInt("page"), input.getBoolean("running"));
+        note = input.getString("test:作業メモ.01");
+        slot = stack;
+    }
+}

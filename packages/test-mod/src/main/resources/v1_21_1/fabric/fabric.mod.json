@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "id": "mce2e_test",
+  "version": "${version}",
+  "name": "mc-e2e test console",
+  "license": "MIT",
+  "entrypoints": {
+    "main": ["dev.mce2e.fixture.TestMod"],
+    "client": ["dev.mce2e.fixture.LayerEvents"],
+    "fabric-gametest": ["dev.mce2e.fixture.Mce2e_test"]
+  },
+  "depends": {
+    "fabricloader": ">=0.16.0",
+    "minecraft": "1.21.1",
+    "java": ">=21",
+    "fabric-api": "*",
+    "mce2e121": "*"
+  }
+}

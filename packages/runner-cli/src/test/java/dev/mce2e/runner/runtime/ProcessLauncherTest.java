@@ -68,8 +68,15 @@ class ProcessLauncherTest {
             Path libs = tempDir.resolve("build/packages/" + minecraft + "/" + module + "/libs");
             assertEquals(libs.resolve("mce2e-" + minecraft + "-" + module + "-4.5.6.jar"),
                     runtime.bridgeJar(tempDir, loader, "4.5.6"));
+            if (List.of("1.14.4", "1.15.2", "1.16.5").contains(minecraft)) {
+                assertThrows(IllegalArgumentException.class, () -> runtime.bridgeTestJar(tempDir, loader, false));
+                assertThrows(IllegalArgumentException.class, () -> runtime.bridgeTestJar(tempDir, loader, true));
+                continue;
+            }
             Path dev = libs.resolve("mce2e-test-" + minecraft + "-" + module + ".jar");
-            assertEquals(dev, runtime.bridgeTestJar(tempDir, loader, false));
+            boolean namedForge = !fabric && !minecraft.equals("1.21.1");
+            assertEquals(namedForge ? libs.resolveSibling("devlibs").resolve(dev.getFileName()) : dev,
+                    runtime.bridgeTestJar(tempDir, loader, false));
             assertEquals(fabric ? libs.resolve("mce2e-test-" + minecraft + "-fabric-intermediary.jar") : dev,
                     runtime.bridgeTestJar(tempDir, loader, true));
         }

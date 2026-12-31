@@ -12,16 +12,17 @@ compileJava.options.encoding = 'UTF-8'
 if (java.toolchain.languageVersion.get().asInt() == 8) project.ext.nodeJavaSources.from(protocolSources)
 else compileJava.source protocolSources
 
-def metadata = [version: project.version, minecraft: nodeMinecraft]
+ext.nodeMetadata = [version: project.version, minecraft: nodeMinecraft]
 if (classicTests && nodeLoader == 'fabric') {
-    metadata.fabricApiId = nodeMinecraft == '1.17.1' ? 'fabric' : 'fabric-api'
-    metadata.javaMajor = java.toolchain.languageVersion.get().asInt()
+    nodeMetadata.fabricApiId = nodeMinecraft == '1.17.1' ? 'fabric' : 'fabric-api'
+    nodeMetadata.javaMajor = java.toolchain.languageVersion.get().asInt()
 }
 if ((classicTests || !gameTests) && nodeLoader != 'fabric') {
-    metadata.loaderMajor = nodeLoaderMajor
+    nodeMetadata.loaderMajor = nodeLoaderMajor
 }
+ext.classicStructure = rootProject.file('packages/loaders/forge/src/main/resources/v1_20_1/gametest/data/mce2e120/structures/mce2e120.empty.nbt')
 processResources {
-    inputs.properties metadata
+    inputs.properties nodeMetadata
     if (nodeMinecraft in ['1.11.2', '1.12.2']) exclude 'META-INF/mods.toml'
     if (nodeMinecraft in ['1.14.4', '1.15.2', '1.16.5', '1.17.1']) {
         filesMatching('mce2e120.client.mixins.json') {
@@ -32,14 +33,14 @@ processResources {
         def compatibility = "JAVA_${java.toolchain.languageVersion.get().asInt()}".toString()
         filesMatching('*.mixins.json') { filter { it.replace('JAVA_17', compatibility) } }
     }
-    filesMatching(['mcmod.info', 'fabric.mod.json', 'META-INF/mods.toml', 'META-INF/neoforge.mods.toml']) { expand(metadata) }
+    filesMatching(['mcmod.info', 'fabric.mod.json', 'META-INF/mods.toml', 'META-INF/neoforge.mods.toml']) { expand(nodeMetadata) }
     if (vanillaGameTest) {
-        from(rootProject.file('packages/loaders/forge/src/main/resources/v1_20_1_tests/data/mce2e120/structures/mce2e120.empty.nbt')) {
+        from(classicStructure) {
             into 'data/minecraft/structures'
         }
     }
     if (classicTests) {
-        from(rootProject.file('packages/loaders/forge/src/main/resources/v1_20_1_tests/data/mce2e120/structures/mce2e120.empty.nbt')) {
+        from(classicStructure) {
             into (nodeLoader != 'fabric' && !vanillaGameTest ? 'data/mce2e120/structures' : 'data/minecraft/structures')
             rename { 'mce2e120.sandfalls.nbt' }
         }
@@ -47,4 +48,4 @@ processResources {
 }
 
 apply from: rootProject.file("gradle/minecraft-${nodeLoader == 'fabric' ? 'fabric' : 'neo'}.gradle")
-if (gameTests && !classicTests) apply from: rootProject.file('gradle/minecraft-test-mod.gradle')
+if (gameTests) apply from: rootProject.file('gradle/minecraft-test-mod.gradle')

@@ -1,0 +1,22 @@
+modLoader="javafml"
+loaderVersion="[${loaderMajor},)"
+license="MIT"
+
+[[mods]]
+modId="mce2e_test"
+version="${version}"
+displayName="mc-e2e test console"
+
+[[dependencies.mce2e_test]]
+modId="minecraft"
+mandatory=true
+versionRange="[${minecraft}]"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.mce2e_test]]
+modId="mce2e120"
+mandatory=true
+versionRange="[0,)"
+ordering="AFTER"
+side="BOTH"

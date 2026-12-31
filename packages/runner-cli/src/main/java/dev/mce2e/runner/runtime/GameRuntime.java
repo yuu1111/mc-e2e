@@ -122,7 +122,12 @@ public enum GameRuntime {
     Path bridgeTestJar(Path root, RunnerOptions.Loader loader, boolean production) {
         String module = module(loader);
         String suffix = production && loader == RunnerOptions.Loader.FABRIC ? "-intermediary" : "";
-        return nodeDirectory(root).resolve(module).resolve("libs/mce2e-test-" + minecraft + "-" + module + suffix + ".jar");
+        if (requiresJava8()) {
+            throw new IllegalArgumentException("--test-mod requires Minecraft 1.17.1 or later (GameTest): " + minecraft);
+        }
+        boolean namedForge = !production && usesModClasses(loader);
+        return nodeDirectory(root).resolve(module).resolve(namedForge ? "devlibs" : "libs")
+                .resolve("mce2e-test-" + minecraft + "-" + module + suffix + ".jar");
     }
 
     public Path javaExecutable(Map<String, String> env) throws IOException {
