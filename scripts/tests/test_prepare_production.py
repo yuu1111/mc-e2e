@@ -12,9 +12,11 @@ from unittest.mock import patch
 from zipfile import ZipFile
 
 from scripts.production import common, releases
+from scripts.production.check_production import check_sample
 from scripts.production.fabric import prepare_fabric
 from scripts.production.forge import (
     install,
+    prepare_forge_client,
     prepare_forge_server,
     seed_server_libraries,
     service_classpath,
@@ -23,13 +25,94 @@ from scripts.production.prepare import main
 
 
 class ProductionClientTest(unittest.TestCase):
-    def test_forge25_rejects_fabric_before_creating_a_launch(self):
+    def test_forge_only_releases_reject_fabric_before_creating_a_launch(self):
+        for version in ("1.12.2", "1.13.2"):
+            with (
+                self.subTest(version=version),
+                patch.object(sys, "argv", ["prepare", "--minecraft", version, "--loader", "fabric"]),
+                redirect_stderr(io.StringIO()) as error, self.assertRaises(SystemExit),
+            ):
+                main()
+            self.assertIn(f"Unsupported loader fabric for Minecraft {version}", error.getvalue())
+
+    def test_forge14_requires_game_translated_greeting_in_addition_to_mixin_and_at(self):
+        with TemporaryDirectory() as folder:
+            log = Path(folder, "client-gradle.log")
+            markers = ("hello_multiver ResourceLocation Mixin applied\n"
+                       "hello_multiver Forge AT applied: hello_multiver:example\n")
+            log.write_text(markers, encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "lang applied"):
+                check_sample(Path(folder), "forge", "1.12.2")
+            log.write_text(markers + "hello_multiver lang applied: Hello from Minecraft 1.12.2!\n", encoding="utf-8")
+            check_sample(Path(folder), "forge", "1.12.2")
+
+    def test_forge14_launchwrapper_verifies_unpatched_jars_and_extracts_classifier_only_natives(self):
+        def artifact(path):
+            return {"path": path.name, "url": "", "sha1": hashlib.sha1(path.read_bytes()).hexdigest()}
+
+        def arguments(side):
+            return [json.loads(line) for line in (root / f"{side}.args").read_text(encoding="utf-8").splitlines()]
+
         with (
-            patch.object(sys, "argv", ["prepare", "--minecraft", "1.13.2", "--loader", "fabric"]),
-            redirect_stderr(io.StringIO()) as error, self.assertRaises(SystemExit),
+            TemporaryDirectory() as folder, patch.object(releases, "REPO", Path(folder)),
+            patch.object(common, "assets_root", return_value=Path(folder)), redirect_stdout(io.StringIO()),
+            patch.dict(releases.VERSIONS, {"1.12.2.sha256.mixin-0.8.5.jar": hashlib.sha256(b"mixin").hexdigest()}),
         ):
-            main()
-        self.assertIn("Unsupported loader fabric for Minecraft 1.13.2", error.getvalue())
+            release = releases.MC_1_12_2
+            root = release.root("forge")
+            libs = root / "client/libraries"
+            libs.mkdir(parents=True)
+            mixin = release.forge_build_directory / "forgegradle/libraries/mixin-0.8.5.jar"
+            mixin.parent.mkdir(parents=True)
+            mixin.write_bytes(b"mixin")
+            forge = libs / f"forge-{release.forge_version}.jar"
+            forge.write_bytes(b"forge")
+            server = root / "server/minecraft_server.1.12.2.jar"
+            server.parent.mkdir()
+            server.write_bytes(b"server")
+            (server.parent / forge.name).write_bytes(forge.read_bytes())
+            client = root / "client/versions/1.12.2/1.12.2.jar"
+            client.parent.mkdir(parents=True)
+            client.write_bytes(b"client")
+            native = libs / "natives-linux.jar"
+            with ZipFile(native, "w") as archive:
+                archive.writestr("liblwjgl64.so", b"native")
+                archive.writestr("../invalid.so", b"invalid")
+            manifest = {"downloads": {"server": artifact(server), "client": artifact(client)}, "assetIndex": {"id": "1.12"},
+                        "libraries": [{"name": "example:platform:1", "natives": {"linux": "natives-linux"},
+                                       "downloads": {"classifiers": {"natives-linux": artifact(native)}}}]}
+            profile = root / "client/versions" / release.forge_profile / (release.forge_profile + ".json")
+            profile.parent.mkdir()
+            profile.write_text(json.dumps({
+                "mainClass": "net.minecraft.launchwrapper.Launch",
+                "minecraftArguments": "--tweakClass net.minecraftforge.fml.common.launcher.FMLTweaker --versionType Forge",
+                "libraries": [{"name": ":".join(release.module), "downloads": {"artifact": artifact(forge)}}],
+            }), encoding="utf-8")
+            installer = root / f"forge-{release.forge_version}-installer.jar"
+            with ZipFile(installer, "w") as archive:
+                archive.writestr("version.json", profile.read_bytes())
+                archive.writestr("install_profile.json", json.dumps({"libraries": [], "processors": []}))
+            release = release._replace(installer_sha256=hashlib.sha256(installer.read_bytes()).hexdigest(),
+                                       profile_sha1=artifact(profile)["sha1"])
+            with patch("scripts.production.forge.game_manifest", return_value=manifest):
+                prepare_forge_client(Path("java"), "linux", release)
+                prepare_forge_server(Path("java"), "linux", release)
+                args = arguments("client")
+                self.assertEqual(args[-4:], ["--tweakClass", "net.minecraftforge.fml.common.launcher.FMLTweaker",
+                                              "--tweakClass", "org.spongepowered.asm.launch.MixinTweaker"])
+                self.assertEqual(args[args.index("-cp") + 1].split(os.pathsep),
+                                 [p.as_posix() for p in (forge, mixin, client)])
+                natives, = [Path(arg.split("=", 1)[1]) for arg in args if arg.startswith("-Djava.library.path=")]
+                self.assertEqual((natives / "liblwjgl64.so").read_bytes(), b"native")
+                self.assertFalse((natives.parent / "invalid.so").exists())
+                self.assertEqual(arguments("server")[-3:], ["net.minecraftforge.fml.relauncher.ServerLaunchWrapper",
+                                                             "--tweakClass", "org.spongepowered.asm.launch.MixinTweaker"])
+                server.write_bytes(b"bad")
+                with self.assertRaisesRegex(ValueError, "Hash mismatch"):
+                    prepare_forge_server(Path("java"), "linux", release)
+                native.write_bytes(b"bad")
+                with self.assertRaisesRegex(ValueError, "Hash mismatch"):
+                    prepare_forge_client(Path("java"), "linux", release)
 
     def test_forge25_isolates_verified_mixin_from_modlauncher(self):
         with TemporaryDirectory() as folder, patch.object(releases, "MULTIVER", Path(folder)):

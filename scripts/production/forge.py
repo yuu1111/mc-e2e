@@ -18,6 +18,8 @@ from .common import (
 )
 from .releases import VERSIONS, Release
 
+MIXIN_TWEAKER = "org.spongepowered.asm.launch.MixinTweaker"
+
 
 def service_classpath(release: Release) -> list[str]:
     names = VERSIONS.get(f"{release.minecraft}.forgeServices")
@@ -139,7 +141,7 @@ def prepare_forge_server(java: Path, system: str, release: Release) -> None:
     platform_args = "win_args.txt" if system == "windows" else "unix_args.txt"
     neo = libraries / release.group_path / release.forge_artifact / release.forge_version
     name = f"{release.forge_artifact}-{release.forge_version}"
-    if release.minecraft in ("1.13.2", "1.14.4", "1.15.2", "1.16.5"):
+    if release.minecraft in ("1.12.2", "1.13.2", "1.14.4", "1.15.2", "1.16.5"):
         launcher = root / "server" / f"{name}.jar"
         if not launcher.exists():
             install(java, release, root, "server")
@@ -150,6 +152,18 @@ def prepare_forge_server(java: Path, system: str, release: Release) -> None:
                      for lib in profile["libraries"] + setup["libraries"]}
         module = ":".join(release.module)
         verify(launcher, artifacts[module]["sha1"])
+        if release.minecraft == "1.12.2":
+            # Forge 14 launches the vanilla server via its manifest rather than patching a server JAR.
+            server = root / "server" / f"minecraft_server.{release.minecraft}.jar"
+            verify(server, game_manifest(root, release)["downloads"]["server"]["sha1"])
+            for library in profile["libraries"]:
+                if library["name"] != module:
+                    artifact = library["downloads"]["artifact"]
+                    verify(libraries / artifact["path"], artifact["sha1"])
+            cp = os.pathsep.join([launcher.as_posix(), *service_classpath(release), server.as_posix()])
+            write_server(root, ["-cp", cp, VERSIONS[f"{release.minecraft}.forgeServerMain"],
+                                "--tweakClass", MIXIN_TWEAKER], release)
+            return
         verify(neo / f"{name}-universal.jar", artifacts[module + ":universal"]["sha1"])
         verify(neo / f"{name}-server.jar", setup["data"]["PATCHED_SHA"]["server"].strip("'"))
         args = ["-jar", launcher.as_posix()]
@@ -191,6 +205,35 @@ def prepare_forge_server(java: Path, system: str, release: Release) -> None:
     write_server(root, args, release)
 
 
+def launchwrapper_client(root: Path, system: str, release: Release, loader: dict, base: dict, jar: Path) -> None:
+    libraries = root / "client/libraries"
+    natives = root / "client/natives" / system
+    # LaunchWrapper must not see both Forge and vanilla versions of Log4j.
+    overridden = {lib["name"].rsplit(":", 1)[0] for lib in loader["libraries"]}
+    vanilla = [lib for lib in base["libraries"] if lib["name"].rsplit(":", 1)[0] not in overridden]
+    paths = []
+    for lib in loader["libraries"] + vanilla:
+        classifier = lib.get("natives", {}).get(system)
+        for artifact in client_artifacts([lib], system):
+            path = libraries / artifact["path"]
+            fetch(path, artifact["url"], artifact["sha1"])
+            if classifier and artifact == lib["downloads"]["classifiers"][classifier]:
+                # LWJGL 2 does not extract native libraries from the classpath.
+                natives.mkdir(parents=True, exist_ok=True)
+                with ZipFile(path) as archive:
+                    for entry in archive.namelist():
+                        if entry.endswith((".dll", ".so")) and Path(entry).name == entry:
+                            (natives / entry).write_bytes(archive.read(entry))
+            else:
+                paths.append(path.as_posix())
+    paths.extend(service_classpath(release))
+    args = loader["minecraftArguments"].split()
+    tweaker = args[args.index("--tweakClass") + 1]
+    loader["arguments"] = {"versionType": args[args.index("--versionType") + 1],
+                           "game": ["--userType", "legacy", "--tweakClass", tweaker, "--tweakClass", MIXIN_TWEAKER]}
+    write_launch(root, base["assetIndex"], loader, paths, jar, [], release.forge_profile, release, natives.as_posix())
+
+
 def prepare_forge_client(java: Path, system: str, release: Release) -> None:
     root = release.root(release.forge_loader)
     client = root / "client"
@@ -206,6 +249,9 @@ def prepare_forge_client(java: Path, system: str, release: Release) -> None:
     base = game_manifest(root, release)
     loader = json.loads(profile.read_bytes())
     verify(jar, base["downloads"]["client"]["sha1"])
+    if release.minecraft == "1.12.2":
+        launchwrapper_client(root, system, release, loader, base, jar)
+        return
     patched = (release.forge_artifact, "-client") if release != releases.CURRENT else ("minecraft-client-patched", "")
     for artifact, suffix in (patched, (release.forge_artifact, "-universal")):
         folder = libraries / release.group_path / artifact / release.forge_version

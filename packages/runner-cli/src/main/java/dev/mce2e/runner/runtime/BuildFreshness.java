@@ -62,7 +62,7 @@ final class BuildFreshness {
             case "fabric" -> List.of("protocol", "agents/agent-server", "agents/agent-client", "loaders/fabric", "test-mod");
             case "server" -> List.of("protocol", "agents/agent-server", "loaders/forge", "test-mod");
             case "runner" -> List.of("protocol", "scenario", "runner-cli");
-            case "1.13.2/forge", "1.14.4/forge", "1.15.2/forge", "1.16.5/forge", "1.17.1/forge", "1.18.2/forge", "1.19.2/forge", "1.20.1/neoforge", "1.21.1/neoforge" ->
+            case "1.12.2/forge", "1.13.2/forge", "1.14.4/forge", "1.15.2/forge", "1.16.5/forge", "1.17.1/forge", "1.18.2/forge", "1.19.2/forge", "1.20.1/neoforge", "1.21.1/neoforge" ->
                     List.of("protocol", "agents/agent-client", "agents/agent-server", "loaders/forge", "test-mod");
             case "1.14.4/fabric", "1.15.2/fabric", "1.16.5/fabric", "1.17.1/fabric", "1.18.2/fabric", "1.19.2/fabric", "1.20.1/fabric", "1.21.1/fabric" ->
                     List.of("protocol", "agents/agent-client", "agents/agent-server", "loaders/fabric", "loaders/forge", "test-mod");
@@ -84,6 +84,10 @@ final class BuildFreshness {
             if (bridge) {
                 if (target.endsWith("/fabric")) {
                     include(digest, root, root.relativize(direct(root, target)).resolve("launch.cfg").toString());
+                } else if (target.equals("1.12.2/forge")) {
+                    for (String env : List.of("client.env", "server.env")) {
+                        digest.update(Files.readAllBytes(direct(root, target).resolve(env)));
+                    }
                 } else if (target.equals("1.20.1/neoforge") || target.endsWith("/forge")) {
                     include(digest, root, root.relativize(direct(root, target)).resolve("mod-classes.txt").toString());
                 }

@@ -20,7 +20,7 @@ public final class ServerEventSink {
 
     public static void damage(LivingEntity entity, DamageSource source, float amount) {
         GameEvents.emit("damage", Map.of(
-                "entity", BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType()).toString(),
+                "entity", ServerRead.entityName(entity),
                 "uuid", entity.getUUID().toString(),
                 "source", damageType(source),
                 "amount", amount));
@@ -28,7 +28,7 @@ public final class ServerEventSink {
 
     public static void death(LivingEntity entity, DamageSource source) {
         GameEvents.emit("death", Map.of(
-                "entity", BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType()).toString(),
+                "entity", ServerRead.entityName(entity),
                 "uuid", entity.getUUID().toString(),
                 "source", damageType(source)));
     }
@@ -44,13 +44,13 @@ public final class ServerEventSink {
     private static void block(String type, BlockPos pos, BlockState state) {
         GameEvents.emit(type, Map.of(
                 "x", pos.getX(), "y", pos.getY(), "z", pos.getZ(),
-                "block", BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString()));
+                "block", blockName(state)));
     }
 
     public static void pickup(Player player, Item item, int count) {
         GameEvents.emit("item_pickup", Map.of(
                 "player", player.getScoreboardName(),
-                "item", BuiltInRegistries.ITEM.getKey(item).toString(),
+                "item", ServerBridge.itemKey(item).toString(),
                 "count", count));
     }
 
@@ -62,5 +62,9 @@ public final class ServerEventSink {
 
     private static String damageType(DamageSource source) {
         return source.typeHolder().getRegisteredName();
+    }
+
+    private static String blockName(BlockState state) {
+        return BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString();
     }
 }

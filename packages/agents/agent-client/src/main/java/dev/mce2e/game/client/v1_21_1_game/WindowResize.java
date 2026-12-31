@@ -21,13 +21,7 @@ final class WindowResize {
         int scale = Observation.positiveInt(request, "guiScale", 0, 999999);
         mainThread.call(() -> {
             Minecraft mc = Minecraft.getInstance();
-            Window window = WindowResize.window(mc);
-            if (window.isFullscreen()) {
-                throw BridgeException.badRequest(Protocol.INVALID_REQUEST, "Windowed mode required");
-            }
-            GLFW.glfwSetWindowSize(window.getWindow(), width, height);
-            setGuiScale(mc, scale);
-            applyResize(mc);
+            resize(mc, width, height, scale);
             return null;
         });
         JsonObject wait = new JsonObject();
@@ -38,21 +32,39 @@ final class WindowResize {
         }
         return mainThread.call(() -> {
             Minecraft mc = Minecraft.getInstance();
-            Window window = WindowResize.window(mc);
+            Size window = size(mc);
             RenderTarget target = mc.getMainRenderTarget();
-            boolean matches = window.getScreenWidth() == width && window.getScreenHeight() == height
-                    && window.getGuiScale() == scale && target.width == window.getWidth() && target.height == window.getHeight();
+            boolean matches = window.width() == width && window.height() == height
+                    && window.scale() == scale && target.width == window.framebufferWidth() && target.height == window.framebufferHeight();
             JsonObject result = Observation.result(matches, matches ? "ok" : "resize_mismatch");
-            result.addProperty("width", window.getScreenWidth());
-            result.addProperty("height", window.getScreenHeight());
+            result.addProperty("width", window.width());
+            result.addProperty("height", window.height());
             result.addProperty("framebufferWidth", target.width);
             result.addProperty("framebufferHeight", target.height);
-            result.addProperty("guiScale", window.getGuiScale());
-            result.addProperty("guiScaledWidth", window.getGuiScaledWidth());
-            result.addProperty("guiScaledHeight", window.getGuiScaledHeight());
+            result.addProperty("guiScale", window.scale());
+            result.addProperty("guiScaledWidth", window.scaledWidth());
+            result.addProperty("guiScaledHeight", window.scaledHeight());
             result.addProperty("language", language(mc));
             return result;
         });
+    }
+
+    record Size(int width, int height, int framebufferWidth, int framebufferHeight, double scale, int scaledWidth, int scaledHeight) {}
+
+    static Size size(Minecraft mc) {
+        Window w = window(mc);
+        return new Size(w.getScreenWidth(), w.getScreenHeight(), w.getWidth(), w.getHeight(), w.getGuiScale(),
+                w.getGuiScaledWidth(), w.getGuiScaledHeight());
+    }
+
+    private static void resize(Minecraft mc, int width, int height, int scale) {
+        Window window = WindowResize.window(mc);
+        if (window.isFullscreen()) {
+            throw BridgeException.badRequest(Protocol.INVALID_REQUEST, "Windowed mode required");
+        }
+        GLFW.glfwSetWindowSize(window.getWindow(), width, height);
+        setGuiScale(mc, scale);
+        applyResize(mc);
     }
 
     private static void applyResize(Minecraft mc) {

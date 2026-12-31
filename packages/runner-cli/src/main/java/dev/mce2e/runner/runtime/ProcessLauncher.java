@@ -2,6 +2,7 @@ package dev.mce2e.runner.runtime;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -11,6 +12,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
+import java.util.jar.JarFile;
+import java.util.jar.Manifest;
 import java.util.stream.Stream;
 
 public final class ProcessLauncher {
@@ -81,6 +84,7 @@ public final class ProcessLauncher {
             String serverToken,
             boolean bonusChest
     ) throws IOException {
+        installMods(options, profile.serverGameDir(), ModSide.SERVER);
         ProcessBuilder builder;
         if (options.gradleLaunch()) {
             builder = new ProcessBuilder(serverCommand(options, profile, isWindows(), bonusChest))
@@ -88,7 +92,7 @@ public final class ProcessLauncher {
         } else {
             builder = options.productionServer() == null
                     ? direct(options, "server", profile.serverGameDir())
-                    : javaProcess(options.productionServer(), profile.serverGameDir());
+                    : productionProcess(options.productionServer(), profile.serverGameDir());
             builder.command().add("--nogui");
             if (bonusChest) {
                 builder.command().add("--bonusChest");
@@ -100,7 +104,6 @@ public final class ProcessLauncher {
         environment.put("MCE2E_LAUNCH_EPOCH_MS", Long.toString(System.currentTimeMillis()));
         environment.put("MCE2E_SERVER_PORT", Integer.toString(serverPort));
         environment.put("MCE2E_SERVER_TOKEN", serverToken);
-        installMods(options, profile.serverGameDir(), ModSide.SERVER);
         return ProcessDiagnostics.track(builder.start(), options, profile.profileDir(), "server");
     }
 
@@ -194,7 +197,9 @@ public final class ProcessLauncher {
             }
             BuildFreshness.check(root, runtime.minecraft + "/" + args.getParent().getFileName(), System.err);
             ProcessBuilder builder = javaProcess(args, directory);
-            if (runtime.usesModClasses(options.loader())) {
+            if (runtime == GameRuntime.MC112) {
+                legacyEnvironment(builder, args.resolveSibling(side + ".env"));
+            } else if (runtime.usesModClasses(options.loader())) {
                 Path classes = args.resolveSibling("mod-classes.txt");
                 String paths = Files.readString(classes).strip();
                 if (paths.isEmpty()) {
@@ -219,7 +224,58 @@ public final class ProcessLauncher {
 
     private static ProcessBuilder productionClient(RunnerOptions options, Path directory) throws IOException {
         configureEarlyWindow(options, directory);
-        return javaProcess(options.productionClient(), directory);
+        return productionProcess(options.productionClient(), directory);
+    }
+
+    private static ProcessBuilder productionProcess(Path args, Path directory) throws IOException {
+        ProcessBuilder builder = javaProcess(args, directory);
+        if (GameRuntime.selected() == GameRuntime.MC112) {
+            legacyMixins(builder, directory.resolve("mods"));
+        }
+        return builder;
+    }
+
+    static void legacyEnvironment(ProcessBuilder builder, Path file) throws IOException {
+        Map<String, String> vars = new LinkedHashMap<>();
+        for (String line : Files.readAllLines(file)) {
+            int split = line.indexOf('=');
+            if (split <= 0 || vars.putIfAbsent(line.substring(0, split), line.substring(split + 1)) != null) {
+                throw new IOException("Invalid LegacyDev environment: " + file);
+            }
+        }
+        if (vars.getOrDefault("mainClass", "").isBlank()) {
+            throw new IOException("Missing LegacyDev mainClass: " + file);
+        }
+        builder.environment().putAll(vars);
+    }
+
+    static void legacyMixins(ProcessBuilder builder, Path mods) throws IOException {
+        // FML compares classpath and mods entries as File objects, without resolving ".".
+        List<String> command = builder.command();
+        int gameDir = command.indexOf("--gameDir");
+        String root = mods.getParent().toRealPath().toString();
+        if (gameDir < 0) {
+            command.addAll(List.of("--gameDir", root));
+        } else {
+            command.set(gameDir + 1, root);
+        }
+        for (Path path : jarsIn(mods)) {
+            try (JarFile jar = new JarFile(path.toFile())) {
+                Manifest manifest = jar.getManifest();
+                String configs = manifest == null ? null : manifest.getMainAttributes().getValue("MixinConfigs");
+                if (configs == null) {
+                    continue;
+                }
+                builder.environment().merge("CLASSPATH", path.toRealPath().toString(), (a, b) -> a + File.pathSeparator + b);
+                for (String config : configs.split(",", -1)) {
+                    String name = config.strip();
+                    if (name.isEmpty() || jar.getJarEntry(name) == null) {
+                        throw new IOException("Missing Mixin configuration " + name + " in " + path);
+                    }
+                    builder.command().addAll(List.of("--mixin", name));
+                }
+            }
+        }
     }
 
     private static void configureEarlyWindow(RunnerOptions options, Path directory) throws IOException {
@@ -233,7 +289,7 @@ public final class ProcessLauncher {
         GameRuntime runtime = GameRuntime.selected();
         Path java = runtime.javaExecutable(System.getenv());
         ProcessBuilder builder = new ProcessBuilder(java.toString()).directory(directory.toFile());
-        if (runtime == GameRuntime.MC113 || runtime == GameRuntime.MC114 || runtime == GameRuntime.MC115 || runtime == GameRuntime.MC116) {
+        if (runtime.requiresJava8()) {
             addJava8Arguments(builder, args);
         } else {
             builder.command().add("@" + args.toAbsolutePath());

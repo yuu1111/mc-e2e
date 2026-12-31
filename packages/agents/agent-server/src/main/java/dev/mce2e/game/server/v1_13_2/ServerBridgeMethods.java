@@ -1,9 +1,11 @@
 package dev.mce2e.game.server.v1_13_2;
 
+import net.minecraft.world.storage.SessionLockException;
+
 class ServerBridgeMethods {
     private static void setDifficulty(MinecraftServer server, String difficultyName) {
         for (Difficulty difficulty : Difficulty.values()) {
-            if (difficulty.getTranslationKey().equals(difficultyName)) {
+            if (difficultyName(difficulty).equals(difficultyName)) {
                 server.setDifficultyForAllWorlds(difficulty);
                 return;
             }
@@ -26,13 +28,13 @@ class ServerBridgeMethods {
     private static Map<String, Object> save(MainThreadExecutor mainThread, MinecraftServer server) {
         return mainThread.call(() -> {
             server.getPlayerList().saveAllPlayerData();
-            for (ServerLevel level : server.getAllLevels()) {
+            for (ServerLevel level : ServerBridge.levels(server)) {
                 boolean disabled = level.disableLevelSaving;
                 try {
                     level.disableLevelSaving = false;
                     level.saveAllChunks(true, null);
                     level.flushToDisk();
-                } catch (net.minecraft.world.storage.SessionLockException e) {
+                } catch (SessionLockException e) {
                     throw BridgeException.internal("World save failed: " + e.getMessage());
                 } finally {
                     level.disableLevelSaving = disabled;
@@ -40,5 +42,9 @@ class ServerBridgeMethods {
             }
             return Map.of("saved", true);
         });
+    }
+
+    static String difficultyName(Difficulty difficulty) {
+        return difficulty.getTranslationKey();
     }
 }

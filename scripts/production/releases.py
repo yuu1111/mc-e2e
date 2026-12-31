@@ -39,7 +39,7 @@ class Release(NamedTuple):
 
     @property
     def loaders(self) -> tuple[str, ...]:
-        if self.minecraft == "1.13.2":
+        if self.minecraft in ("1.12.2", "1.13.2"):
             return (self.forge_loader,)
         return self.forge_loader, "fabric"
 
@@ -183,15 +183,23 @@ MC_1_13_2 = Release(
     forge_game_test=False,
     game_test=False,
 )
+MC_1_12_2 = Release(
+    "1.12.2", "832d95b9f40699d4961394dcf6cf549e65f15dc5",
+    "dbba1cd1bf34a4b82148bac50a6150f63ffcb2d5dc7d88a0508c27fdcff15b76",
+    "c54d0e772bd9e4c0ddcf60071a7b63b946175037",
+    forge_game_test=False,
+    game_test=False,
+)
 
 
 def releases() -> dict[str, Release]:
     return {release.minecraft: release for release in (
         CURRENT, MC_1_21_1, MC_1_20_1, MC_1_19_2, MC_1_18_2, MC_1_17_1, MC_1_16_5, MC_1_15_2, MC_1_14_4, MC_1_13_2,
+        MC_1_12_2,
     )}
 
 
 JAVA17_RELEASES = {mc: release for mc, release in releases().items() if release.java == 17}
 CLASSIC_RELEASES = {r.minecraft: r for r in (
-    MC_1_20_1, MC_1_19_2, MC_1_18_2, MC_1_17_1, MC_1_16_5, MC_1_15_2, MC_1_14_4, MC_1_13_2,
+    MC_1_20_1, MC_1_19_2, MC_1_18_2, MC_1_17_1, MC_1_16_5, MC_1_15_2, MC_1_14_4, MC_1_13_2, MC_1_12_2,
 )}

@@ -1,0 +1,8 @@
+[
+  {
+    "modid": "mce2e120",
+    "name": "mc-e2e",
+    "version": "${version}",
+    "mcversion": "${minecraft}"
+  }
+]

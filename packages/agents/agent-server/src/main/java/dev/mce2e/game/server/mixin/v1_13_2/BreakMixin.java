@@ -15,8 +15,13 @@ abstract class BreakMixin {
     @Inject(method = "removeBlock(Lnet/minecraft/util/math/BlockPos;Z)Z", at = @At("RETURN"),
             locals = LocalCapture.CAPTURE_FAILHARD, remap = false)
     private void mce2e$removed(BlockPos pos, boolean harvest, CallbackInfoReturnable<Boolean> ci, IBlockState original) {
-        if (ci.getReturnValueZ() && !original.isAir()) {
+        if (ci.getReturnValueZ() && !mce2e$isAir(original)) {
             ServerEventSink.broken(pos, original);
         }
+    }
+
+    @org.spongepowered.asm.mixin.Unique
+    private static boolean mce2e$isAir(IBlockState state) {
+        return state.isAir();
     }
 }

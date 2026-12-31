@@ -1,4 +1,4 @@
-package dev.mce2e.game.client.mixin.v1_21_1_game;
+package dev.mce2e.game.client.mixin.v1_21_1_glfw;
 
 import net.minecraft.client.KeyboardHandler;
 import org.spongepowered.asm.mixin.Mixin;

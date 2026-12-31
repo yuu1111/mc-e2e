@@ -9,8 +9,7 @@ class ServerBridgeMethods {
         BridgeSettings settings = BridgeSettings.fromEnvironment("server", Protocol.ENV_SERVER_PREFIX, file);
         BridgeHttpServer bridge = new BridgeHttpServer(settings, "mce2e120", "0.2.0");
         try {
-            CommandDispatcher<CommandSourceStack> dispatcher = server.getCommands().getDispatcher();
-            registerCommands(dispatcher);
+            registerServerCommands(server);
             registerRoutes(bridge, server);
             int port = bridge.start();
             active = bridge;
@@ -64,5 +63,9 @@ class ServerBridgeMethods {
 
     private static ResourceLocation itemId(String id) {
         return new ResourceLocation(id);
+    }
+
+    private static void registerServerCommands(MinecraftServer server) {
+        registerCommands(server.getCommands().getDispatcher());
     }
 }

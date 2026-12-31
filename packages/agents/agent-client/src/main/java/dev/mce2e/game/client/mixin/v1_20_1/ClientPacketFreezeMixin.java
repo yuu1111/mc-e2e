@@ -48,27 +48,32 @@ abstract class ClientPacketFreezeMixin implements TickFreeze.Remote {
         }
         FriendlyByteBuf data = packet.getData();
         try {
-            if (data.readableBytes() != 1) {
-                return;
-            }
-            switch (data.readUnsignedByte()) {
-                case TickFreeze.RESUME -> {
-                    mce2e$frozen = false;
-                    mce2e$pendingSteps = 0;
-                }
-                case TickFreeze.FREEZE -> {
-                    mce2e$frozen = true;
-                    mce2e$pendingSteps = 0;
-                }
-                case TickFreeze.STEP -> {
-                    mce2e$frozen = true;
-                    if (mce2e$pendingSteps < TickFreeze.MAX_STEPS) {
-                        mce2e$pendingSteps++;
-                    }
-                }
-            }
+            mce2e$applyFreeze(data);
         } finally {
             data.release();
+        }
+    }
+
+    @Unique
+    private void mce2e$applyFreeze(FriendlyByteBuf data) {
+        if (data.readableBytes() != 1) {
+            return;
+        }
+        switch (data.readUnsignedByte()) {
+            case TickFreeze.RESUME -> {
+                mce2e$frozen = false;
+                mce2e$pendingSteps = 0;
+            }
+            case TickFreeze.FREEZE -> {
+                mce2e$frozen = true;
+                mce2e$pendingSteps = 0;
+            }
+            case TickFreeze.STEP -> {
+                mce2e$frozen = true;
+                if (mce2e$pendingSteps < TickFreeze.MAX_STEPS) {
+                    mce2e$pendingSteps++;
+                }
+            }
         }
     }
 

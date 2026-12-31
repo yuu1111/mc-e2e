@@ -103,7 +103,7 @@ final class ServerRead {
                 "nbt", projection.project(tag)));
     }
 
-    private static Iterable<Entity> entities(ServerLevel level, EntityType<?> type) {
+    private static Iterable<Entity> entities(ServerLevel level, ResourceLocation id) {
         return level.getAllEntities();
     }
 
@@ -125,8 +125,8 @@ final class ServerRead {
     }
 
     private static ServerLevel dimension(MinecraftServer server, String value) {
-        ResourceLocation id = ResourceLocation.tryParse(value);
-        for (ServerLevel level : server.getAllLevels()) {
+        ResourceLocation id = ServerBridge.parseKey(value);
+        for (ServerLevel level : ServerBridge.levels(server)) {
             if (ServerBridge.dimensionId(level).equals(id)) {
                 return level;
             }
@@ -142,16 +142,15 @@ final class ServerRead {
             Entity entity = level.getEntity(requiredInt(request, "entityId"));
             return entity == null ? failure("entity_not_found") : projection.success(entityState(entity, projection));
         }
-        ResourceLocation id = ResourceLocation.tryParse(requiredString(request, "entity"));
-        if (id == null || !BuiltInRegistries.ENTITY_TYPE.containsKey(id)) {
+        ResourceLocation id = ServerBridge.parseKey(requiredString(request, "entity"));
+        if (id == null || !registered(id)) {
             return failure("entity_not_found");
         }
-        EntityType<?> type = BuiltInRegistries.ENTITY_TYPE.get(id);
         Entity nearest = null;
         double distance = Double.POSITIVE_INFINITY;
         boolean hasOrigin = player != null && player.serverLevel() == level;
-        for (Entity candidate : entities(level, type)) {
-            if (candidate.getType() != type) {
+        for (Entity candidate : entities(level, id)) {
+            if (!matches(candidate, id)) {
                 continue;
             }
             if (!hasOrigin && nearest != null) {
@@ -168,7 +167,7 @@ final class ServerRead {
 
     private static Map<String, Object> entityState(Entity entity, NbtProjection projection) {
         LinkedHashMap<String, Object> state = new LinkedHashMap<String, Object>();
-        state.put("type", EntityType.getKey(entity.getType()).toString());
+        state.put("type", entityName(entity));
         state.put("entityId", entity.getId());
         state.put("dimension", ServerBridge.dimensionId(entity.getCommandSenderWorld()).toString());
         state.put("alive", entity.isAlive());
@@ -194,5 +193,17 @@ final class ServerRead {
 
     private static CompoundTag saveBlock(BlockEntity block, ServerLevel level) {
         return block.saveWithFullMetadata(level.registryAccess());
+    }
+
+    static String entityName(Entity entity) {
+        return EntityType.getKey(entity.getType()).toString();
+    }
+
+    private static boolean registered(ResourceLocation id) {
+        return BuiltInRegistries.ENTITY_TYPE.containsKey(id);
+    }
+
+    private static boolean matches(Entity entity, ResourceLocation id) {
+        return entity.getType() == BuiltInRegistries.ENTITY_TYPE.get(id);
     }
 }

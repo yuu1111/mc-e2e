@@ -11,7 +11,7 @@ class ServerBridgeMethods {
             ServerLevel overworld = overworld(server);
             LevelData weather = overworld.getLevelData();
             List<String> dimensions = new ArrayList<>();
-            for (ServerLevel level : server.getAllLevels()) {
+            for (ServerLevel level : ServerBridge.levels(server)) {
                 dimensions.add(dimensionId(level).toString());
             }
             Collections.sort(dimensions);
@@ -19,7 +19,7 @@ class ServerBridgeMethods {
                     .map(ServerBridge::playerInfo)
                     .toList();
             Map<String, String> gameRules = new LinkedHashMap<>();
-            CompoundTag rules = server.getGameRules().createTag();
+            CompoundTag rules = ruleData(server);
             for (String key : rules.getAllKeys()) {
                 gameRules.put(key, rules.getString(key));
             }
@@ -46,7 +46,7 @@ class ServerBridgeMethods {
                     worldType(overworld),
                     structures(weather),
                     ((ServerOptionsAccess) server).mce2e$bonusChest(),
-                    weather.getDifficulty().getKey(),
+                    difficultyName(weather.getDifficulty()),
                     weather.getAllowCommands(),
                     weather.isHardcore(),
                     server.getDefaultGameType().getName(),
@@ -70,7 +70,7 @@ class ServerBridgeMethods {
     }
 
     private static void setCommands(MinecraftServer server, boolean enabled) {
-        for (ServerLevel level : server.getAllLevels()) {
+        for (ServerLevel level : ServerBridge.levels(server)) {
             allowCommands(level.getLevelData(), enabled);
         }
     }
@@ -109,5 +109,9 @@ class ServerBridgeMethods {
             return "large_biomes";
         }
         return stable(level, LevelType.AMPLIFIED) ? "amplified" : "custom";
+    }
+
+    static String difficultyName(Difficulty difficulty) {
+        return difficulty.getKey();
     }
 }

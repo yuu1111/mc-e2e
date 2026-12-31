@@ -70,7 +70,7 @@ class RecipeReadMethods {
     @SuppressWarnings("unchecked")
     private static <C extends Container> void evaluate(ServerLevel level, JsonObject entry, Recipe<C> recipe, Container input) {
         C container = (C) input;
-        boolean matched = recipe.matches(container, level);
+        boolean matched = matchesInput(recipe, container, level);
         describeMatch(entry, recipe, input, matched);
         if (!matched) {
             return;
@@ -81,7 +81,7 @@ class RecipeReadMethods {
         }
         entry.add("assembled", assembled(result));
         JsonArray remaining = new JsonArray();
-        NonNullList<ItemStack> items = recipe.getRemainingItems(container);
+        NonNullList<ItemStack> items = remainingItems(recipe, container);
         for (int cell = 0; cell < items.size(); cell++) {
             if (!items.get(cell).isEmpty()) {
                 JsonObject stack = assembled(items.get(cell));
@@ -157,10 +157,10 @@ class RecipeReadMethods {
 
     private static JsonObject assembled(ItemStack stack) {
         JsonObject data = new JsonObject();
-        data.addProperty("id", BuiltInRegistries.ITEM.getKey(stack.getItem()).toString());
+        data.addProperty("id", ServerBridge.itemKey(stack.getItem()).toString());
         data.addProperty("count", stack.getCount());
         CompoundTag tag = stack.getTag();
-        if (tag != null && tag.contains("Damage")) {
+        if (hasDamage(stack, tag)) {
             JsonObject components = new JsonObject();
             components.addProperty("minecraft:damage", stack.getDamageValue());
             data.add("components", components);
@@ -207,24 +207,20 @@ class RecipeReadMethods {
             throw invalid("Expected item stack or null");
         }
         JsonObject data = value.getAsJsonObject();
-        ResourceLocation id = ResourceLocation.tryParse(requiredString(data, "id"));
+        ResourceLocation id = ServerBridge.parseKey(requiredString(data, "id"));
         int count = data.has("count") ? requiredInt(data, "count") : 1;
-        if (id == null || count < 1 || count > 99 || !BuiltInRegistries.ITEM.containsKey(id)) {
+        if (id == null || count < 1 || count > 99 || !ServerBridge.hasItem(id)) {
             throw invalid("Invalid item stack");
         }
-        ItemStack stack = new ItemStack(BuiltInRegistries.ITEM.get(id), count);
+        ItemStack stack = new ItemStack(ServerBridge.item(id), count);
         if (stack.isEmpty()) {
             throw invalid("Expected non-empty item stack");
         }
         boolean taggedDamage = false;
         if (data.has("tag")) {
-            try {
-                CompoundTag tag = TagParser.parseTag(requiredString(data, "tag"));
-                taggedDamage = tag.contains("Damage");
-                stack.setTag(tag);
-            } catch (CommandSyntaxException e) {
-                throw invalid("Invalid item tag");
-            }
+            CompoundTag tag = parseTag(requiredString(data, "tag"));
+            taggedDamage = tag.contains("Damage");
+            stack.setTag(tag);
         }
         if (data.has("components")) {
             if (!data.get("components").isJsonObject()) {
@@ -243,9 +239,33 @@ class RecipeReadMethods {
                 if (damage < 0) {
                     throw invalid("Expected non-negative damage");
                 }
-                stack.setDamageValue(damage);
+                setDamage(stack, damage);
             }
         }
         return stack;
+    }
+
+    private static <C extends Container> boolean matchesInput(Recipe<C> recipe, C input, ServerLevel level) {
+        return recipe.matches(input, level);
+    }
+
+    private static <C extends Container> NonNullList<ItemStack> remainingItems(Recipe<C> recipe, C input) {
+        return recipe.getRemainingItems(input);
+    }
+
+    private static CompoundTag parseTag(String text) {
+        try {
+            return TagParser.parseTag(text);
+        } catch (CommandSyntaxException e) {
+            throw invalid("Invalid item tag");
+        }
+    }
+
+    private static boolean hasDamage(ItemStack stack, CompoundTag tag) {
+        return tag != null && tag.contains("Damage");
+    }
+
+    private static void setDamage(ItemStack stack, int value) {
+        stack.setDamageValue(value);
     }
 }

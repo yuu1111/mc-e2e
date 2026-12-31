@@ -19,6 +19,7 @@ assemble.dependsOn record
 ['Client', 'Server'].each { side ->
     def gameDir = file(providers.gradleProperty('mce2e' + side + 'GameDir').getOrElse('run/' + side.toLowerCase(Locale.ROOT)))
     def launch = direct.get().file(side.toLowerCase(Locale.ROOT) + '.args').asFile
+    def legacyEnv = nodeMinecraft == '1.12.2' ? direct.get().file(side.toLowerCase(Locale.ROOT) + '.env').asFile : null
     tasks.register('runBridge' + side, Exec) {
         group = 'application'
         dependsOn 'recordDirectInputs'
@@ -27,6 +28,15 @@ assemble.dependsOn record
         doFirst { Files.createDirectories(gameDir.toPath()) }
         if (java.toolchain.languageVersion.get().asInt() == 8) {
             doFirst {
+                if (legacyEnv) {
+                    def vars = legacyEnv.readLines('UTF-8').collectEntries { line ->
+                        def pair = line.split('=', 2)
+                        if (pair.length != 2 || !pair[0]) throw new GradleException("Invalid environment in $legacyEnv")
+                        [(pair[0]): pair[1]]
+                    }
+                    if (!vars.mainClass) throw new GradleException("Missing mainClass in $legacyEnv")
+                    environment vars
+                }
                 def expanded = launch.readLines('UTF-8').collect { line ->
                     line.startsWith('"') ? new groovy.json.JsonSlurper().parseText(line) : line
                 }
@@ -43,7 +53,7 @@ assemble.dependsOn record
             args '--height', providers.gradleProperty('mce2eWindowHeight').getOrElse('720')
             def world = providers.gradleProperty('mce2eQuickPlayWorld').getOrElse('')
             def address = providers.gradleProperty('mce2eQuickPlayMultiplayer').getOrElse('')
-            def nativeQuickPlay = !(nodeMinecraft in ['1.13.2', '1.14.4', '1.15.2', '1.16.5', '1.17.1', '1.18.2', '1.19.2'])
+            def nativeQuickPlay = !(nodeMinecraft in ['1.12.2', '1.13.2', '1.14.4', '1.15.2', '1.16.5', '1.17.1', '1.18.2', '1.19.2'])
             if (world && nativeQuickPlay) args '--quickPlaySingleplayer', world
             if (address && nativeQuickPlay) {
                 args '--quickPlayMultiplayer', address

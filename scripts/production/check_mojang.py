@@ -23,8 +23,13 @@ def metadata(root, release):
     downloads = data["downloads"]
     if not isinstance(libraries, list) or not assets["id"]:
         raise ValueError(f"Invalid libraries or assetIndex for {release.minecraft}")
-    for artifact in (assets, downloads["client"], downloads["server"],
-                     *(lib["downloads"]["artifact"] for lib in libraries)):
+    artifacts = [assets, downloads["client"], downloads["server"]]
+    for lib in libraries:
+        files = lib["downloads"]
+        if "artifact" in files or not lib.get("natives"):
+            artifacts.append(files["artifact"])
+        artifacts.extend(files["classifiers"][name] for name in lib.get("natives", {}).values())
+    for artifact in artifacts:
         if not re.fullmatch("[0-9a-f]{40}", artifact["sha1"]):
             raise ValueError(f"Invalid artifact SHA-1 for {release.minecraft}")
     return data

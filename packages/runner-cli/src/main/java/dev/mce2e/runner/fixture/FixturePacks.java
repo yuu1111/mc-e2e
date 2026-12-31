@@ -1,6 +1,7 @@
 package dev.mce2e.runner.fixture;
 
 import com.google.gson.JsonArray;
+import dev.mce2e.runner.runtime.GameRuntime;
 import dev.mce2e.runner.runtime.ProfileManager;
 import dev.mce2e.scenario.Scenario;
 import dev.mce2e.scenario.fixture.WorldFixture;
@@ -17,7 +18,8 @@ final class FixturePacks {
     private FixturePacks() {}
 
     static List<String> ids(List<String> paths) {
-        return paths.stream().map(path -> "file/" + Path.of(path).getFileName()).toList();
+        String prefix = GameRuntime.selected() == GameRuntime.MC112 ? "" : "file/";
+        return paths.stream().map(path -> prefix + Path.of(path).getFileName()).toList();
     }
 
     static void prepare(WorldFixture fixture, Path repo, ProfileManager.PreparedProfile profile,

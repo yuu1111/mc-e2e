@@ -116,7 +116,7 @@ public final class ServerBridge {
                     .map(ServerBridge::playerInfo)
                     .toList();
             Map<String, String> gameRules = new LinkedHashMap<>();
-            CompoundTag rules = server.getGameRules().createTag();
+            CompoundTag rules = ruleData(server);
             for (String key : rules.getAllKeys()) {
                 gameRules.put(key, rules.getString(key));
             }
@@ -260,13 +260,13 @@ public final class ServerBridge {
             if (stack.isEmpty()) {
                 continue;
             }
-            ResourceLocation id = BuiltInRegistries.ITEM.getKey(stack.getItem());
+            ResourceLocation id = itemKey(stack.getItem());
             String item = id == null ? "unknown" : id.toString();
             items.put(slotName(i), stack.getCount() == 1 ? item : item + " " + stack.getCount());
         }
         Vec3 coordinates = player.position();
         return new Api.PlayerInfo(
-                player.getName().getString(),
+                playerName(player),
                 player.getUUID().toString(),
                 dimensionId(level).toString(),
                 coordinates.x,
@@ -305,11 +305,11 @@ public final class ServerBridge {
     }
 
     private static Map<String, Object> give(ServerPlayer player, JsonObject request) {
-        ResourceLocation id = ResourceLocation.tryParse(requiredString(request, "item"));
-        if (id == null || !BuiltInRegistries.ITEM.containsKey(id)) {
+        ResourceLocation id = parseKey(requiredString(request, "item"));
+        if (id == null || !hasItem(id)) {
             return Map.of("success", false, "reason", "unknown_item");
         }
-        ItemStack stack = new ItemStack(BuiltInRegistries.ITEM.get(id));
+        ItemStack stack = new ItemStack(item(id));
         if (stack.isEmpty()) {
             return Map.of("success", false, "reason", "empty_item");
         }
@@ -391,7 +391,7 @@ public final class ServerBridge {
         }
         JsonObject gamerules = optionalObject(request, "gamerules");
         if (gamerules != null) {
-            CompoundTag rules = server.getGameRules().createTag();
+            CompoundTag rules = ruleData(server);
             LinkedHashMap<String, String> values = new LinkedHashMap<String, String>();
             for (Map.Entry<String, JsonElement> entry : gamerules.entrySet()) {
                 String key = entry.getKey().replaceFirst("^minecraft:", "");
@@ -579,8 +579,8 @@ public final class ServerBridge {
         } catch (RuntimeException e) {
             throw BridgeException.badRequest(Protocol.INVALID_REQUEST, "Invalid item id '" + parts[0] + "'");
         }
-        Item item = BuiltInRegistries.ITEM.get(id);
-        if (!BuiltInRegistries.ITEM.containsKey(id)) {
+        Item item = item(id);
+        if (!hasItem(id)) {
             throw BridgeException.badRequest(Protocol.INVALID_REQUEST, "Unknown item '" + parts[0] + "'");
         }
         int count = 1;
@@ -827,5 +827,33 @@ public final class ServerBridge {
 
     private static ResourceLocation itemId(String id) {
         return ResourceLocation.parse(id);
+    }
+
+    static ResourceLocation itemKey(Item item) {
+        return BuiltInRegistries.ITEM.getKey(item);
+    }
+
+    static boolean hasItem(ResourceLocation id) {
+        return BuiltInRegistries.ITEM.containsKey(id);
+    }
+
+    static Item item(ResourceLocation id) {
+        return BuiltInRegistries.ITEM.get(id);
+    }
+
+    static ResourceLocation parseKey(String value) {
+        return ResourceLocation.tryParse(value);
+    }
+
+    private static String playerName(ServerPlayer player) {
+        return player.getName().getString();
+    }
+
+    private static CompoundTag ruleData(MinecraftServer server) {
+        return server.getGameRules().createTag();
+    }
+
+    static Iterable<ServerLevel> levels(MinecraftServer server) {
+        return server.getAllLevels();
     }
 }

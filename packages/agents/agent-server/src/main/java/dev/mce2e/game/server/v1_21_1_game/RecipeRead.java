@@ -38,14 +38,13 @@ final class RecipeRead {
         if (!byId && request.has("input")) {
             throw invalid("input requires recipe");
         }
-        ResourceLocation id = ResourceLocation.tryParse(requiredString(request, byId ? "recipe" : "item"));
+        ResourceLocation id = ServerBridge.parseKey(requiredString(request, byId ? "recipe" : "item"));
         if (id == null) {
             throw invalid("Invalid recipe or item ID");
         }
-        RecipeManager manager = level.getServer().getRecipeManager();
         JsonArray recipes = new JsonArray();
         if (byId) {
-            Recipe<?> recipe = lookup(manager, id);
+            Recipe<?> recipe = lookupAt(level, id);
             if (recipe == null) {
                 return Map.of("success", false, "reason", "recipe_not_found");
             }
@@ -61,12 +60,12 @@ final class RecipeRead {
             }
             recipes.add(entry);
         } else {
-            entries(manager).filter(entry -> standard(entry.recipe()))
+            entriesAt(level).filter(entry -> standard(entry.recipe()))
                     .sorted(Comparator.comparing(entry -> entry.id().toString()))
                     .forEach(candidate -> {
                         Recipe<?> recipe = candidate.recipe();
                         ItemStack output = resultItem(recipe, level);
-                        if (output.isEmpty() || !id.equals(BuiltInRegistries.ITEM.getKey(output.getItem()))) {
+                        if (output.isEmpty() || !id.equals(ServerBridge.itemKey(output.getItem()))) {
                             return;
                         }
                         JsonObject entry = describe(candidate.id(), recipe);
@@ -104,7 +103,7 @@ final class RecipeRead {
 
     private static void result(JsonObject entry, ItemStack stack) {
         JsonObject result = new JsonObject();
-        result.addProperty("item", BuiltInRegistries.ITEM.getKey(stack.getItem()).toString());
+        result.addProperty("item", ServerBridge.itemKey(stack.getItem()).toString());
         result.addProperty("count", stack.getCount());
         entry.add("result", result);
     }
@@ -114,11 +113,11 @@ final class RecipeRead {
         JsonArray ingredients = new JsonArray();
         for (int cell = 0; cell < cells.size(); cell++) {
             Ingredient ingredient = cells.get(cell);
-            if (ingredient.isEmpty()) {
+            if (emptyIngredient(ingredient)) {
                 continue;
             }
             JsonObject data = ingredient(cell, java.util.Arrays.stream(ingredient.getItems())
-                    .map(candidate -> BuiltInRegistries.ITEM.getKey(candidate.getItem()).toString()));
+                    .map(candidate -> ServerBridge.itemKey(candidate.getItem()).toString()));
             if (!stacks.isEmpty()) {
                 data.addProperty("accepts", cell < stacks.size() && ingredient.test(stacks.get(cell)));
             }
@@ -157,5 +156,17 @@ final class RecipeRead {
 
     private static BridgeException invalid(String message) {
         return BridgeException.badRequest(Protocol.INVALID_REQUEST, message);
+    }
+
+    private static Recipe<?> lookupAt(ServerLevel level, ResourceLocation id) {
+        return lookup(level.getServer().getRecipeManager(), id);
+    }
+
+    private static Stream<Entry> entriesAt(ServerLevel level) {
+        return entries(level.getServer().getRecipeManager());
+    }
+
+    private static boolean emptyIngredient(Ingredient ingredient) {
+        return ingredient.isEmpty();
     }
 }

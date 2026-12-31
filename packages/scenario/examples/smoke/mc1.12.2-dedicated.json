@@ -1,0 +1,17 @@
+{
+  "name": "mc1.12.2-dedicated",
+  "server": "dedicated",
+  "fixture": "packages/scenario/fixtures/survival-dig.json",
+  "steps": [
+    {"action":"waitForState","client":{"inWorld":true},"server":{"seed":1234567890}},
+    {"action":"command","command":"tick freeze"},
+    {"action":"command","command":"setblock 0 100 2 minecraft:stone"},
+    {"action":"command","command":"setblock 0 104 2 minecraft:sand"},
+    {"action":"command","command":"testforblock 0 104 2 minecraft:sand"},
+    {"action":"command","command":"testforblock 0 101 2 minecraft:air"},
+    {"action":"command","command":"tick unfreeze"},
+    {"action":"observe","target":"block","x":0,"y":101,"z":2,"expect":{"block":"minecraft:sand"}},
+    {"action":"command","command":"testforblock 0 101 2 minecraft:sand"},
+    {"action":"command","command":"testforblock 0 104 2 minecraft:air"}
+  ]
+}

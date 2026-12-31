@@ -57,7 +57,7 @@ def mojang_assets(index: dict, cache: Path) -> Path:
 
 def assets_root(index: dict, release: Release) -> Path:
     project = release.forge_build_directory
-    if release.minecraft in ("1.13.2", "1.14.4", "1.15.2", "1.16.5"):
+    if release.minecraft in ("1.12.2", "1.13.2", "1.14.4", "1.15.2", "1.16.5"):
         return mojang_assets(index, project.parent / "assets")
     props = project / "moddev/minecraft_assets.properties"
     for line in props.read_text(encoding="utf-8").splitlines():
@@ -93,8 +93,9 @@ def client_artifacts(libraries: list[dict], system: str):
     for lib in libraries:
         if not compatible(lib, system):
             continue
-        yield lib["downloads"]["artifact"]
         classifier = lib.get("natives", {}).get(system)
+        if "artifact" in lib["downloads"] or not classifier:
+            yield lib["downloads"]["artifact"]
         if classifier:
             yield lib["downloads"]["classifiers"][classifier]
 
@@ -115,18 +116,18 @@ def write_server(root: Path, args: list[str], release: Release) -> None:
 
 
 def write_launch(root: Path, index: dict, loader: dict, paths: list[str], jar: Path,
-                 jvm: list[str], version: str, release: Release) -> None:
+                 jvm: list[str], version: str, release: Release, natives: str = "./natives/java") -> None:
     assets = assets_root(index, release)
     paths.append(jar.as_posix())
     classpath = os.pathsep.join(dict.fromkeys(paths))
     launch = [
         "-Xmx4G", "-Duser.home=.", "-XX:StackShadowPages=32", *native_access(release),
         *(["--add-exports", "java.base/jdk.internal.misc=ALL-UNNAMED"] if release.java >= 9 else []),
-        "-Djava.library.path=./natives/java", "-Djna.tmpdir=./natives/jna",
+        f"-Djava.library.path={natives}", "-Djna.tmpdir=./natives/jna",
         "-Dorg.lwjgl.system.SharedLibraryExtractPath=./natives/lwjgl", "-Dio.netty.native.workdir=./natives/netty",
         *jvm, "-cp", classpath, loader["mainClass"],
         "--username", "Mce2eDev", "--uuid", "00000000-0000-4000-8000-000000000009", "--accessToken", "0",
-        "--version", version, "--versionType", "release", "--gameDir", ".",
+        "--version", version, "--versionType", loader["arguments"].get("versionType", "release"), "--gameDir", ".",
         "--assetsDir", assets.as_posix(), "--assetIndex", index["id"],
         *loader["arguments"]["game"],
     ]

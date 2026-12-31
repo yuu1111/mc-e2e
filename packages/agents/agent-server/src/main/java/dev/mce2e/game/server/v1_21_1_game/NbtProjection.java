@@ -186,7 +186,7 @@ final class NbtProjection {
 
     private Object value(Tag tag, int depth) {
         if (tag instanceof NumericTag numeric) {
-            return scalar(numeric.getAsNumber());
+            return scalar(number(numeric));
         }
         if (tag instanceof StringTag text) {
             return scalar(text.getAsString());
@@ -207,13 +207,13 @@ final class NbtProjection {
                 compound(child, result, depth);
                 return result;
             }
-            CollectionTag<?> list = (CollectionTag<?>) tag;
+            int length = size(tag);
             ArrayList<Object> values = new ArrayList<>();
-            for (int i = 0; i < list.size(); i++) {
+            for (int i = 0; i < length; i++) {
                 if (!visit(depth) || (i > 0 && !spend(1))) {
                     break;
                 }
-                Object next = value(list.get(i), depth + 1);
+                Object next = value(element(tag, i), depth + 1);
                 if (next == null && !spend(4)) {
                     break;
                 }
@@ -263,5 +263,17 @@ final class NbtProjection {
         }
         bytes -= size;
         return true;
+    }
+
+    private static Number number(NumericTag value) {
+        return value.getAsNumber();
+    }
+
+    private static int size(Tag tag) {
+        return ((CollectionTag<?>) tag).size();
+    }
+
+    private static Tag element(Tag tag, int index) {
+        return ((CollectionTag<?>) tag).get(index);
     }
 }

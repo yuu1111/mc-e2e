@@ -61,11 +61,10 @@ final class MenuInference {
         ArrayList<Map<String, Object>> elements = new ArrayList<Map<String, Object>>();
         ItemStack probe = net.minecraft.world.item.ItemStack.EMPTY;
         if (filters.get("accepts") instanceof String item) {
-            ResourceLocation key = net.minecraft.resources.ResourceLocation.tryParse(item);
-            if (key == null || !BuiltInRegistries.ITEM.containsKey(key)) {
+            probe = probeStack(item);
+            if (probe == null) {
                 return rejected("unknown_item");
             }
-            probe = new net.minecraft.world.item.ItemStack(BuiltInRegistries.ITEM.get(key));
             if (probe.isEmpty()) {
                 return rejected("empty_item");
             }
@@ -179,6 +178,22 @@ final class MenuInference {
         return filters;
     }
 
+    private static ItemStack probeStack(String item) {
+        ResourceLocation key = net.minecraft.resources.ResourceLocation.tryParse(item);
+        if (key == null || !BuiltInRegistries.ITEM.containsKey(key)) {
+            return null;
+        }
+        return new ItemStack(BuiltInRegistries.ITEM.get(key));
+    }
+
+    private static String itemName(ItemStack stack) {
+        return stack.getHoverName().getString();
+    }
+
+    private static void release(Screen screen, double x, double y) {
+        screen.mouseReleased(x, y, 0);
+    }
+
     private static String menuType(Screen screen) {
         if (!(screen instanceof AbstractContainerScreen<?> access)) {
             return "";
@@ -226,11 +241,11 @@ final class MenuInference {
             LocalPlayer player = Minecraft.getInstance().player;
             entry.put("inventory", player != null && playerSlot(slot, player) ? "player" : "menu");
             if (!probe.isEmpty() && slot.isActive() && slot.mayPlace(probe)) {
-                entry.put("accepts", BuiltInRegistries.ITEM.getKey(probe.getItem()).toString());
+                entry.put("accepts", Gameplay.itemId(probe));
             }
-            entry.put("item", BuiltInRegistries.ITEM.getKey(stack.getItem()).toString());
+            entry.put("item", Gameplay.itemId(stack));
             entry.put("count", stack.getCount());
-            entry.put("name", stack.isEmpty() ? "" : stack.getHoverName().getString());
+            entry.put("name", stack.isEmpty() ? "" : itemName(stack));
             entry.put("lore", lore(stack));
             elements.add(entry);
         }
@@ -331,7 +346,7 @@ final class MenuInference {
             }
             boolean handled = click(screen, x, y);
             if (mc.screen == screen) {
-                screen.mouseReleased(x, y, 0);
+                release(screen, x, y);
             }
             if (!handled) {
                 return rejected("not_actionable");

@@ -1,10 +1,15 @@
 package dev.mce2e.game.server.mixin.v1_16_5;
 
 class PlayerFreezeMixinMethods {
+    @Unique
+    private static boolean mce2e$freezeChannel(PayloadAccess payload) {
+        return TickFreeze.CHANNEL.equals(payload.mce2e$identifier());
+    }
+
     @Inject(method = "handleCustomPayload", at = @At("HEAD"), cancellable = true)
     private void mce2e$subscribe(ServerboundCustomPayloadPacket packet, CallbackInfo ci) {
         PayloadAccess payload = (PayloadAccess) (Object) packet;
-        if (!TickFreeze.CHANNEL.equals(payload.mce2e$identifier())) {
+        if (!mce2e$freezeChannel(payload)) {
             return;
         }
         ci.cancel();

@@ -160,7 +160,7 @@ final class GameInput {
             }
             boolean handled = true;
             for (char c : text.toCharArray()) {
-                if (mc.screen != screen || !screen.charTyped(c, 0)) {
+                if (mc.screen != screen || !typeChar(screen, c)) {
                     handled = false;
                 }
             }
@@ -276,7 +276,7 @@ final class GameInput {
             try {
                 moveCursor(mc, screen, current.x(), current.y());
                 if (mc.screen == screen) {
-                    screen.mouseDragged(current.x(), current.y(), current.button(), current.x() - previous.x(), current.y() - previous.y());
+                    dragTo(screen, current, previous, elapsed);
                 }
                 if (mc.screen != screen) {
                     throw BridgeException.conflict("DRAG_CANCELLED", "Screen changed during drag");
@@ -301,6 +301,14 @@ final class GameInput {
                 }
             }
         }
+    }
+
+    private static boolean typeChar(Screen screen, char character) {
+        return screen.charTyped(character, 0);
+    }
+
+    private static void dragTo(Screen screen, MouseButtonEvent current, MouseButtonEvent previous, int elapsed) {
+        screen.mouseDragged(current.x(), current.y(), current.button(), current.x() - previous.x(), current.y() - previous.y());
     }
 
     private static int button(String name) {
@@ -344,17 +352,22 @@ final class GameInput {
             if (body.has("x") || body.has("y")) {
                 throw invalid("HUD mouse input uses the crosshair");
             }
-            InputConstants.Key key = InputConstants.Type.MOUSE.getOrCreate(button);
-            press = () -> {
-                KeyMapping.set(key, true);
-                KeyMapping.click(key);
-                return true;
-            };
-            release = () -> {
-                KeyMapping.set(key, false);
-                return true;
-            };
+            return mouseBinding(button);
         }
+        return new Input(press, release);
+    }
+
+    private static Input mouseBinding(int button) {
+        InputConstants.Key key = InputConstants.Type.MOUSE.getOrCreate(button);
+        BooleanSupplier press = () -> {
+            KeyMapping.set(key, true);
+            KeyMapping.click(key);
+            return true;
+        };
+        BooleanSupplier release = () -> {
+            KeyMapping.set(key, false);
+            return true;
+        };
         return new Input(press, release);
     }
 

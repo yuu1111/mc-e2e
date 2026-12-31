@@ -26,7 +26,7 @@ class Coverage(unittest.TestCase):
         renames, = [c for c in commands if "--minecraft-jars" in c]
         games = renames[renames.index("--minecraft-jars") + 1:]
         self.assertEqual(len(games), len(ci.production.releases()))
-        for i, version in enumerate(("1.13.2", "1.14.4", "1.15.2", "1.16.5")):
+        for i, version in enumerate(("1.12.2", "1.13.2", "1.14.4", "1.15.2", "1.16.5")):
             self.assertEqual(games[i], ci.production.REPO / f"build/packages/{version}/forge/forgegradle/minecraft.jar")
         launches = [c for c in commands if "-jar" in c]
         self.assertEqual([c[c.index("--loader") + 1] for c in launches], ["neoforge", "fabric"])
@@ -37,15 +37,15 @@ class Coverage(unittest.TestCase):
 
     def test_manual_tracks_cover_every_release_once_and_supported_classic_loaders(self):
         versions = []
-        for track in ("26.4.1+1.21.1", "1.20.1", "1.19.2", "1.18.2", "1.17.1", "1.16.5", "1.15.2", "1.14.4", "1.13.2"):
+        for track in ("26.4.1+1.21.1", "1.20.1", "1.19.2", "1.18.2", "1.17.1", "1.16.5", "1.15.2", "1.14.4", "1.13.2", "1.12.2"):
             commands, servers, saves = self.commands(track)
             production, = [c for c in commands if "scripts.production.check_production" in c]
             versions.extend(production[production.index("--minecraft") + 1:])
-            if track in ("1.13.2", "1.14.4", "1.15.2", "1.16.5"):
+            if track in ("1.12.2", "1.13.2", "1.14.4", "1.15.2", "1.16.5"):
                 self.assertEqual((servers, saves), (0, 0))
                 self.assertIn(f":{track}-forge:verifyArtifacts", sum(commands, ()))
-                if track == "1.13.2":
-                    self.assertIn(":packages:1.13.2:forge:assemble", sum(commands, ()))
+                if track in ("1.12.2", "1.13.2"):
+                    self.assertIn(f":packages:{track}:forge:assemble", sum(commands, ()))
                     self.assertFalse(any("fabric" in str(arg) for arg in sum(commands, ())))
                 else:
                     self.assertIn(f":{track}-fabric:verifyArtifacts", sum(commands, ()))

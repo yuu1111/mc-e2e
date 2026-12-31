@@ -111,8 +111,8 @@ public final class ScreenshotService {
         if (!wants(request, "world")) {
             return;
         }
-        try (NativeImage image = captureTarget(Minecraft.getInstance().getMainRenderTarget())) {
-            save(request, "world", image);
+        try {
+            captureLayer(request, "world", Minecraft.getInstance().getMainRenderTarget());
         } catch (Exception e) {
             fail(request, e);
         }
@@ -145,12 +145,7 @@ public final class ScreenshotService {
             target.bindWrite(true);
             uiTarget = target;
             replay(mc, partialTick, normal);
-            try (NativeImage image = new NativeImage(main.width, main.height, false)) {
-                bindColorTexture(target);
-                image.downloadTexture(0, false);
-                image.flipY();
-                save(request, "ui", image);
-            }
+            captureUi(request, main, target);
         } catch (Exception e) {
             fail(request, e);
         } finally {
@@ -159,6 +154,21 @@ public final class ScreenshotService {
                 target.destroyBuffers();
             }
             main.bindWrite(true);
+        }
+    }
+
+    private static void captureUi(Pending request, RenderTarget main, RenderTarget target) throws IOException {
+        try (NativeImage image = new NativeImage(main.width, main.height, false)) {
+            bindColorTexture(target);
+            image.downloadTexture(0, false);
+            image.flipY();
+            save(request, "ui", image);
+        }
+    }
+
+    private static void captureLayer(Pending request, String layer, RenderTarget target) throws IOException {
+        try (NativeImage image = captureTarget(target)) {
+            save(request, layer, image);
         }
     }
 
@@ -232,17 +242,15 @@ public final class ScreenshotService {
             int height = target.height;
             Rect region = ScreenshotRegion.resolve(current.options.region(), width, height);
             if (wants(current, "final")) {
-                try (NativeImage image = captureTarget(target)) {
-                    save(current, "final", image);
-                }
+                captureLayer(current, "final", target);
             }
             byte[] payload = payload(current);
-            Window window = WindowResize.window(minecraft);
-            int windowWidth = window.getWidth();
-            int windowHeight = window.getHeight();
-            int guiScale = (int) window.getGuiScale();
-            int guiScaledWidth = window.getGuiScaledWidth();
-            int guiScaledHeight = window.getGuiScaledHeight();
+            WindowResize.Size window = WindowResize.size(minecraft);
+            int windowWidth = window.framebufferWidth();
+            int windowHeight = window.framebufferHeight();
+            int guiScale = (int) window.scale();
+            int guiScaledWidth = window.scaledWidth();
+            int guiScaledHeight = window.scaledHeight();
             String language = minecraft.options.languageCode;
             String screenName = minecraft.screen == null ? null : ClientUiTree.screenName(minecraft.screen);
             Map<String, String> headers = new LinkedHashMap<>();

@@ -81,7 +81,7 @@ public final class TickFreeze {
         int state = !clientTick.frozen() ? RESUME : step ? STEP : FREEZE;
         FriendlyByteBuf data = new FriendlyByteBuf(Unpooled.buffer(1));
         data.writeByte(state);
-        player.connection.send(new ClientboundCustomPayloadPacket(CHANNEL, data));
+        player.connection.send(packet(data));
     }
 
     public void beginTick(MinecraftServer server) {
@@ -119,5 +119,9 @@ public final class TickFreeze {
                             freeze.steps = IntegerArgumentType.getInteger(ctx, "ticks");
                             return freeze.steps;
                         }))));
+    }
+
+    private static ClientboundCustomPayloadPacket packet(FriendlyByteBuf data) {
+        return new ClientboundCustomPayloadPacket(CHANNEL, data);
     }
 }

@@ -43,13 +43,16 @@ class ProcessLauncherTest {
     }
 
     @Test
-    void minecraft113RequiresForge() {
-        var runtime = GameRuntime.fromEnvironment(Map.of("MCE2E_MINECRAFT", "1.13.2"));
-        assertEquals(RunnerOptions.Loader.FORGE, runtime.defaultLoader());
-        runtime.validateLoader(RunnerOptions.Loader.FORGE);
-        assertThrows(IllegalArgumentException.class, () -> runtime.validateLoader(RunnerOptions.Loader.FABRIC));
-        assertThrows(IllegalArgumentException.class, () -> runtime.validateLoader(RunnerOptions.Loader.NEOFORGE));
-        assertFalse(runtime.nativeQuickPlay());
+    void legacyForgeOnlyVersionsRejectOtherLoaders() {
+        for (String version : List.of("1.12.2", "1.13.2")) {
+            var runtime = GameRuntime.fromEnvironment(Map.of("MCE2E_MINECRAFT", version));
+            assertEquals(RunnerOptions.Loader.FORGE, runtime.defaultLoader());
+            runtime.validateLoader(RunnerOptions.Loader.FORGE);
+            assertThrows(IllegalArgumentException.class, () -> runtime.validateLoader(RunnerOptions.Loader.FABRIC));
+            assertThrows(IllegalArgumentException.class, () -> runtime.validateLoader(RunnerOptions.Loader.NEOFORGE));
+            assertFalse(runtime.nativeQuickPlay());
+            assertEquals(version.equals("1.13.2"), runtime.usesModClasses(RunnerOptions.Loader.FORGE));
+        }
     }
 
     private void checkVersionedLaunch(String minecraft, RunnerOptions.Loader primary, String primaryModule) {
@@ -89,7 +92,8 @@ class ProcessLauncherTest {
         Path java = Files.createDirectories(tempDir.resolve("bin")).resolve(ProcessLauncher.isWindows() ? "java.exe" : "java");
         Files.createFile(java);
         if (!ProcessLauncher.isWindows()) assertTrue(java.toFile().setExecutable(true));
-        for (var game : Map.of(GameRuntime.MC113, 8, GameRuntime.MC114, 8, GameRuntime.MC115, 8, GameRuntime.MC116, 8, GameRuntime.MC117, 16, GameRuntime.MC118, 17, GameRuntime.MC121, 21).entrySet()) {
+        for (var game : Map.of(GameRuntime.MC112, 8, GameRuntime.MC113, 8, GameRuntime.MC114, 8, GameRuntime.MC115, 8,
+                GameRuntime.MC116, 8, GameRuntime.MC117, 16, GameRuntime.MC118, 17, GameRuntime.MC121, 21).entrySet()) {
             GameRuntime runtime = game.getKey();
             int version = game.getValue();
             assertThrows(IOException.class, () -> runtime.javaExecutable(Map.of()));
@@ -113,6 +117,43 @@ class ProcessLauncherTest {
         ProcessLauncher.addJava8Arguments(builder, args);
         assertEquals(List.of("java", "Main", "", "player one"), builder.command());
         assertEquals("path with spaces/lib.jar", builder.environment().get("CLASSPATH"));
+    }
+
+    @Test
+    void legacyDevPreservesMappingsAndRequiresMainClass() throws IOException {
+        Path env = tempDir.resolve("server.env");
+        ProcessBuilder builder = new ProcessBuilder("java");
+        Files.write(env, List.of("MCP_TO_SRG=dir with =/names.srg"));
+        assertThrows(IOException.class, () -> ProcessLauncher.legacyEnvironment(builder, env));
+        Files.write(env, List.of("mainClass=Server", "MCP_TO_SRG=dir with =/names.srg"));
+        ProcessLauncher.legacyEnvironment(builder, env);
+        assertEquals("Server", builder.environment().get("mainClass"));
+        assertEquals("dir with =/names.srg", builder.environment().get("MCP_TO_SRG"));
+    }
+
+    @Test
+    void launchWrapperReceivesOnlyDeclaredMixinResourcesAndTheirJars() throws IOException {
+        Path mods = Files.createDirectory(tempDir.resolve("mods"));
+        Path jar = mods.resolve("agent.jar");
+        var manifest = new java.util.jar.Manifest();
+        manifest.getMainAttributes().putValue("Manifest-Version", "1.0");
+        manifest.getMainAttributes().putValue("MixinConfigs", "common.json, client.json");
+        try (var out = new java.util.jar.JarOutputStream(Files.newOutputStream(jar), manifest)) {
+            out.putNextEntry(new java.util.jar.JarEntry("common.json"));
+            out.putNextEntry(new java.util.jar.JarEntry("client.json"));
+        }
+        try (var out = new java.util.jar.JarOutputStream(Files.newOutputStream(mods.resolve("other.jar")))) {
+            out.putNextEntry(new java.util.jar.JarEntry("other.json"));
+        }
+        ProcessBuilder builder = new ProcessBuilder("java", "Main");
+        builder.environment().put("CLASSPATH", "launch.jar");
+        ProcessLauncher.legacyMixins(builder, mods);
+        assertEquals("launch.jar" + java.io.File.pathSeparator + jar, builder.environment().get("CLASSPATH"));
+        assertEquals(List.of("java", "Main", "--gameDir", tempDir.toRealPath().toString(), "--mixin", "common.json", "--mixin", "client.json"), builder.command());
+        try (var out = new java.util.jar.JarOutputStream(Files.newOutputStream(jar), manifest)) {
+            out.putNextEntry(new java.util.jar.JarEntry("common.json"));
+        }
+        assertThrows(IOException.class, () -> ProcessLauncher.legacyMixins(builder, mods));
     }
 
     @Test

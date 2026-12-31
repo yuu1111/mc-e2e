@@ -85,6 +85,10 @@ public final class ClientBridge {
         GameInput.tick(mc);
         Gameplay.tick(mc);
         Navigation.tick(mc);
+        releaseCursor(mc);
+    }
+
+    private static void releaseCursor(Minecraft mc) {
         if (mc.mouseHandler.isMouseGrabbed()) {
             mc.mouseHandler.releaseMouse();
         }
@@ -223,13 +227,13 @@ public final class ClientBridge {
             boolean chunksLoaded = loadedChunks >= expectedChunks;
             boolean sectionQueueEmpty = ClientWorld.sectionQueueEmpty(minecraft);
             boolean playerSectionCompiled = ClientWorld.playerSectionReady(minecraft);
-            long window = WindowResize.window(minecraft).getWindow();
+            WindowState window = windowState(minecraft);
             String headless = System.getenv().getOrDefault("MCE2E_HEADLESS", System.getProperty("mce2e.headless", ""));
             return new Api.ClientState(
                     minecraft.level != null,
                     screen == null ? null : ClientUiTree.screenName(screen),
                     screen == null ? null : ClientUiTree.title(screen),
-                    minecraft.player == null ? null : minecraft.player.getName().getString(),
+                    playerName(minecraft),
                     ClientWorld.dimension(minecraft),
                     minecraft.getSingleplayerServer() != null,
                     overlayName(minecraft),
@@ -250,12 +254,24 @@ public final class ClientBridge {
                     firstPersonSettled(minecraft),
                     notificationsClear(minecraft),
                     headless.equalsIgnoreCase("true") || headless.equalsIgnoreCase("yes") || headless.equals("1"),
-                    GLFW.glfwGetWindowAttrib(window, GLFW.GLFW_VISIBLE) == GLFW.GLFW_FALSE,
-                    GLFW.glfwGetWindowAttrib(window, GLFW.GLFW_FOCUSED) == GLFW.GLFW_TRUE,
-                    minecraft.mouseHandler.isMouseGrabbed(),
-                    GLFW.glfwGetInputMode(window, GLFW.GLFW_CURSOR) == GLFW.GLFW_CURSOR_DISABLED
+                    window.hidden(), window.focused(), window.grabbed(), window.relative()
             );
         });
+    }
+
+    private record WindowState(boolean hidden, boolean focused, boolean grabbed, boolean relative) {}
+
+    private static String playerName(Minecraft minecraft) {
+        return minecraft.player == null ? null : minecraft.player.getName().getString();
+    }
+
+    private static WindowState windowState(Minecraft minecraft) {
+        long window = WindowResize.window(minecraft).getWindow();
+        return new WindowState(
+                GLFW.glfwGetWindowAttrib(window, GLFW.GLFW_VISIBLE) == GLFW.GLFW_FALSE,
+                GLFW.glfwGetWindowAttrib(window, GLFW.GLFW_FOCUSED) == GLFW.GLFW_TRUE,
+                minecraft.mouseHandler.isMouseGrabbed(),
+                GLFW.glfwGetInputMode(window, GLFW.GLFW_CURSOR) == GLFW.GLFW_CURSOR_DISABLED);
     }
 
     private static boolean firstPersonSettled(Minecraft mc) {
@@ -385,9 +401,13 @@ public final class ClientBridge {
         }
         if (ClientHud.INSTANCE.screen(minecraft) == screen) {
             focusWithAncestors(screen, target.path(), element);
-            element.mouseReleased(x, y, 0);
+            release(screen, element, x, y);
         }
         return new Api.ClickResult(target.path(), target.type(), target.label(), currentScreenName());
+    }
+
+    private static void release(Screen screen, GuiEventListener element, double x, double y) {
+        element.mouseReleased(x, y, 0);
     }
 
     private static boolean press(Minecraft minecraft, GuiEventListener element, double x, double y) {
@@ -467,15 +487,19 @@ public final class ClientBridge {
             if (!item.isJsonPrimitive() || !item.getAsJsonPrimitive().isString()) {
                 throw BridgeException.badRequest(Protocol.INVALID_REQUEST, "'modifiers' must be an array of strings");
             }
-            mask |= switch (item.getAsString().toLowerCase(Locale.ROOT)) {
-                case "shift" -> GLFW.GLFW_MOD_SHIFT;
-                case "ctrl", "control" -> GLFW.GLFW_MOD_CONTROL;
-                case "alt" -> GLFW.GLFW_MOD_ALT;
-                case "super", "meta" -> GLFW.GLFW_MOD_SUPER;
-                default -> throw BridgeException.badRequest(Protocol.INVALID_REQUEST, "Unknown modifier: " + item.getAsString());
-            };
+            mask |= modifier(item.getAsString());
         }
         return mask;
+    }
+
+    private static int modifier(String name) {
+        return switch (name.toLowerCase(Locale.ROOT)) {
+            case "shift" -> GLFW.GLFW_MOD_SHIFT;
+            case "ctrl", "control" -> GLFW.GLFW_MOD_CONTROL;
+            case "alt" -> GLFW.GLFW_MOD_ALT;
+            case "super", "meta" -> GLFW.GLFW_MOD_SUPER;
+            default -> throw BridgeException.badRequest(Protocol.INVALID_REQUEST, "Unknown modifier: " + name);
+        };
     }
 
     private static boolean notificationsClear(Minecraft minecraft) {

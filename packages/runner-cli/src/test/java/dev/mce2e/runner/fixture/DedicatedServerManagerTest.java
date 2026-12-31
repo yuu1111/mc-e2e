@@ -15,6 +15,12 @@ class DedicatedServerManagerTest {
                 "{\"source\":\"new\",\"worldName\":\"dedicated-world\",\"generation\":{\"seed\":123,\"worldType\":\"void\",\"structures\":false,\"bonusChest\":true,\"gameMode\":\"hardcore\",\"difficulty\":\"hard\",\"allowCheats\":true}}",
                 "test");
         String properties = DedicatedServerManager.serverProperties(fixture, 25565, GameRuntime.CURRENT);
+        String forge14 = DedicatedServerManager.serverProperties(fixture, 25565, GameRuntime.MC112);
+        assertTrue(forge14.contains("level-type=flat"));
+        assertTrue(forge14.contains("generator-settings=3;minecraft:air;127;"));
+        assertTrue(forge14.contains("gamemode=0"));
+        assertTrue(forge14.contains("difficulty=3"));
+        assertTrue(forge14.contains("hardcore=true"));
         String forge25 = DedicatedServerManager.serverProperties(fixture, 25565, GameRuntime.MC113);
         assertTrue(forge25.contains("level-type=flat"));
         assertTrue(forge25.contains("generator-settings=minecraft:air;minecraft:the_void;"));

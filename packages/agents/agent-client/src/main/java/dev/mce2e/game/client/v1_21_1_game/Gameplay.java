@@ -70,7 +70,7 @@ public final class Gameplay {
                     case "hand" -> {
                         ItemStack stack = mc.player.getMainHandItem();
                         JsonObject state = response(true, "");
-                        state.addProperty("item", BuiltInRegistries.ITEM.getKey(stack.getItem()).toString());
+                        state.addProperty("item", itemId(stack));
                         state.addProperty("count", stack.getCount());
                         yield state;
                     }
@@ -311,6 +311,34 @@ public final class Gameplay {
         return hit.getDirection();
     }
 
+    static String itemId(ItemStack stack) {
+        return BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
+    }
+
+    private static String placementId(BlockItem item) {
+        return BuiltInRegistries.BLOCK.getKey(item.getBlock()).toString();
+    }
+
+    private boolean air(BlockState state, BlockPos pos) {
+        return state.isAir();
+    }
+
+    private Vec3 shapeCenter(BlockState clicked, BlockPos support) {
+        VoxelShape shape = clicked.getShape(level, support);
+        if (shape.isEmpty()) {
+            throw new IllegalArgumentException("empty_shape");
+        }
+        return shape.bounds().getCenter().add(support.getX(), support.getY(), support.getZ());
+    }
+
+    private InteractionResult interactAt(Entity target, Vec3 hit) {
+        return mc.gameMode.interactAt(player, target, new EntityHitResult(target, hit), HAND);
+    }
+
+    private static Iterable<Property<?>> properties(BlockState state) {
+        return state.getProperties();
+    }
+
     private void useBlock(String action) {
         BlockPos pos = position();
         boolean place = action.equals("place");
@@ -322,17 +350,13 @@ public final class Gameplay {
         requireLoaded(support);
         BlockState before = level.getBlockState(pos);
         BlockState clicked = level.getBlockState(support);
-        if (clicked.isAir()) {
+        if (air(clicked, support)) {
             throw new IllegalArgumentException("missing_block");
         }
         if (!inReach(support)) {
             throw new IllegalArgumentException("out_of_reach");
         }
-        VoxelShape shape = clicked.getShape(level, support);
-        if (shape.isEmpty()) {
-            throw new IllegalArgumentException("empty_shape");
-        }
-        Vec3 center = shape.bounds().getCenter().add(support.getX(), support.getY(), support.getZ());
+        Vec3 center = shapeCenter(clicked, support);
         Vec3 aim = place ? faceCenter(support, face) : center;
         BlockHitResult hit = traceBlock(aim, support);
         if ((place || body.has("face")) && face != hitFace(hit)) {
@@ -356,7 +380,7 @@ public final class Gameplay {
                 if (!inReach(pos)) {
                     return failure("out_of_reach");
                 }
-                if (level.getBlockState(pos).isAir()) {
+                if (air(level.getBlockState(pos), pos)) {
                     mining = false;
                     confirmBlock(pos, null);
                     ticks = 0;
@@ -376,13 +400,13 @@ public final class Gameplay {
         }
         String expected = null;
         if (place) {
-            if (!before.isAir() || replaceable(clicked)) {
+            if (!air(before, pos) || replaceable(clicked)) {
                 throw new IllegalArgumentException("invalid_placement_site");
             }
             if (!(player.getMainHandItem().getItem() instanceof BlockItem item)) {
                 throw new IllegalArgumentException("no_block_in_main_hand");
             }
-            expected = BuiltInRegistries.BLOCK.getKey(item.getBlock()).toString();
+            expected = placementId(item);
             if (body.has("block") && !text("block").equals(expected)) {
                 throw new IllegalArgumentException("wrong_held_block");
             }
@@ -410,7 +434,7 @@ public final class Gameplay {
             }
             requireLoaded(pos);
             BlockState state = level.getBlockState(pos);
-            boolean matches = expected == null ? state.isAir() : expected.equals(blockId(state));
+            boolean matches = expected == null ? air(state, pos) : expected.equals(blockId(state));
             if (!matches && elapsed < 20) {
                 return null;
             }
@@ -446,7 +470,7 @@ public final class Gameplay {
         }
         if (!attack) {
             Vec3 hit = entityHit(target);
-            InteractionResult used = mc.gameMode.interactAt(player, target, new EntityHitResult(target, hit), HAND);
+            InteractionResult used = interactAt(target, hit);
             if (!consumesAction(used)) {
                 used = mc.gameMode.interact(player, target, HAND);
             }
@@ -562,7 +586,7 @@ public final class Gameplay {
         observed.addProperty("z", pos.getZ());
         observed.addProperty("block", blockId(state));
         JsonObject properties = new JsonObject();
-        for (Property<?> property : state.getProperties()) {
+        for (Property<?> property : properties(state)) {
             properties.addProperty(property.getName(), value(state, property));
         }
         observed.add("properties", properties);
