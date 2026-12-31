@@ -409,11 +409,7 @@ public final class ServerBridge {
         }
         String difficultyName = optionalString(request, "difficulty");
         if (difficultyName != null) {
-            Difficulty difficulty = Difficulty.byName(difficultyName);
-            if (difficulty == null) {
-                throw BridgeException.badRequest(Protocol.INVALID_REQUEST, "Unknown difficulty '" + difficultyName + "'");
-            }
-            server.setDifficulty(difficulty, true);
+            setDifficulty(server, difficultyName);
         }
         Boolean allowCommands = optionalBoolean(request, "allowCommands");
         if (allowCommands != null) {
@@ -480,6 +476,14 @@ public final class ServerBridge {
         if (tickFreeze != null) {
             freeze(server, tickFreeze);
         }
+    }
+
+    private static void setDifficulty(MinecraftServer server, String difficultyName) {
+        Difficulty difficulty = Difficulty.byName(difficultyName);
+        if (difficulty == null) {
+            throw BridgeException.badRequest(Protocol.INVALID_REQUEST, "Unknown difficulty '" + difficultyName + "'");
+        }
+        server.setDifficulty(difficulty, true);
     }
 
     private static void applyPlayer(MinecraftServer server, JsonObject options) {

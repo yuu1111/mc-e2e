@@ -43,9 +43,25 @@ final class ClientUiTree {
         return element.isFocused();
     }
 
+    static String title(Screen screen) {
+        return screen.getTitle().getString();
+    }
+
+    private static List<? extends GuiEventListener> childElements(ContainerEventHandler container) {
+        return container.children();
+    }
+
+    static boolean interactive(GuiEventListener element) {
+        return !(element instanceof AbstractWidget widget) || enabled(widget);
+    }
+
+    private static boolean visible(GuiEventListener element) {
+        return !(element instanceof AbstractWidget widget) || widget.visible;
+    }
+
     static Api.ScreenSnapshot snapshot(Screen screen) {
         Api.UiNode root = node(screen, "screen", true, Collections.newSetFromMap(new IdentityHashMap<>()));
-        return new Api.ScreenSnapshot(ClientUiTree.screenName(screen), screen.getTitle().getString(), screen.width, screen.height, root);
+        return new Api.ScreenSnapshot(ClientUiTree.screenName(screen), title(screen), screen.width, screen.height, root);
     }
 
     private static Api.UiNode node(GuiEventListener element, String path, boolean root, Set<GuiEventListener> visiting) {
@@ -70,14 +86,14 @@ final class ClientUiTree {
             width = rectangle.width();
             height = rectangle.height();
         }
-        boolean enabled = !(element instanceof AbstractWidget widget) || enabled(widget);
-        boolean visible = !(element instanceof AbstractWidget widget) || widget.visible;
+        boolean enabled = interactive(element);
+        boolean visible = visible(element);
         boolean focused = focused(element);
         String value = element instanceof EditBox editBox ? editBox.getValue() : null;
         List<Api.UiNode> children = List.of();
         if (element instanceof ContainerEventHandler container && visiting.add(element)) {
             try {
-                List<? extends GuiEventListener> childElements = container.children();
+                List<? extends GuiEventListener> childElements = childElements(container);
                 List<Api.UiNode> built = new ArrayList<>(childElements.size());
                 for (int i = 0; i < childElements.size(); i++) {
                     built.add(node(childElements.get(i), path + "/" + i, false, visiting));
@@ -235,10 +251,14 @@ final class ClientUiTree {
         if (type == net.minecraft.client.gui.screens.ChatScreen.class) {
             return "ChatScreen";
         }
-        if (type == net.minecraft.client.gui.screens.LoadingOverlay.class) {
+        if (loadingScreen(type)) {
             return "LoadingOverlay";
         }
         return type.getSimpleName();
+    }
+
+    private static boolean loadingScreen(Class<?> type) {
+        return type == net.minecraft.client.gui.screens.LoadingOverlay.class;
     }
 
     static String typeName(Class<?> type) {
@@ -317,7 +337,7 @@ final class ClientUiTree {
             } catch (NumberFormatException e) {
                 return null;
             }
-            List<? extends GuiEventListener> children = container.children();
+            List<? extends GuiEventListener> children = childElements(container);
             if (index < 0 || index >= children.size()) {
                 return null;
             }
@@ -352,7 +372,7 @@ final class ClientUiTree {
         }
         if (element instanceof ContainerEventHandler container && visiting.add(element)) {
             try {
-                List<? extends GuiEventListener> children = container.children();
+                List<? extends GuiEventListener> children = childElements(container);
                 for (int i = 0; i < children.size(); i++) {
                     collectByLabel(children.get(i), path + "/" + i, expectedLabel, matches, visiting, false);
                 }
@@ -375,7 +395,7 @@ final class ClientUiTree {
         }
         if (element instanceof ContainerEventHandler container && visiting.add(element)) {
             try {
-                List<? extends GuiEventListener> children = container.children();
+                List<? extends GuiEventListener> children = childElements(container);
                 for (int i = 0; i < children.size(); i++) {
                     collectByLabelKey(children.get(i), path + "/" + i, expectedLabelKey, matches, visiting, false);
                 }

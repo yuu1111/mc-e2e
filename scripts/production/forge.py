@@ -24,12 +24,30 @@ def service_classpath(release: Release) -> list[str]:
     if not names:
         return []
     paths = []
+    directory = release.forge_build_directory / "forgegradle/libraries"
+    adapter = VERSIONS.get(f"{release.minecraft}.forgeAdapter")
+    if adapter:
+        directory = releases.MULTIVER / "packages" / adapter / "build/libs"
+        # Mixin's bundled launch service requires a newer ModLauncher, so it cannot share the launcher classpath.
+        mixin = f"mixin-{VERSIONS[release.minecraft + '.forgeMixin']}.jar"
+        verify(directory / mixin, VERSIONS[f"{release.minecraft}.sha256.{mixin}"], "sha256")
+        for jar in (directory / "forge25-engine.jar", directory / "forge25-launcher.jar"):
+            if not jar.is_file():
+                raise ValueError(f"Missing Forge adapter: {jar}")
+        paths.append((directory / "forge25-launcher.jar").as_posix())
     for name in names.split(","):
         digest = VERSIONS[f"{release.minecraft}.sha256.{name}"]
-        jar = release.forge_build_directory / "forgegradle/libraries" / name
+        jar = directory / name
         verify(jar, digest, "sha256")
         paths.append(jar.as_posix())
     return paths
+
+
+def select_launch_target(args: list[str], target: str, side: str) -> None:
+    index = args.index("--launchTarget") + 1
+    if args[index:index + 1] != ["fml" + side]:
+        raise ValueError(f"Expected the Forge {side} launch target")
+    args[index] = target
 
 
 def forge_installer(root: Path, release: Release) -> Path:
@@ -65,6 +83,24 @@ def seed_server_libraries(installer: Path, root: Path) -> None:
                 verify(target, artifact["sha1"])
 
 
+def seed_processors(installer: Path, target: Path, release: Release) -> None:
+    with ZipFile(installer) as archive:
+        libraries = json.loads(archive.read("install_profile.json"))["libraries"]
+    for lib in libraries:
+        if not lib["name"].startswith(("net.minecraftforge:installertools:", "net.minecraftforge:binarypatcher:")):
+            continue
+        artifact = lib["downloads"]["artifact"]
+        path = Path(artifact["path"])
+        if path.anchor or ".." in path.parts:
+            raise ValueError(f"Invalid library path: {path}")
+        source = release.forge_build_directory / "forgegradle/processors" / path.name
+        verify(source, artifact["sha1"])
+        destination = target / "libraries" / path
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(source, destination)
+        verify(destination, artifact["sha1"])
+
+
 def install(java: Path, release: Release, root: Path, side: str = "client") -> None:
     target = root / side
     target.mkdir(parents=True, exist_ok=True)
@@ -73,6 +109,8 @@ def install(java: Path, release: Release, root: Path, side: str = "client") -> N
         (target / "launcher_profiles.json").write_text('{"profiles":{}}\n', encoding="utf-8")
     elif release.forge_loader == "forge" and (root / "client/libraries").is_dir():
         seed_server_libraries(installer, root)
+    if release.minecraft == "1.13.2":
+        seed_processors(installer, target, release)
     env = os.environ.copy()
     for key in ("HOME", "APPDATA", "LOCALAPPDATA", "USERPROFILE"):
         env[key] = str(root)
@@ -101,7 +139,7 @@ def prepare_forge_server(java: Path, system: str, release: Release) -> None:
     platform_args = "win_args.txt" if system == "windows" else "unix_args.txt"
     neo = libraries / release.group_path / release.forge_artifact / release.forge_version
     name = f"{release.forge_artifact}-{release.forge_version}"
-    if release.minecraft in ("1.14.4", "1.15.2", "1.16.5"):
+    if release.minecraft in ("1.13.2", "1.14.4", "1.15.2", "1.16.5"):
         launcher = root / "server" / f"{name}.jar"
         if not launcher.exists():
             install(java, release, root, "server")
@@ -118,6 +156,12 @@ def prepare_forge_server(java: Path, system: str, release: Release) -> None:
         if services := service_classpath(release):
             # -jar ignores the extra service providers on the classpath.
             args = ["-cp", os.pathsep.join([launcher.as_posix(), *services]), VERSIONS[f"{release.minecraft}.forgeServerMain"]]
+            if target := VERSIONS.get(f"{release.minecraft}.forgeServerTarget"):
+                with ZipFile(launcher) as jar:
+                    manifest = jar.read("META-INF/MANIFEST.MF").decode().replace("\r\n ", "")
+                line, = (line for line in manifest.splitlines() if line.startswith("ServerLaunchArgs: "))
+                args.extend(line.split()[1:])
+                select_launch_target(args, target, "server")
         write_server(root, args, release)
         return
     if not (neo / platform_args).exists():
@@ -167,6 +211,15 @@ def prepare_forge_client(java: Path, system: str, release: Release) -> None:
         folder = libraries / release.group_path / artifact / release.forge_version
         if not (folder / f"{artifact}-{release.forge_version}{suffix}.jar").is_file():
             raise ValueError(f"Missing installed {artifact}")
+    if release.minecraft == "1.13.2":
+        with ZipFile(forge_installer(root, release)) as installer:
+            setup = json.loads(installer.read("install_profile.json"))
+        module = ":".join(release.module) + ":universal"
+        universal, = (lib["downloads"]["artifact"] for lib in setup["libraries"] if lib["name"] == module)
+        name = f"{release.forge_artifact}-{release.forge_version}"
+        forge = libraries / release.group_path / release.forge_artifact / release.forge_version
+        verify(forge / f"{name}-universal.jar", universal["sha1"])
+        verify(forge / f"{name}-client.jar", setup["data"]["PATCHED_SHA"]["client"].strip("'"))
 
     paths = []
     for download in client_artifacts(loader["libraries"] + base["libraries"], system):
@@ -174,6 +227,8 @@ def prepare_forge_client(java: Path, system: str, release: Release) -> None:
         fetch(path, download.get("url", ""), download["sha1"])
         paths.append(path.as_posix())
     paths.extend(service_classpath(release))
+    if target := VERSIONS.get(f"{release.minecraft}.forgeClientTarget"):
+        select_launch_target(loader["arguments"]["game"], target, "client")
     jvm = [arg.replace("${library_directory}", libraries.as_posix())
               .replace("${classpath_separator}", os.pathsep)
               .replace("${version_name}", release.minecraft) for arg in loader["arguments"].get("jvm", [])]

@@ -126,6 +126,10 @@ public final class ScreenshotService {
         return target.getColorTextureId();
     }
 
+    private static void clearTarget(RenderTarget target) {
+        target.clear(Minecraft.ON_OSX);
+    }
+
     public static void ui(float partialTick, boolean normal) {
         Pending request = pending;
         if (!wants(request, "ui")) {
@@ -137,7 +141,7 @@ public final class ScreenshotService {
         try {
             target = createTarget(main);
             target.setClearColor(0, 0, 0, 0);
-            target.clear(Minecraft.ON_OSX);
+            clearTarget(target);
             target.bindWrite(true);
             uiTarget = target;
             replay(mc, partialTick, normal);

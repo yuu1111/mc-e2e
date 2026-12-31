@@ -183,7 +183,7 @@ final class MenuInference {
         if (!(screen instanceof AbstractContainerScreen<?> access)) {
             return "";
         }
-        AbstractContainerMenu menu = access.getMenu();
+        AbstractContainerMenu menu = menu(access);
         try {
             ResourceLocation key = BuiltInRegistries.MENU.getKey(menu.getType());
             if (key != null) {
@@ -204,10 +204,14 @@ final class MenuInference {
         return screen.mouseClicked(x, y, 0);
     }
 
+    private static AbstractContainerMenu menu(AbstractContainerScreen<?> screen) {
+        return screen.getMenu();
+    }
+
     private static void slots(AbstractContainerScreen<?> screen, List<Map<String, Object>> elements,
                               net.minecraft.world.item.ItemStack probe) {
         ContainerAccess access = (ContainerAccess) screen;
-        for (Slot slot : screen.getMenu().slots) {
+        for (Slot slot : menu(screen).slots) {
             LinkedHashMap<String, Object> entry = new LinkedHashMap<String, Object>();
             entry.put("source", "inferred");
             entry.put("x", access.mce2e$leftPos() + slot.x);

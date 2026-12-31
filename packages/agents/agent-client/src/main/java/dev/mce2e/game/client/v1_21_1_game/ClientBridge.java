@@ -21,7 +21,6 @@ import java.util.Locale;
 import java.util.Map;
 import net.minecraft.client.InputType;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.events.ContainerEventHandler;
 import net.minecraft.client.gui.components.events.GuiEventListener;
@@ -206,13 +205,21 @@ public final class ClientBridge {
         return screenshotService.capture(settleFrames, freezePanorama, options);
     }
 
+    private static int loadedChunks(Minecraft minecraft) {
+        return minecraft.level == null ? 0 : minecraft.level.getChunkSource().getLoadedChunksCount();
+    }
+
+    private static String overlayName(Minecraft minecraft) {
+        return minecraft.getOverlay() == null ? null : ClientUiTree.screenName(minecraft.getOverlay());
+    }
+
     private static Api.ClientState state(MainThreadExecutor mainThread) {
         return mainThread.call(() -> {
             Minecraft minecraft = Minecraft.getInstance();
             Screen screen = ClientHud.INSTANCE.screen(minecraft);
             int renderDistance = renderDistance(minecraft);
             int expectedChunks = expectedChunks(renderDistance);
-            int loadedChunks = minecraft.level == null ? 0 : minecraft.level.getChunkSource().getLoadedChunksCount();
+            int loadedChunks = loadedChunks(minecraft);
             boolean chunksLoaded = loadedChunks >= expectedChunks;
             boolean sectionQueueEmpty = ClientWorld.sectionQueueEmpty(minecraft);
             boolean playerSectionCompiled = ClientWorld.playerSectionReady(minecraft);
@@ -221,11 +228,11 @@ public final class ClientBridge {
             return new Api.ClientState(
                     minecraft.level != null,
                     screen == null ? null : ClientUiTree.screenName(screen),
-                    screen == null ? null : screen.getTitle().getString(),
+                    screen == null ? null : ClientUiTree.title(screen),
                     minecraft.player == null ? null : minecraft.player.getName().getString(),
                     ClientWorld.dimension(minecraft),
                     minecraft.getSingleplayerServer() != null,
-                    minecraft.getOverlay() == null ? null : ClientUiTree.screenName(minecraft.getOverlay()),
+                    overlayName(minecraft),
                     minecraft.player == null ? null : minecraft.player.position().x,
                     minecraft.player == null ? null : minecraft.player.position().y,
                     minecraft.player == null ? null : minecraft.player.position().z,
@@ -363,7 +370,7 @@ public final class ClientBridge {
         if (element == screen) {
             throw BridgeException.unprocessable(Protocol.NOT_CLICKABLE, "Target is not a clickable element");
         }
-        if (element instanceof AbstractWidget widget && !ClientUiTree.enabled(widget)) {
+        if (!ClientUiTree.interactive(element)) {
             throw BridgeException.unprocessable(Protocol.ELEMENT_DISABLED, "Target element is disabled or not visible");
         }
         ClientUiTree.Bounds rectangle = ClientUiTree.bounds(element);
@@ -411,6 +418,10 @@ public final class ClientBridge {
         return GameInput.execute(request);
     }
 
+    private static void focusChild(ContainerEventHandler container, GuiEventListener child) {
+        container.setFocused(child);
+    }
+
     private static void focusWithAncestors(Screen screen, String path, GuiEventListener element) {
         String parentPath = path;
         GuiEventListener child = element;
@@ -424,7 +435,7 @@ public final class ClientBridge {
             if (parentRef == null || !(parentRef.element() instanceof ContainerEventHandler container)) {
                 return;
             }
-            container.setFocused(child);
+            focusChild(container, child);
             child = container;
         }
     }

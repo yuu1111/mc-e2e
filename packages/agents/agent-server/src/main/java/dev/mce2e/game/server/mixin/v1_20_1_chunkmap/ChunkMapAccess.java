@@ -1,4 +1,4 @@
-package dev.mce2e.game.server.mixin.v1_20_1;
+package dev.mce2e.game.server.mixin.v1_20_1_chunkmap;
 
 import net.minecraft.server.level.ChunkHolder;
 import net.minecraft.server.level.ChunkMap;

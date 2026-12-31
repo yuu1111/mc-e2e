@@ -17,7 +17,8 @@ public enum GameRuntime {
     MC117("1.17.1", 16, RunnerOptions.Loader.FORGE, false),
     MC116("1.16.5", 8, RunnerOptions.Loader.FORGE, false),
     MC115("1.15.2", 8, RunnerOptions.Loader.FORGE, false),
-    MC114("1.14.4", 8, RunnerOptions.Loader.FORGE, false);
+    MC114("1.14.4", 8, RunnerOptions.Loader.FORGE, false),
+    MC113("1.13.2", 8, RunnerOptions.Loader.FORGE, false);
 
     final String minecraft;
     private final int javaVersion;
@@ -53,7 +54,7 @@ public enum GameRuntime {
                 return runtime;
             }
         }
-        throw new IllegalArgumentException("Expected MCE2E_MINECRAFT=26.4.1, 1.21.1, 1.20.1, 1.19.2, 1.18.2, 1.17.1, 1.16.5, 1.15.2 or 1.14.4");
+        throw new IllegalArgumentException("Expected MCE2E_MINECRAFT=26.4.1, 1.21.1, 1.20.1, 1.19.2, 1.18.2, 1.17.1, 1.16.5, 1.15.2, 1.14.4 or 1.13.2");
     }
 
     RunnerOptions.Loader defaultLoader() {
@@ -69,9 +70,9 @@ public enum GameRuntime {
     }
 
     void validateLoader(RunnerOptions.Loader loader) {
-        if (loader != defaultLoader() && loader != RunnerOptions.Loader.FABRIC) {
+        if (loader != defaultLoader() && (this == MC113 || loader != RunnerOptions.Loader.FABRIC)) {
             throw new IllegalArgumentException("Minecraft " + minecraft + " requires --loader "
-                    + defaultLoader().name().toLowerCase(Locale.ROOT) + " or fabric");
+                    + defaultLoader().name().toLowerCase(Locale.ROOT) + (this == MC113 ? "" : " or fabric"));
         }
     }
 

@@ -12,6 +12,10 @@ class ClientBridgeMethods {
                 new ServerData(address, address, false));
     }
 
+    static Path savesDirectory(Minecraft minecraft) {
+        return minecraft.getLevelSource().getBaseDir();
+    }
+
     private static void registerWorldRoutes(BridgeHttpServer server, Minecraft minecraft) {
         server.register("POST", "/world/create", new IntegratedWorldCreator(minecraft)::create);
         MainThreadExecutor mainThread = new MainThreadExecutor(minecraft::execute, 120_000L);
@@ -34,7 +38,7 @@ class ClientBridgeMethods {
             }
             return mainThread.call(() -> {
                 TitleScreen title = idleTitle(minecraft);
-                Path saves = minecraft.getLevelSource().getBaseDir();
+                Path saves = savesDirectory(minecraft);
                 Path world = saves.resolve(name);
                 if (Files.isSymbolicLink(saves) || Files.isSymbolicLink(world)) {
                     throw BridgeException.conflict("UNSAFE_SAVE_DIRECTORY", "Refusing a linked save directory");

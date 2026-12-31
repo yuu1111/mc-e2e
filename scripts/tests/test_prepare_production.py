@@ -17,11 +17,35 @@ from scripts.production.forge import (
     install,
     prepare_forge_server,
     seed_server_libraries,
+    service_classpath,
 )
 from scripts.production.prepare import main
 
 
 class ProductionClientTest(unittest.TestCase):
+    def test_forge25_rejects_fabric_before_creating_a_launch(self):
+        with (
+            patch.object(sys, "argv", ["prepare", "--minecraft", "1.13.2", "--loader", "fabric"]),
+            redirect_stderr(io.StringIO()) as error, self.assertRaises(SystemExit),
+        ):
+            main()
+        self.assertIn("Unsupported loader fabric for Minecraft 1.13.2", error.getvalue())
+
+    def test_forge25_isolates_verified_mixin_from_modlauncher(self):
+        with TemporaryDirectory() as folder, patch.object(releases, "MULTIVER", Path(folder)):
+            libs = Path(folder, "packages/forge25-mixin/build/libs")
+            libs.mkdir(parents=True)
+            launcher, engine, mixin = "forge25-launcher.jar", "forge25-engine.jar", "mixin-0.8.5.jar"
+            asm = ["asm-util-6.2.jar", "asm-analysis-6.2.jar"]
+            for jar in (launcher, engine, mixin, *asm):
+                (libs / jar).write_bytes(jar.encode())
+            hashes = {"1.13.2.sha256." + name: hashlib.sha256(name.encode()).hexdigest() for name in (mixin, *asm)}
+            with patch.dict(releases.VERSIONS, hashes):
+                self.assertCountEqual([Path(p).name for p in service_classpath(releases.MC_1_13_2)], [launcher, *asm])
+                (libs / mixin).write_bytes(b"invalid")
+                with self.assertRaisesRegex(ValueError, "Hash mismatch"):
+                    service_classpath(releases.MC_1_13_2)
+
     def test_assets_download_without_launcher_and_detect_stale_cache(self):
         sound = b"sound"
         key = hashlib.sha1(sound).hexdigest()
@@ -203,6 +227,35 @@ class ProductionClientTest(unittest.TestCase):
 
 
 class ProductionServerTest(unittest.TestCase):
+    def test_forge25_both_sides_require_gradle_processors_before_running_installer(self):
+        with (
+            TemporaryDirectory() as folder, patch.object(releases, "REPO", Path(folder)),
+            patch("subprocess.run", return_value=subprocess.CompletedProcess([], 0)) as installer_run,
+        ):
+            release = releases.MC_1_13_2
+            root = Path(folder)
+            processors = release.forge_build_directory / "forgegradle/processors"
+            processors.mkdir(parents=True)
+            libraries = []
+            for tool in ("installertools", "binarypatcher"):
+                name = f"{tool}.jar"
+                (processors / name).write_bytes(tool.encode())
+                artifact = {"path": name, "sha1": hashlib.sha1(tool.encode()).hexdigest()}
+                libraries.append({"name": f"net.minecraftforge:{tool}:1", "downloads": {"artifact": artifact}})
+            installer = root / f"forge-{release.forge_version}-installer.jar"
+            with ZipFile(installer, "w") as archive:
+                archive.writestr("install_profile.json", json.dumps({"libraries": libraries}))
+                archive.writestr("version.json", json.dumps({"libraries": []}))
+            release = release._replace(installer_sha256=hashlib.sha256(installer.read_bytes()).hexdigest())
+            for side in ("client", "server"):
+                install(Path("java"), release, root, side)
+                for tool in ("installertools", "binarypatcher"):
+                    self.assertEqual((root / side / f"libraries/{tool}.jar").read_bytes(), tool.encode())
+            (processors / "binarypatcher.jar").write_bytes(b"invalid")
+            with self.assertRaisesRegex(ValueError, "Hash mismatch"):
+                install(Path("java"), release, root)
+            self.assertEqual(installer_run.call_count, 2)
+
     def test_only_pinned_downloads_are_copied_to_forge_server(self):
         with TemporaryDirectory() as folder:
             root = Path(folder)

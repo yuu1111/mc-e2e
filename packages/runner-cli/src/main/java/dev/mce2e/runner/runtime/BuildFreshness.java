@@ -62,7 +62,7 @@ final class BuildFreshness {
             case "fabric" -> List.of("protocol", "agents/agent-server", "agents/agent-client", "loaders/fabric", "test-mod");
             case "server" -> List.of("protocol", "agents/agent-server", "loaders/forge", "test-mod");
             case "runner" -> List.of("protocol", "scenario", "runner-cli");
-            case "1.14.4/forge", "1.15.2/forge", "1.16.5/forge", "1.17.1/forge", "1.18.2/forge", "1.19.2/forge", "1.20.1/neoforge", "1.21.1/neoforge" ->
+            case "1.13.2/forge", "1.14.4/forge", "1.15.2/forge", "1.16.5/forge", "1.17.1/forge", "1.18.2/forge", "1.19.2/forge", "1.20.1/neoforge", "1.21.1/neoforge" ->
                     List.of("protocol", "agents/agent-client", "agents/agent-server", "loaders/forge", "test-mod");
             case "1.14.4/fabric", "1.15.2/fabric", "1.16.5/fabric", "1.17.1/fabric", "1.18.2/fabric", "1.19.2/fabric", "1.20.1/fabric", "1.21.1/fabric" ->
                     List.of("protocol", "agents/agent-client", "agents/agent-server", "loaders/fabric", "loaders/forge", "test-mod");

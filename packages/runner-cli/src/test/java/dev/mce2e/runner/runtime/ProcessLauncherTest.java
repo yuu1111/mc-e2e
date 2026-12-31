@@ -42,6 +42,16 @@ class ProcessLauncherTest {
         checkVersionedLaunch("1.14.4", RunnerOptions.Loader.FORGE, "forge");
     }
 
+    @Test
+    void minecraft113RequiresForge() {
+        var runtime = GameRuntime.fromEnvironment(Map.of("MCE2E_MINECRAFT", "1.13.2"));
+        assertEquals(RunnerOptions.Loader.FORGE, runtime.defaultLoader());
+        runtime.validateLoader(RunnerOptions.Loader.FORGE);
+        assertThrows(IllegalArgumentException.class, () -> runtime.validateLoader(RunnerOptions.Loader.FABRIC));
+        assertThrows(IllegalArgumentException.class, () -> runtime.validateLoader(RunnerOptions.Loader.NEOFORGE));
+        assertFalse(runtime.nativeQuickPlay());
+    }
+
     private void checkVersionedLaunch(String minecraft, RunnerOptions.Loader primary, String primaryModule) {
         var runtime = GameRuntime.fromEnvironment(Map.of("MCE2E_MINECRAFT", minecraft));
         assertEquals(primary, runtime.defaultLoader());
@@ -79,7 +89,7 @@ class ProcessLauncherTest {
         Path java = Files.createDirectories(tempDir.resolve("bin")).resolve(ProcessLauncher.isWindows() ? "java.exe" : "java");
         Files.createFile(java);
         if (!ProcessLauncher.isWindows()) assertTrue(java.toFile().setExecutable(true));
-        for (var game : Map.of(GameRuntime.MC114, 8, GameRuntime.MC115, 8, GameRuntime.MC116, 8, GameRuntime.MC117, 16, GameRuntime.MC118, 17, GameRuntime.MC121, 21).entrySet()) {
+        for (var game : Map.of(GameRuntime.MC113, 8, GameRuntime.MC114, 8, GameRuntime.MC115, 8, GameRuntime.MC116, 8, GameRuntime.MC117, 16, GameRuntime.MC118, 17, GameRuntime.MC121, 21).entrySet()) {
             GameRuntime runtime = game.getKey();
             int version = game.getValue();
             assertThrows(IOException.class, () -> runtime.javaExecutable(Map.of()));

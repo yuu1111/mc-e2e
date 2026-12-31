@@ -1,0 +1,43 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "refmap": "mce2e120.refmap.json",
+  "package": "dev.mce2e.game.client.mixin",
+  "compatibilityLevel": "JAVA_8",
+  "client": [
+    "LevelClockMixin",
+    "ClientLevelFreezeMixin",
+    "ClientPacketFreezeMixin",
+    "ParticleFreezeMixin",
+    "WeatherFreezeMixin",
+    "MinecraftMixin",
+    "PanoramaMixin",
+    "KeyboardAccess",
+    "MouseAccess",
+    "ToastAccess",
+    "ViewAreaAccess",
+    "LevelRendererAccess",
+    "ClientPacketAccess",
+    "ChildrenAccess",
+    "EditAccess",
+    "GuiAccess",
+    "GuiMixin",
+    "TitleAccess",
+    "HandsAccess",
+    "ContainerAccess",
+    "GuiDrawMixin",
+    "TooltipMixin",
+    "EditMixin",
+    "RendererMixin",
+    "ScreenMixin",
+    "FontDrawMixin",
+    "ItemDrawMixin",
+    "TextureAccess",
+    "TextureIdAccess",
+    "WidgetTranslationMixin",
+    "WidgetAccess"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

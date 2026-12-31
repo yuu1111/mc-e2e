@@ -298,6 +298,19 @@ public final class Gameplay {
         return living.isDeadOrDying();
     }
 
+    private BlockHitResult traceBlock(Vec3 aim, BlockPos support) {
+        BlockHitResult hit = level.clip(new ClipContext(eyePosition(), aim,
+                ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, player));
+        if (hit.getType() != HitResult.Type.BLOCK || !hit.getBlockPos().equals(support)) {
+            throw new IllegalArgumentException("block_not_visible");
+        }
+        return hit;
+    }
+
+    private static Direction hitFace(BlockHitResult hit) {
+        return hit.getDirection();
+    }
+
     private void useBlock(String action) {
         BlockPos pos = position();
         boolean place = action.equals("place");
@@ -321,19 +334,15 @@ public final class Gameplay {
         }
         Vec3 center = shape.bounds().getCenter().add(support.getX(), support.getY(), support.getZ());
         Vec3 aim = place ? faceCenter(support, face) : center;
-        BlockHitResult hit = level.clip(new ClipContext(eyePosition(), aim,
-                ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, player));
-        if (hit.getType() != HitResult.Type.BLOCK || !hit.getBlockPos().equals(support)) {
-            throw new IllegalArgumentException("block_not_visible");
-        }
-        if ((place || body.has("face")) && face != hit.getDirection()) {
+        BlockHitResult hit = traceBlock(aim, support);
+        if ((place || body.has("face")) && face != hitFace(hit)) {
             throw new IllegalArgumentException("face_not_visible");
         }
         if (action.equals("dig")) {
             if (!player.isCreative() && before.getDestroyProgress(player, level, pos) <= 0) {
                 throw new IllegalArgumentException("unbreakable_block");
             }
-            if (!mc.gameMode.startDestroyBlock(pos, hit.getDirection())) {
+            if (!mc.gameMode.startDestroyBlock(pos, hitFace(hit))) {
                 throw new IllegalArgumentException("dig_rejected");
             }
             swing();
@@ -357,7 +366,7 @@ public final class Gameplay {
                     return failure("mining_timeout");
                 }
                 if (!sameBlock(level.getBlockState(pos), before) || !mc.gameMode.isDestroying()
-                        || !mc.gameMode.continueDestroyBlock(pos, hit.getDirection())) {
+                        || !mc.gameMode.continueDestroyBlock(pos, hitFace(hit))) {
                     return failure("mining_interrupted");
                 }
                 swing();
@@ -414,9 +423,18 @@ public final class Gameplay {
         };
     }
 
+    private static boolean spectator(Entity target) {
+        return target.isSpectator();
+    }
+
+    private Vec3 entityHit(Entity target) {
+        return target.getBoundingBox().clip(eyePosition(), target.getBoundingBox().getCenter())
+                .orElse(target.getBoundingBox().getCenter());
+    }
+
     private void useEntity(boolean attack) {
         Entity target = entity();
-        if (!target.isAlive() || target.isSpectator() || !target.isPickable()) {
+        if (!target.isAlive() || spectator(target) || !target.isPickable()) {
             throw new IllegalArgumentException("invalid_entity_target");
         }
         boolean inRange = entityInReach(target, attack);
@@ -427,8 +445,7 @@ public final class Gameplay {
             throw new IllegalArgumentException("entity_not_visible");
         }
         if (!attack) {
-            Vec3 hit = target.getBoundingBox().clip(eyePosition(), target.getBoundingBox().getCenter())
-                    .orElse(target.getBoundingBox().getCenter());
+            Vec3 hit = entityHit(target);
             InteractionResult used = mc.gameMode.interactAt(player, target, new EntityHitResult(target, hit), HAND);
             if (!consumesAction(used)) {
                 used = mc.gameMode.interact(player, target, HAND);
@@ -465,6 +482,10 @@ public final class Gameplay {
         player.swing(HAND);
     }
 
+    private Iterable<Entity> entities() {
+        return level.entitiesForRendering();
+    }
+
     private Entity entity() {
         String type = body.has("entity") ? text("entity") : null;
         if (body.has("entityId")) {
@@ -477,7 +498,7 @@ public final class Gameplay {
                 throw invalid("entity");
             }
             Entity nearest = null;
-            for (Entity candidate : level.entitiesForRendering()) {
+            for (Entity candidate : entities()) {
                 if (candidate == player || !candidate.isAlive() || !type.equals(entityType(candidate))) {
                     continue;
                 }

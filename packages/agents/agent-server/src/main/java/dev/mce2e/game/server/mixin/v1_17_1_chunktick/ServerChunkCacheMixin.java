@@ -1,4 +1,4 @@
-package dev.mce2e.game.server.mixin.v1_17_1;
+package dev.mce2e.game.server.mixin.v1_17_1_chunktick;
 
 import dev.mce2e.game.server.TickFreeze;
 import net.minecraft.server.level.ServerChunkCache;

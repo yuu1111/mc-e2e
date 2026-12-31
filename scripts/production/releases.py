@@ -17,9 +17,9 @@ class Release(NamedTuple):
     base_sha1: str
     installer_sha256: str
     profile_sha1: str
-    api_sha256: str
-    fabric_profile_sha256: str
-    server_profile_sha256: str
+    api_sha256: str = ""
+    fabric_profile_sha256: str = ""
+    server_profile_sha256: str = ""
     intermediary_sha256: str = ""
     api_distribution: str = ""
     forge_game_test: bool = True
@@ -38,7 +38,9 @@ class Release(NamedTuple):
         return VERSIONS[f"{self.minecraft}.forgeLoader"]
 
     @property
-    def loaders(self) -> tuple[str, str]:
+    def loaders(self) -> tuple[str, ...]:
+        if self.minecraft == "1.13.2":
+            return (self.forge_loader,)
         return self.forge_loader, "fabric"
 
     @property
@@ -174,13 +176,22 @@ MC_1_14_4 = Release(
     forge_game_test=False,
     game_test=False,
 )
+MC_1_13_2 = Release(
+    "1.13.2", "fa3ddc22146c46bfeb0e9d322c6f83b937e25005",
+    "d46cb326e7dc32695084090c8169bb57f32f1c23b801ddb35a336f252e381191",
+    "a33d802cc6ab3c85a885246c7b2e43054181cc2f",
+    forge_game_test=False,
+    game_test=False,
+)
 
 
 def releases() -> dict[str, Release]:
     return {release.minecraft: release for release in (
-        CURRENT, MC_1_21_1, MC_1_20_1, MC_1_19_2, MC_1_18_2, MC_1_17_1, MC_1_16_5, MC_1_15_2, MC_1_14_4,
+        CURRENT, MC_1_21_1, MC_1_20_1, MC_1_19_2, MC_1_18_2, MC_1_17_1, MC_1_16_5, MC_1_15_2, MC_1_14_4, MC_1_13_2,
     )}
 
 
 JAVA17_RELEASES = {mc: release for mc, release in releases().items() if release.java == 17}
-CLASSIC_RELEASES = {r.minecraft: r for r in (MC_1_20_1, MC_1_19_2, MC_1_18_2, MC_1_17_1, MC_1_16_5, MC_1_15_2, MC_1_14_4)}
+CLASSIC_RELEASES = {r.minecraft: r for r in (
+    MC_1_20_1, MC_1_19_2, MC_1_18_2, MC_1_17_1, MC_1_16_5, MC_1_15_2, MC_1_14_4, MC_1_13_2,
+)}

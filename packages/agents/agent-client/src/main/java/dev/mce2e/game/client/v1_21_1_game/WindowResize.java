@@ -27,7 +27,7 @@ final class WindowResize {
             }
             GLFW.glfwSetWindowSize(window.getWindow(), width, height);
             setGuiScale(mc, scale);
-            mc.resizeDisplay();
+            applyResize(mc);
             return null;
         });
         JsonObject wait = new JsonObject();
@@ -53,6 +53,10 @@ final class WindowResize {
             result.addProperty("language", language(mc));
             return result;
         });
+    }
+
+    private static void applyResize(Minecraft mc) {
+        mc.resizeDisplay();
     }
 
     static Window window(Minecraft mc) {

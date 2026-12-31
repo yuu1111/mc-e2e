@@ -32,8 +32,8 @@ public final class DedicatedServerManager {
     static String serverProperties(WorldFixture fixture, int serverPort, GameRuntime runtime) {
         WorldFixture.Generation generation = fixture.generation();
         WorldFixture.WorldType worldType = generation == null ? WorldFixture.WorldType.NORMAL : generation.worldType();
-        String gameMode = generation == null ? "survival" : generation.gameMode().gameTypeName();
-        String difficulty = generation == null ? "easy" : generation.difficulty().serializedName();
+        WorldFixture.GameMode gameMode = generation == null ? WorldFixture.GameMode.SURVIVAL : generation.gameMode();
+        WorldFixture.Difficulty difficulty = generation == null ? WorldFixture.Difficulty.EASY : generation.difficulty();
         boolean hardcore = generation != null && generation.gameMode().hardcore();
         List<String> lines = new ArrayList<>();
         lines.add("server-port=" + serverPort);
@@ -57,8 +57,23 @@ public final class DedicatedServerManager {
             lines.add("generator-settings=" + generatorSettings(worldType, runtime));
             lines.add("generate-structures=" + generation.structures());
         }
-        lines.add("gamemode=" + gameMode);
-        lines.add("difficulty=" + difficulty);
+        if (runtime == GameRuntime.MC113) {
+            lines.add("gamemode=" + switch (gameMode) {
+                case SURVIVAL, HARDCORE -> 0;
+                case CREATIVE -> 1;
+                case ADVENTURE -> 2;
+                case SPECTATOR -> 3;
+            });
+            lines.add("difficulty=" + switch (difficulty) {
+                case PEACEFUL -> 0;
+                case EASY -> 1;
+                case NORMAL -> 2;
+                case HARD -> 3;
+            });
+        } else {
+            lines.add("gamemode=" + gameMode.gameTypeName());
+            lines.add("difficulty=" + difficulty.serializedName());
+        }
         lines.add("hardcore=" + hardcore);
         return String.join(System.lineSeparator(), lines) + System.lineSeparator();
     }
@@ -99,7 +114,8 @@ public final class DedicatedServerManager {
     }
 
     private static String levelType(WorldFixture.WorldType worldType, GameRuntime runtime) {
-        if (runtime == GameRuntime.MC114 || runtime == GameRuntime.MC115 || runtime == GameRuntime.MC116 || runtime == GameRuntime.MC117) {
+        if (runtime == GameRuntime.MC113 || runtime == GameRuntime.MC114 || runtime == GameRuntime.MC115
+                || runtime == GameRuntime.MC116 || runtime == GameRuntime.MC117) {
             return switch (worldType) {
                 case NORMAL -> "default";
                 case FLAT, VOID -> "flat";
@@ -116,6 +132,13 @@ public final class DedicatedServerManager {
     }
 
     private static String generatorSettings(WorldFixture.WorldType worldType, GameRuntime runtime) {
+        if (runtime == GameRuntime.MC113) {
+            return switch (worldType) {
+                case FLAT -> "minecraft:bedrock,2*minecraft:dirt,minecraft:grass_block;minecraft:plains;";
+                case VOID -> "minecraft:air;minecraft:the_void;";
+                default -> "";
+            };
+        }
         String settings = switch (worldType) {
             case FLAT -> FLAT_CLASSIC_SETTINGS;
             case VOID -> VOID_SETTINGS;

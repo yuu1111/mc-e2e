@@ -233,7 +233,7 @@ public final class ProcessLauncher {
         GameRuntime runtime = GameRuntime.selected();
         Path java = runtime.javaExecutable(System.getenv());
         ProcessBuilder builder = new ProcessBuilder(java.toString()).directory(directory.toFile());
-        if (runtime == GameRuntime.MC114 || runtime == GameRuntime.MC115 || runtime == GameRuntime.MC116) {
+        if (runtime == GameRuntime.MC113 || runtime == GameRuntime.MC114 || runtime == GameRuntime.MC115 || runtime == GameRuntime.MC116) {
             addJava8Arguments(builder, args);
         } else {
             builder.command().add("@" + args.toAbsolutePath());

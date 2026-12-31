@@ -3,6 +3,10 @@ package dev.mce2e.game.client.v1_15_2;
 import com.mojang.datafixers.types.JsonOps;
 
 class IntegratedWorldCreatorMethods {
+    private static Difficulty difficulty(String name) {
+        return Difficulty.byName(name);
+    }
+
     JsonObject create(JsonObject request) {
         String name = string(request, "worldName");
         if (!name.matches("[A-Za-z0-9._-]+") || name.endsWith(".")) {
@@ -17,7 +21,7 @@ class IntegratedWorldCreatorMethods {
             case "SPECTATOR" -> GameType.SPECTATOR;
             default -> throw invalid("gameMode");
         };
-        Difficulty difficulty = Difficulty.byName(string(request, "difficulty"));
+        Difficulty difficulty = difficulty(string(request, "difficulty"));
         if (difficulty == null) {
             throw invalid("difficulty");
         }
@@ -36,7 +40,7 @@ class IntegratedWorldCreatorMethods {
                     || minecraft.getSingleplayerServer() != null) {
                 throw BridgeException.conflict("WORLD_NOT_IDLE", "World creation requires an idle title screen");
             }
-            Path saves = minecraft.getLevelSource().getBaseDir();
+            Path saves = ClientBridge.savesDirectory(minecraft);
             if (Files.isSymbolicLink(saves)) {
                 throw BridgeException.conflict("UNSAFE_SAVE_DIRECTORY", "Refusing a linked saves directory");
             }
